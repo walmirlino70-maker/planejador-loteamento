@@ -161,6 +161,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <legend><b>2</b>Lei aplicada</legend>
         <label>Perfil de lei<select id="perfil"></select></label>
         <label id="zonaWrap" hidden>Zona<select id="zona"></select></label>
+        <p class="calc" id="zonaInfo" hidden></p>
         <p class="hint" id="perfilHint"></p>
       </fieldset>
 
@@ -404,6 +405,8 @@ const AQUIDAUANA={id:"aquidauana-lc132",nome:"Aquidauana/MS · LC 132/2026 (ZUT)
   params:{minA:450,minF:12,rua:10,qmax:200,pv:10,pi:5,app:30,pista:7,calc:1.5},piNome:"Lazer",appConta:false,
   zonas:[{nome:"ZUT-1 (até 2 km do marco)",minA:300,minF:10},{nome:"ZUT-2 (2 a 4 km)",minA:450,minF:12},{nome:"ZUT-3 (4 a 6 km)",minA:600,minF:12},{nome:"ZUT-4 (6 a 8 km)",minA:800,minF:12},{nome:"ZUT-5 (8 a 16 km)",minA:1000,minF:12}],
   zonaPadrao:1,
+  // centros dos círculos das Figuras 1 e 2 do Anexo I (lidos na figura, aproximados)
+  marcos:[{nome:"Camisão",lat:-20.4807,lon:-55.6337},{nome:"Piraputanga",lat:-20.4768,lon:-55.5377}],
   hint:"Condomínio de lotes nas Zonas de Interesse Turístico de Camisão e Piraputanga. A zona depende da distância ao marco territorial. Se a gleba tocar duas zonas, vale a mais restritiva (art. 14, § 2º).",
   notas:["A lei não fixa comprimento máximo de quadra. O valor de 200 m é uma suposição: confirme na GDU.",
     "O art. 22 pede 10% de área verde e 5% de lazer sobre a área total; o Anexo II fala em área vendável. A ferramenta usa a área total, que é a regra mais exigente.",
@@ -702,10 +705,22 @@ function applyPerfil(resetZona){
   if(v("qmax")&&v("qlen")>v("qmax"))$("qlen").value=v("qmax");
   $("appConta").checked=!!pf.appConta;
   const piNome=pf.piNome||"Institucional";$("piLabel").textContent=piNome+" (%)";$("legInst").textContent=piNome;
-  if(pf.zonas&&pf.zonas.length){$("zonaWrap").hidden=false;$("zona").innerHTML=pf.zonas.map((z,i)=>`<option value="${i}">${esc(z.nome)}</option>`).join("");if(resetZona)$("zona").value=String(pf.zonaPadrao||0);applyZona()}
-  else $("zonaWrap").hidden=true;
+  if(pf.zonas&&pf.zonas.length){$("zonaWrap").hidden=false;$("zona").innerHTML=pf.zonas.map((z,i)=>`<option value="${i}">${esc(z.nome)}</option>`).join("");if(resetZona){$("zona").value=String(pf.zonaPadrao||0);applyZona();zonaAuto()}else applyZona()}
+  else{$("zonaWrap").hidden=true;$("zonaInfo").hidden=true}
   $("perfilHint").textContent=pf.hint||"";
 }
+function zonaAuto(silencioso){const pf=perfilAtual();if(!gleba||!pf.zonas||!pf.zonas.length)return null;
+  const ehZUT=pf.zonas.some(z=>/ZUT/i.test(z.nome));const marcos=pf.marcos||(ehZUT&&(/aquidauana/i.test(pf.nome+" "+(gleba.municipio||"")))?AQUIDAUANA.marcos:null);if(!marcos)return null;
+  const km=(a,b)=>{const kx=Math.cos(a[1]*Math.PI/180)*111.32;return Math.hypot((a[0]-b.lon)*kx,(a[1]-b.lat)*110.574)};
+  let best=null;for(const m of marcos){const d=gleba.ll.map(p=>km(p,m));const dmin=Math.min(...d),dmax=Math.max(...d);if(!best||dmin<best.dmin)best={m,dmin,dmax}}
+  const zn=d=>d<=2?1:d<=4?2:d<=6?3:d<=8?4:d<=16?5:0;const z1=zn(best.dmin),z2=zn(best.dmax);
+  // gleba em duas zonas: vale a mais restritiva (art. 14, § 2º), que é a de lote maior
+  const k=z1&&z2?Math.max(z1,z2):z1||z2;let idx=-1;
+  if(k){idx=pf.zonas.findIndex(z=>new RegExp("ZUT\\s*-?\\s*"+k+"\\b","i").test(z.nome));if(idx<0&&pf.zonas.length===5)idx=k-1}
+  const txt=k?`Zona escolhida pela localização: a gleba fica de ${fmt(best.dmin,1)} a ${fmt(best.dmax,1)} km do marco de ${best.m.nome} → ZUT-${k}${z1!==z2&&z1&&z2?" (toca ZUT-"+z1+" e ZUT-"+z2+"; vale a mais restritiva, art. 14, § 2º)":""}. Distância medida no mapa do Anexo I, aproximada: confirme na consulta prévia (GDU).`
+    :`A gleba fica a ${fmt(best.dmin,1)} km do marco de ${best.m.nome}, fora das ZUTs (mais de 16 km).`;
+  if(idx>=0){$("zona").value=String(idx);applyZona()}
+  $("zonaInfo").textContent=txt;$("zonaInfo").hidden=false;return k}
 function applyZona(){const pf=perfilAtual();const z=pf.zonas&&pf.zonas[parseInt($("zona").value,10)];if(!z)return;$("minA").value=z.minA;$("minF").value=z.minF;
   // ajusta o lote padrão para caber no mínimo
   if(v("fr")<z.minF)$("fr").value=z.minF;if(v("fr")*v("pr")<z.minA)$("pr").value=Math.ceil(z.minA/Math.max(v("fr"),1))}
@@ -746,6 +761,7 @@ function showGleba(){
 async function onKmlFile(file){if(!file)return;$("glebaInfo").innerHTML=`<span class="hint">Lendo ${esc(file.name)}…</span>`;
   try{gleba=await readKml(file);$("frente").value="";showGleba();setModo("kml");initMap(true);buscarEntorno();
     if(gleba.municipio&&/aquidauana/i.test(gleba.municipio)&&$("perfil").value==="federal"){$("perfil").value=AQUIDAUANA.id;applyPerfil(true)}
+    else zonaAuto();
     render()}
   catch(e){$("glebaInfo").innerHTML=`<span class="status err">${esc(e.message||e)}</span>`}}
 function setModo(m){modo=m;$("mapPanel").hidden=!(m==="kml"&&gleba);$("drawPanel").hidden=!(m==="kml"&&gleba);if(m!=="kml"&&DRAW.tipo)setDraw(null);if(!$("mapPanel").hidden)initMap(false);document.querySelectorAll("#modo button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));$("boxKml").hidden=m!=="kml";$("boxRect").hidden=m!=="rect";
@@ -1095,7 +1111,7 @@ function setTipo(t,apply){tipo=t;document.querySelectorAll("#types button").forE
 $("types").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;setTipo(b.dataset.t,true);render()});
 $("modo").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;setModo(b.dataset.m);if(b.dataset.m==="kml"&&!gleba)$("fileKml").click();render()});
 $("perfil").addEventListener("change",()=>{applyPerfil(true);render()});
-$("zona").addEventListener("change",()=>{applyZona();render()});
+$("zona").addEventListener("change",()=>{applyZona();const zi=$("zonaInfo");if(!zi.hidden&&!/escolhida à mão/.test(zi.textContent))zi.textContent+=" Zona escolhida à mão agora.";render()});
 let tmr=0;$("f").addEventListener("input",e=>{if(e.target.type==="file"||e.target.id==="perfil"||e.target.id==="zona")return;clearTimeout(tmr);tmr=setTimeout(render,120)});
 $("f").addEventListener("submit",e=>e.preventDefault());
 $("fileKml").addEventListener("change",e=>onKmlFile(e.target.files[0]));
@@ -1108,7 +1124,7 @@ $("entorno").addEventListener("change",e=>{const c=e.target.closest("[data-fx]")
 $("svg").addEventListener("click",e=>{if(!DRAW.tipo||!LAST||!LAST.G.origin||!LAST.svgT)return;const s=$("svg"),pt=s.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(s.getScreenCTM().inverse());
   const u=q.x-LAST.svgT.pad+LAST.minU,vv=LAST.maxV+LAST.svgT.pad-q.y;addDrawPt(toLL(LAST.G.origin,unrot(LAST,[u,vv])))});
 $("svg").addEventListener("dblclick",e=>{if(DRAW.tipo){e.preventDefault();finishDraw()}});
-$("qlarg").addEventListener("input",()=>{const w=v("qlarg");if(w>0)$("pr").value=+(w/2).toFixed(2)});
+const qlargSet=()=>{const w=v("qlarg");if(w>0){$("pr").value=+(w/2).toFixed(2);clearTimeout(tmr);tmr=setTimeout(render,120)}};$("qlarg").addEventListener("input",qlargSet);$("qlarg").addEventListener("change",qlargSet);
 $("btnMat").addEventListener("click",lerMatricula);$("verLotes").addEventListener("change",()=>updateMap(false));$("fileMat").addEventListener("change",e=>onMatFile(e.target.files[0]));
 $("btnAnalisar").addEventListener("click",analisar);$("btnEntorno").addEventListener("click",buscarEntorno);$("usarOsm").addEventListener("change",()=>{showGleba();render()});$("btnParar").addEventListener("click",()=>ctl&&ctl.abort());
 $("btnZip").addEventListener("click",()=>exportZip().catch(e=>$("toast").textContent="Erro ao gerar o .zip: "+(e.message||e)));
@@ -1122,6 +1138,7 @@ const S=store("lot-estado");const g=store("lot-gleba");if(g&&Array.isArray(g.ll)
 if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;$("appConta").checked=!!S.appConta;tipo=S.tipo||"res";
   showGleba();if(S.frente)$("frente").value=S.frente;setModo(S.modo==="kml"&&gleba?"kml":"rect")}
 else{applyPerfil(true);showGleba();setModo("rect")}
+if(gleba&&!store("lot-zona-auto-v1")){zonaAuto();store("lot-zona-auto-v1",1)}else if(gleba&&!$("zonaWrap").hidden)zonaAuto();
 setTipo(tipo,false);render();
 })();
 </script>
