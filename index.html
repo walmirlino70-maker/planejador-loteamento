@@ -189,7 +189,6 @@ footer{font-size:12px;color:var(--muted);max-width:95ch}
         <div id="map" role="region" aria-label="Mapa de satélite com a gleba"></div>
         <div class="mapmsg" id="mapMsg" hidden></div>
         <div class="entorno" id="entorno"></div>
-        <p class="hint">Dica: clique em um lado da gleba (linha vermelha) para marcar onde fica a estrada de acesso.</p>
         <label class="check"><input type="checkbox" id="usarOsm" checked> Usar rios do mapa como APP e estradas para escolher o lado de acesso</label>
       </div>
       <div class="panel plan">
@@ -713,7 +712,7 @@ async function baixarStandalone(){try{const r=await fetch("planejador-com-mapa.h
 async function initMap(fit){
   if(!gleba)return;
   if(!map){if(!mapInit)mapInit=(async()=>{try{if(!window.L)await loadScript(LIB.leaflet)}catch(e){blockedMsg();return false}
-    map=L.map("map",{preferCanvas:true,zoomControl:true});window.__map=map;
+    map=L.map("map",{preferCanvas:true,zoomControl:true});
     const sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagens © Esri, Maxar, Earthstar Geographics"});
     const rot=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19});
     const osm=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© colaboradores do OpenStreetMap"});
@@ -727,9 +726,6 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
   const ring=gleba.ll.map(p=>[p[1],p[0]]);
   Lo.lots.forEach(l=>{const f=l.kind==="verde"?cv("--green"):l.kind==="inst"?cv("--inst"):"#F2E3BF";L.polygon(rectCorners(l).map(p=>llOf(Lo,p)),{color:"#5c4a24",weight:.6,fillColor:f,fillOpacity:.75}).bindTooltip(l.kind==="lot"?`Q${l.quadra} L${l.lote} · ${fmt(l.w*l.h,1)} m²`:l.kind==="verde"?"Área verde":$("legInst").textContent).addTo(mapG)});
   const pg=L.polygon(ring,{color:"#ff3b30",weight:3,fill:false}).addTo(mapG);
-  const nE=ring.length;for(let i=0;i<nE;i++){const e=L.polyline([ring[i],ring[(i+1)%nE]],{color:"#ffffff",opacity:0.01,weight:18}).bindTooltip("Lado "+(i+1)+": clique para usar como acesso",{sticky:true}).addTo(mapG);
-    e.on("mouseover",()=>e.setStyle({opacity:.55}));e.on("mouseout",()=>e.setStyle({opacity:.01}));
-    e.on("click",()=>{const sel=$("frente");if(![...sel.options].some(o=>o.value===String(i)))return;sel.value=String(i);render();mapMsg("");const t=$("toast");if(t)t.textContent="Acesso definido no lado "+(i+1)})}
   const A=llOf(Lo,Lo.eA),B=llOf(Lo,Lo.eB);L.polyline([A,B],{color:"#ffcc00",weight:7,opacity:.9}).bindTooltip("Lado de acesso usado no traçado").addTo(mapG);
   if(fit)map.fitBounds(pg.getBounds().pad(0.35))}
 function drawOsm(){if(!map||!gleba)return;mapOsm.clearLayers();const o=gleba.osm;if(!o)return;
@@ -740,10 +736,7 @@ async function buscarEntorno(){
   if(!gleba)return;const box=$("entorno");box.innerHTML=`<span class="hint">Buscando estradas e rios no OpenStreetMap…</span>`;
   const lo=gleba.ll.map(p=>p[0]),la=gleba.ll.map(p=>p[1]);const d=0.006;const bb=[Math.min(...la)-d,Math.min(...lo)-d,Math.max(...la)+d,Math.max(...lo)+d].map(x=>x.toFixed(6)).join(",");
   const q=`[out:json][timeout:25];(way["highway"](${bb});way["waterway"](${bb}););out tags geom;`;
-  let j,lastErr="";const SERVERS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
-  try{for(const[i,u]of SERVERS.entries()){if(i)box.innerHTML=`<span class="hint">Servidor ocupado, tentando outro (${i+1} de ${SERVERS.length})…</span>`;
-      try{const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)});if(!r.ok)throw new Error("HTTP "+r.status);j=await r.json();break}catch(e){lastErr=e.message||String(e);if(INCLAUDE)break}}
-    if(!j)throw new Error(lastErr)}
+  let j;try{const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)});if(!r.ok)throw new Error("HTTP "+r.status);j=await r.json()}
   catch(e){box.innerHTML=`<span class="hint">${INCLAUDE?"Dentro do Claude a busca de estradas e rios é bloqueada. Na versão com mapa ela funciona.":"Não consegui consultar o OpenStreetMap agora ("+esc(e.message||e)+"). Tente de novo em alguns minutos."}</span>`;return}
   const o=gleba.origin;const P=gleba.ll.map(p=>toXY(o,p));const n=P.length;
   const distPoly=Lx=>{let m=Infinity;for(const p of Lx){if(pip(p[0],p[1],P))return 0;for(let i=0;i<n;i++)m=Math.min(m,ptSeg(p[0],p[1],P[i],P[(i+1)%n]))}for(let k=0;k<Lx.length-1;k++)for(let i=0;i<n;i++){if(segInter(Lx[k],Lx[k+1],P[i],P[(i+1)%n]))return 0;m=Math.min(m,ptSeg(P[i][0],P[i][1],Lx[k],Lx[k+1]))}return m};
