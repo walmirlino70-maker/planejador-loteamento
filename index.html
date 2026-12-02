@@ -184,7 +184,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <label class="check"><input type="checkbox" id="ajustar" checked> Onde o lote padrão não couber, encaixar lotes menores até o mínimo da lei</label>
         <label class="check"><input type="checkbox" id="fundo" checked> Aumentar o fundo dos lotes para ocupar o miolo e as sobras (área não simétrica)</label>
         <div class="row2">
-          <label>Fundo máximo do lote (m)<input type="number" id="fmax" min="1" step="0.5" value="45"><span class="hint">O lote nunca passa deste fundo. O que sobrar vira área verde.</span></label>
+          <label>Fundo máximo do lote (m)<input type="number" id="fmax" min="1" step="0.5" value="45"><span class="hint">O lote nunca passa deste fundo.</span></label>
           <div class="actions" style="align-items:flex-end"><button type="button" class="btn" id="btnLargIdeal">Largura ideal da quadra (2 × fundo)</button></div>
         </div>
         <div class="calc" id="projInfo"></div>
@@ -263,7 +263,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           <span><i style="background:var(--lotadj)"></i>Lotes ajustados (menores ou com fundo maior)</span>
           <span><i style="background:var(--road)"></i>Vias novas</span>
           <span><i style="background:var(--road-ext)"></i>Acesso existente</span>
-          <span><i style="background:var(--rem)"></i>Remanescente (área verde)</span>
+          <span><i style="background:var(--rem)"></i>Sobras sem lote</span>
           <span><i style="background:var(--green)"></i>Área verde</span>
           <span><i style="background:var(--inst)"></i><span id="legInst">Institucional</span></span>
           <span><i style="background:var(--app)"></i>APP / não edificável</span>
@@ -555,24 +555,34 @@ function layout(G,opt,fiArg,quick){
   const vk=new Set(streets.filter(c=>c.v).map(c=>c.row+":"+c.j));
   stBand.forEach(b=>{for(let j=1;j<best.m;j++){if(vk.has((2*b.st+1)+":"+j)||vk.has((2*b.st+2)+":"+j)||(hk.has(b.st+":"+(j-1))&&hk.has(b.st+":"+j)))streets.push({x:best.x0+j*(best.B+s)-s,y:b.y0,w:s,h:s})}});
   // amostragem de áreas (vias dentro da gleba e APP)
-  const step=Math.max(0.5,Math.sqrt(polyA/120000));let nApp=0,nTot=0,nFx=0,nEx=0,nVd=0;
+  const step=Math.max(0.5,Math.sqrt(polyA/120000));let nApp=0,nTot=0,nFx=0,nEx=0,nVd=0;const freeY=[];
   let bminY=0;P.forEach(q=>bminY=Math.min(bminY,q[1]));
-  for(let yy=bminY+step/2;yy<maxV;yy+=step)for(let xx=minU+step/2;xx<maxU;xx+=step){if(!pip(xx,yy,P))continue;nTot++;const k=ptKind(xx,yy);if(k===1)nEx++;else if(k===2)nApp++;else if(k===3)nFx++;else if(k===4)nVd++}
+  for(let yy=bminY+step/2;yy<maxV;yy+=step)for(let xx=minU+step/2;xx<maxU;xx+=step){if(!pip(xx,yy,P))continue;nTot++;const k=ptKind(xx,yy);if(k===0)freeY.push(yy);if(k===1)nEx++;else if(k===2)nApp++;else if(k===3)nFx++;else if(k===4)nVd++}
   const appA=nTot?polyA*nApp/nTot:0,faixaA=nTot?polyA*nFx/nTot:0,exclA=nTot?polyA*nEx/nTot:0,verdeFixA=nTot?polyA*nVd/nTot:0;
+  // área verde única: uma faixa contínua no fundo da gleba (não fragmentada)
+  const total=polyA-exclA;const needV=total*opt.pv/100,needI=total*opt.pi/100;const cellA=nTot?polyA/nTot:0;
+  let verdeA=verdeFixA+(opt.appConta?appA:0),Vcut=null,stripA=0;const falta=needV-verdeA;
+  if(falta>1){freeY.sort((a,b)=>b-a);const cut=[];stBand.forEach(b=>cut.push(b.y1));
+    for(let k=0;k+1<rowBand.length;k++){const a=rowBand[k],b=rowBand[k+1];if(a.row%2===0&&b.row===a.row+1)cut.push((a.y1+b.y0)/2)}
+    cut.push(0);cut.sort((a,b)=>b-a);
+    for(const V of cut){let n=0;while(n<freeY.length&&freeY[n]>=V)n++;if(n*cellA>=falta-1e-6||V<=0){Vcut=V;stripA=n*cellA;break}}
+    if(Vcut!==null){best.lots=best.lots.filter(l=>l.y+l.h<=Vcut+0.01);for(let i=streets.length-1;i>=0;i--)if(streets[i].y>=Vcut-0.01)streets.splice(i,1)}}
+  verdeA+=stripA;
   let viaA=0;const st2=Math.max(0.5,step/2);
   streets.forEach(c=>{let k=0,t=0;for(let yy=c.y+st2/2;yy<c.y+c.h;yy+=st2)for(let xx=c.x+st2/2;xx<c.x+c.w;xx+=st2){t++;if(pip(xx,yy,P)&&!ptBlocked(xx,yy))k++}c.frac=t?k/t:0;viaA+=c.w*c.h*(t?k/t:0)});
   const lotAll=best.lots.reduce((a,l)=>a+l.w*l.h,0);
-  const remA=Math.max(0,polyA-lotAll-viaA-appA-faixaA-exclA-verdeFixA);
-  // reserva verde e institucional/lazer no fundo
-  const total=polyA-exclA;const needV=total*opt.pv/100,needI=total*opt.pi/100;
-  let verdeA=remA+verdeFixA+(opt.appConta?appA:0),instA=0;
-  const order=best.lots.slice().sort((a,b)=>b.y-a.y||a.x-b.x);
-  for(const L of order){const a=L.w*L.h;if(verdeA<needV-1e-6){L.kind="verde";verdeA+=a;continue}if(instA<needI-1e-6){L.kind="inst";instA+=a;continue}break}
+  const remA=Math.max(0,polyA-lotAll-viaA-appA-faixaA-exclA-verdeFixA-stripA);
+  // institucional/lazer: lotes logo abaixo da área verde, também juntos
+  let instA=0;
+  const order=best.lots.slice().sort((a,b)=>(b.y+b.h)-(a.y+a.h)||a.x-b.x);
+  for(const L of order){if(instA>=needI-1e-6)break;L.kind="inst";instA+=L.w*L.h}
+  // polígono da faixa verde (gleba acima da linha de corte)
+  let stripPoly=null;if(Vcut!==null){const out=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];const ia=a[1]>=Vcut,ib=b[1]>=Vcut;if(ia)out.push(a);if(ia!==ib){const t=(Vcut-a[1])/(b[1]-a[1]);out.push([a[0]+t*(b[0]-a[0]),Vcut])}}if(out.length>=3)stripPoly=out}
   // numeração por quadra
   const real=best.lots.filter(l=>l.kind==="lot");const qmap=new Map();let qn=0;
   real.slice().sort((a,b)=>Math.floor(a.row/2)-Math.floor(b.row/2)||a.blk-b.blk||a.row-b.row||a.x-b.x).forEach(l=>{const k=Math.floor(l.row/2)+":"+l.blk;if(!qmap.has(k))qmap.set(k,{n:++qn,c:0});const Q=qmap.get(k);l.quadra=Q.n;l.lote=++Q.c});
   const viaLen=streets.reduce((t,c)=>t+(c.frac||0)*Math.max(c.w,c.h)*((c.w===s&&c.h===s)?0.5:1),0);
-  return{P,lines,restr,excl,verdeP,verdeFixA,fx,faixaA,exclA,baseA:polyA-exclA,th,pivot:A,fi,eA,eB,minU,maxU,maxV,bminY,fr,p,s,app,B:best.B,fe:best.fe,lots:best.lots,streets,polyA,appA,viaA,remA,verdeA,instA,needV,needI,lotA:real.reduce((a,l)=>a+l.w*l.h,0),nLots:real.length,lotSize:best.fe*p,nAdj,viaLen,nQuadras:qn,appConta:opt.appConta}
+  return{stripPoly,stripA,Vcut,P,lines,restr,excl,verdeP,verdeFixA,fx,faixaA,exclA,baseA:polyA-exclA,th,pivot:A,fi,eA,eB,minU,maxU,maxV,bminY,fr,p,s,app,B:best.B,fe:best.fe,lots:best.lots,streets,polyA,appA,viaA,remA,verdeA,instA,needV,needI,lotA:real.reduce((a,l)=>a+l.w*l.h,0),nLots:real.length,lotSize:best.fe*p,nAdj,viaLen,nQuadras:qn,appConta:opt.appConta}
 }
 function rotL(L,p){const x=p[0]-L.pivot[0],y=p[1]-L.pivot[1],c=Math.cos(L.th),s=Math.sin(L.th);return[x*c-y*s,x*s+y*c]}
 function unrot(L,pt){const c=Math.cos(-L.th),s=Math.sin(-L.th);return[pt[0]*c-pt[1]*s+L.pivot[0],pt[0]*s+pt[1]*c+L.pivot[1]]}
@@ -585,6 +595,7 @@ function draw(L){
   let h=`<defs><clipPath id="cp"><polygon points="${pts(L.P)}"/></clipPath><pattern id="hatch" width="${span/90}" height="${span/90}" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="${span/90}" height="${span/90}" fill="var(--app)"/><line x1="0" y1="0" x2="0" y2="${span/90}" stroke="var(--panel)" stroke-opacity=".35" stroke-width="${span/250}"/></pattern></defs>`;
   h+=`<polygon points="${pts(L.P)}" fill="var(--rem)"/>`;
   h+=`<g clip-path="url(#cp)">`;
+  if(L.stripPoly)h+=`<polygon points="${pts(L.stripPoly)}" fill="var(--green)"><title>Área verde (única, contínua)</title></polygon>`;
   if(L.app>0)L.lines.forEach(l=>h+=`<polyline points="${pts(l)}" fill="none" stroke="url(#hatch)" stroke-width="${2*L.app}" stroke-linejoin="round" stroke-linecap="round"/>`);
   L.restr.forEach(Q=>h+=`<polygon points="${pts(Q)}" fill="url(#hatch)"/>`);
   L.streets.forEach(c=>h+=`<rect x="${X(c.x).toFixed(2)}" y="${Y(c.y+c.h).toFixed(2)}" width="${c.w.toFixed(2)}" height="${c.h.toFixed(2)}" fill="var(--road)"/>`);
@@ -638,7 +649,7 @@ function validar(){
   ["fr","pr","pista","calc","qlen"].forEach(id=>{const m=out.filter(x=>x.id===id).map(x=>x.msg).join(" ");$("e_"+id).textContent=m;$(id).setAttribute("aria-invalid",m?"true":"false")});
   $("e_via").textContent=out.filter(x=>x.id==="via").map(x=>x.msg).join(" ");
   const per=Math.max(1,Math.floor(qlen/Math.max(fr,0.1)));
-  $("projInfo").innerHTML=`Lote <b>${fmt(fr,2)} × ${fmt(pr,2)} m = ${fmt(area,1)} m²</b> · via total <b>${fmt(via,2)} m</b> · quadra <b>${fmt(per*fr,1)} × ${fmt(Math.max(ql,2*pr),1)} m</b> (${per} lotes por fileira, ${per*2} por quadra)${ql>2*pr+0.01?` · miolo de <b>${fmt(ql-2*pr,1)} m</b> no meio de cada quadra${$("fundo").checked?`, ocupado pelo fundo dos lotes até ${fmt(Math.max(v("fmax"),pr),1)} m; o resto vira área verde`:" (vira área verde remanescente)"}`:""}`;
+  $("projInfo").innerHTML=`Lote <b>${fmt(fr,2)} × ${fmt(pr,2)} m = ${fmt(area,1)} m²</b> · via total <b>${fmt(via,2)} m</b> · quadra <b>${fmt(per*fr,1)} × ${fmt(Math.max(ql,2*pr),1)} m</b> (${per} lotes por fileira, ${per*2} por quadra)${ql>2*pr+0.01?` · miolo de <b>${fmt(ql-2*pr,1)} m</b> no meio de cada quadra${$("fundo").checked?`, ocupado pelo fundo dos lotes até ${fmt(Math.max(v("fmax"),pr),1)} m`:" (fica como sobra)"}`:""}`;
   out.forEach(x=>{if(x.id!=="fx")x.msg=x.msg+" ("+lei+")"});
   return out}
 
@@ -660,7 +671,7 @@ function render(){
   const nAdjR=L.lots.filter(l=>(l.adj||l.fundo)&&l.kind==="lot").length;$("stats").innerHTML=[[fmt(L.nLots),"lotes vendáveis em "+L.nQuadras+" quadras"+(nAdjR?` (${L.nLots-nAdjR} padrão + ${nAdjR} ajustados)`:"")],[L.nLots?fmt(L.lotSize)+" m²":"–","lote ("+fmt(L.fe,2)+" × "+fmt(L.p,1)+" m)"],[pct(L.lotA,t),"área vendável"],
     [custo>0?"R$ "+fmt(L.viaA*custo/1e6,2)+" mi":fmt(L.viaLen)+" m",custo>0?"infraestrutura estimada":"de vias novas"]].map(([b,s])=>`<div class="stat"><b>${b}</b><span>${esc(s)}</span></div>`).join("");
   const verdeLotes=L.lots.filter(l=>l.kind==="verde").reduce((a,l)=>a+l.w*l.h,0);
-  const rows=[["Lotes vendáveis ("+L.nLots+")",L.lotA],["Sistema viário",L.viaA],...(L.verdeFixA>0?[["Área verde marcada (reserva)",L.verdeFixA]]:[]),["Área verde em quadras",verdeLotes],["Remanescentes (área verde)",L.remA],[piNome,L.instA],["APP / não edificável"+(L.appConta?" (conta como verde)":""),L.appA]];
+  const rows=[["Lotes vendáveis ("+L.nLots+")",L.lotA],["Sistema viário",L.viaA],...(L.verdeFixA>0?[["Área verde marcada (reserva)",L.verdeFixA]]:[]),["Área verde (única, no fundo)",L.stripA],["Sobras sem lote (não contam como verde)",L.remA],[piNome,L.instA],["APP / não edificável"+(L.appConta?" (conta como verde)":""),L.appA]];
   if(L.fx.length||L.faixaA>0)rows.push(["Faixas não edificáveis (rodovia, ferrovia, servidões)",L.faixaA]);
   const pub=L.viaA+L.verdeA+L.instA;
   $("areas").innerHTML=`<thead><tr><th>Uso</th><th class="n">m²</th><th class="n">%</th></tr></thead><tbody>`+rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${fmt(r[1])}</td><td class="n">${pct(r[1],t)}</td></tr>`).join("")+
@@ -683,7 +694,8 @@ function render(){
   add(okV?"ok":"warn",`Área verde: ${pct(L.verdeA,t)} da gleba (pedido ${fmt(v("pv"),1)}%).`);
   add(okI?"ok":"warn",`${piNome}: ${pct(L.instA,t)} da gleba (pedido ${fmt(v("pi"),1)}%).`);
   add(VIOL.some(x=>x.id==="qlen")?"bad":"ok",`Quadras com ${fmt(L.B,1)} m de comprimento${v("qmax")?` (máximo da lei: ${fmt(v("qmax"))} m)`:""}.`);
-  if(L.remA>t*0.02)add("warn",`${fmt(L.remA)} m² de sobras sem lote viraram área verde. Confira se a prefeitura aceita essas áreas, ou troque o lado de acesso e o tamanho do lote para aproveitar melhor.`);
+  add("ok",`Área verde em um bloco só, no fundo da gleba${L.stripA>0?` (${fmt(L.stripA)} m²)`:""}${L.verdeFixA>0?", somada à reserva marcada":""}. Não há área verde picada entre os lotes.`);
+  if(L.remA>t*0.02)add("warn",`${fmt(L.remA)} m² de sobras sem lote, espalhadas, não contam como área verde. Para aproveitar, aumente o fundo máximo, ligue o ajuste de lotes ou troque o lado de acesso.`);
   if(L.app>0&&L.lines.length){res.app=L.appConta&&pf.appConta===false?"bad":"ok";add(res.app,L.appConta?"APP somada à área verde. Só faça isso se a lei permitir.":`APP de ${fmt(L.app)} m mantida fora dos lotes e fora da área verde.`)}
   else{res.app="todo";if(modo==="kml")add("warn","O arquivo não traz rios ou córregos. Se houver curso d'água na gleba ou na divisa, desenhe-o como linha no Google Earth e carregue de novo.")}
   if(MAT&&MAT.j){const rl=MAT.j.reserva_legal||{};
@@ -1022,6 +1034,7 @@ function makeKml(L){const o=L.G.origin;if(!o)return null;const ring=pts=>pts.con
   k+=`<Placemark><name>Gleba</name><styleUrl>#gleba</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring(L.G.P)}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Folder><name>Lotes</name>`;
   lotPolys(L).forEach(({l,pts})=>{const nm=l.kind==="lot"?`Q${l.quadra} L${l.lote}`:l.kind==="verde"?"Área verde":"Institucional/lazer";k+=`<Placemark><name>${nm}</name><description>${fmt(l.w*l.h,2)} m²</description><styleUrl>#${l.kind==="lot"?"lote":l.kind}</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring(pts)}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`});
   k+=`</Folder>`;
+  if(L.stripPoly)k+=`<Placemark><name>Área verde</name><styleUrl>#verde</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring(L.stripPoly.map(p=>unrot(L,p)))}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
   if(L.G.excl&&L.G.excl.length){k+=`<Folder><name>Fora do loteamento</name>`;L.G.excl.forEach((Q,i)=>k+=`<Placemark><name>Fora do loteamento ${i+1}</name><styleUrl>#via</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring(Q)}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`);k+=`</Folder>`}
   if(L.G.faixas&&L.G.faixas.length){k+=`<Folder><name>Faixas</name>`;L.G.faixas.forEach(f=>k+=`<Placemark><name>${esc(FX_NOME[f.tipo]+(f.nome?" "+f.nome:""))} (${fmt(f.w,1)} m de cada lado)</name><LineString><coordinates>${f.pts.map(p=>{const q=toLL(o,p);return q[0].toFixed(8)+","+q[1].toFixed(8)+",0"}).join(" ")}</coordinates></LineString></Placemark>`);k+=`</Folder>`}
   k+=`</Document></kml>`;return k}
@@ -1030,7 +1043,7 @@ function makeDxf(L){const o=L.G.origin;let z=null;const T=p=>{if(o){const ll=toL
   const text=(layer,p,h,s)=>{const q=T(p);out.push("0","TEXT","8",layer,"10",q[0].toFixed(3),"20",q[1].toFixed(3),"30","0","40",h.toFixed(2),"1",s)};
   poly("GLEBA",L.G.P);L.G.lines.forEach(l=>{out.push("0","POLYLINE","8","HIDROGRAFIA","66","1","70","0");l.forEach(p=>{const q=T(p);out.push("0","VERTEX","8","HIDROGRAFIA","10",q[0].toFixed(3),"20",q[1].toFixed(3),"30","0")});out.push("0","SEQEND","8","HIDROGRAFIA")});
   const pl=(layer,pts)=>{out.push("0","POLYLINE","8",layer,"66","1","70","0");pts.forEach(p=>{const q=T(p);out.push("0","VERTEX","8",layer,"10",q[0].toFixed(3),"20",q[1].toFixed(3),"30","0")});out.push("0","SEQEND","8",layer)};
-  (L.G.excl||[]).forEach(Q=>poly("AREA_EXCLUIDA",Q));(L.G.verde||[]).forEach(Q=>poly("AREA_VERDE",Q));(L.G.restr||[]).forEach(Q=>poly("NAO_EDIFICAVEL",Q));(L.G.faixas||[]).forEach(f=>pl("FAIXAS_EIXO",f.pts));
+  (L.G.excl||[]).forEach(Q=>poly("AREA_EXCLUIDA",Q));(L.G.verde||[]).forEach(Q=>poly("AREA_VERDE",Q));if(L.stripPoly)poly("AREA_VERDE",L.stripPoly.map(p=>unrot(L,p)));(L.G.restr||[]).forEach(Q=>poly("NAO_EDIFICAVEL",Q));(L.G.faixas||[]).forEach(f=>pl("FAIXAS_EIXO",f.pts));
   lotPolys(L).forEach(({l,pts})=>{const lay=l.kind==="lot"?"LOTES":l.kind==="verde"?"AREA_VERDE":"INSTITUCIONAL";poly(lay,pts);const c=[(pts[0][0]+pts[2][0])/2,(pts[0][1]+pts[2][1])/2];if(l.kind==="lot")text("TEXTO_LOTES",c,Math.min(l.w,l.h)/6,`Q${l.quadra}-L${l.lote}`)});
   out.push("0","ENDSEC","0","EOF");return{dxf:out.join("\r\n"),zona:z?z.zone+z.hemi:null}}
 function svgFile(){const s=$("svg").cloneNode(true);s.setAttribute("xmlns","http://www.w3.org/2000/svg");const cs=getComputedStyle(document.documentElement);let h=s.outerHTML.replace(/var\(--([a-z0-9-]+)\)/g,(m,n)=>cs.getPropertyValue("--"+n).trim()||"#888");return h}
@@ -1087,6 +1100,7 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
       L.polygon([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]].map(toLLp),{stroke:false,fillColor:"#ff9500",fillOpacity:.28,interactive:false}).addTo(mapG)}
     L.polyline(P.map(toLLp),{color:"#ff9500",weight:2,dashArray:"6 4"}).bindTooltip(FX_NOME[f.tipo]+(f.nome?" "+f.nome:"")+": "+fmt(f.w,1)+" m de cada lado").addTo(mapG)});
   (Lo.G.restr||[]).forEach(Q=>L.polygon(Q.map(toLLp),{color:"#34c759",weight:1.5,fillOpacity:.3}).bindTooltip("Área não edificável").addTo(mapG));
+  if(Lo.stripPoly)L.polygon(Lo.stripPoly.map(p=>llOf(Lo,p)),{color:"#ffffff",weight:1.5,fillColor:"#34c759",fillOpacity:.5}).bindTooltip("Área verde (única)").addTo(mapG);
   (Lo.G.verde||[]).forEach(Q=>L.polygon(Q.map(toLLp),{color:"#ffffff",weight:2,fillColor:"#34c759",fillOpacity:.45}).bindTooltip("Área verde (reserva)").addTo(mapG));
   (Lo.G.excl||[]).forEach(Q=>L.polygon(Q.map(toLLp),{color:"#ffffff",weight:2,dashArray:"5 4",fillColor:"#8e8e93",fillOpacity:.55}).bindTooltip("Fora do loteamento").addTo(mapG));
   const pg=L.polygon(ring,{color:"#ff3b30",weight:3,fill:false}).addTo(mapG);
