@@ -230,6 +230,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <div class="mapmsg" id="mapMsg" hidden></div>
         <div class="entorno" id="entorno"></div>
         <p class="hint">Dica: clique em um lado da gleba (linha vermelha) para marcar onde fica a estrada de acesso.</p>
+        <label class="check"><input type="checkbox" id="verLotes" checked> Mostrar lotes no mapa (desmarque para ver o terreno, a mata e a reserva)</label>
         <label class="check"><input type="checkbox" id="usarOsm" checked> Usar rios do mapa como APP e estradas para escolher o lado de acesso</label>
       </div>
       <div class="panel" id="drawPanel" hidden>
@@ -305,6 +306,25 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
     </div>
   </section>
 
+  <section class="panel" aria-labelledby="hMat">
+    <div class="lawgrid">
+      <div>
+        <h2 id="hMat">Matrícula do imóvel</h2>
+        <p class="hint" style="margin-bottom:12px">Envie a certidão da matrícula (PDF, mesmo escaneado, ou foto) ou cole o texto. A ferramenta procura reserva legal, servidões, ônus (hipoteca, alienação), CCIR, CAR e a área registrada. Se a reserva legal tiver coordenadas, ela é marcada no projeto como área verde.</p>
+        <label class="drop" id="dropMat">PDF, foto ou .txt da matrícula
+          <input type="file" id="fileMat" accept=".pdf,.txt,image/*,application/pdf,text/plain">
+        </label>
+        <label style="margin-top:10px">Ou cole o texto aqui<textarea id="textoMat" placeholder="MATRÍCULA Nº ..."></textarea></label>
+        <div class="actions" style="margin-top:10px"><button type="button" class="btn primary" id="btnMat">Ler matrícula</button></div>
+        <p class="status" id="matStatus" aria-live="polite"></p>
+      </div>
+      <div>
+        <h2>O que a matrícula diz</h2>
+        <div id="matOut"><p class="hint">Nenhuma matrícula lida.</p></div>
+      </div>
+    </div>
+  </section>
+
   <div class="cols">
     <div class="panel">
       <h2>Infraestrutura</h2>
@@ -359,7 +379,8 @@ function loadScript(src){return new Promise((res,rej)=>{const s=document.createE
 const LIB={jszip:"https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js",
   pdf:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js",
   pdfw:"https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js",
-  leaflet:"https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"};
+  leaflet:"https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js",
+  tess:"https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"};
 const INCLAUDE=!!(window.claude&&window.claude.use);
 async function needZip(){if(!window.JSZip)await loadScript(LIB.jszip);return window.JSZip}
 
@@ -442,7 +463,7 @@ function glebaLocal(){
     const X=p=>toXY(o,p),D=gleba.desenhos||[];
     return{P,lines:gleba.lines.concat(usarOsm()&&gleba.osm?gleba.osm.aguasPerto.map(w=>w.ll):[]).map(L=>L.map(X)),
       restr:gleba.restr.concat(D.filter(d=>d.tipo==="restr").map(d=>d.ll)).map(R=>R.map(X)),
-      verde:(gleba.verde||[]).concat(D.filter(d=>d.tipo==="verde").map(d=>d.ll)).map(R=>R.map(X)),
+      verde:(gleba.verde||[]).concat(D.filter(d=>d.tipo==="verde").map(d=>d.ll),MAT&&MAT.rlLL&&MAT.usarRL?[MAT.rlLL]:[]).map(R=>R.map(X)),
       excl:(gleba.excl||[]).concat(D.filter(d=>d.tipo==="excl").map(d=>d.ll)).map(R=>R.map(X)),
       faixas:faixasAtivas().map(f=>({pts:f.ll.map(X),w:f.w,tipo:f.tipo,nome:f.nome,dom:f.dom,ne:f.ne})),origin:o,nome:gleba.nome}}
   const W=Math.max(v("W"),10),D=Math.max(v("D"),10);
@@ -631,6 +652,11 @@ function render(){
   if(L.remA>t*0.02)add("warn",`${fmt(L.remA)} m² de sobras sem lote viraram área verde. Confira se a prefeitura aceita essas áreas, ou troque o lado de acesso e o tamanho do lote para aproveitar melhor.`);
   if(L.app>0&&L.lines.length){res.app=L.appConta&&pf.appConta===false?"bad":"ok";add(res.app,L.appConta?"APP somada à área verde. Só faça isso se a lei permitir.":`APP de ${fmt(L.app)} m mantida fora dos lotes e fora da área verde.`)}
   else{res.app="todo";if(modo==="kml")add("warn","O arquivo não traz rios ou córregos. Se houver curso d'água na gleba ou na divisa, desenhe-o como linha no Google Earth e carregue de novo.")}
+  if(MAT&&MAT.j){const rl=MAT.j.reserva_legal||{};
+    if(rl.existe){if(MAT.rlLL&&MAT.usarRL)add("ok",`Reserva legal da matrícula${rl.averbacao?" ("+rl.averbacao+")":""} marcada pelas coordenadas como área verde, sem lotes.`);
+      else if(L.verdeFixA>0)add("ok",`Reserva legal da matrícula${rl.area_ha?": "+fmt(rl.area_ha,2)+" ha":""}. Área verde marcada no projeto: ${fmt(L.verdeFixA/1e4,2)} ha.`);
+      else add("warn",`A matrícula tem reserva legal${rl.area_ha?" de "+fmt(rl.area_ha,2)+" ha":""}. Se ela fica dentro desta gleba, marque no painel Recortes (Área verde / reserva).`)}
+    (MAT.j.onus||[]).filter(o=>o.ativo!==false).forEach(o=>add("bad",`Ônus na matrícula: ${o.tipo||"ônus"}${o.registro?" ("+o.registro+")":""}. Para registrar o loteamento, é preciso a anuência do credor ou o cancelamento (Lei 6.766/79, art. 18).`))}
   if(L.verdeFixA>0)add("warn",`Reserva marcada como área verde: ${fmt(L.verdeFixA)} m². Se for Reserva Legal averbada, ela só deixa de existir com o registro do loteamento aprovado (Lei 12.651/12, art. 19). Confirme com a prefeitura se aceita como área verde pública. Se a vegetação for nativa, a supressão fora dela também depende de licença ambiental.`);
   if(L.exclA>0)add("ok",`${L.excl.length} área(s) fora do loteamento, com ${fmt(L.exclA)} m² (ex.: a casa). Ficam como remanescente da matrícula e não entram no cálculo das áreas públicas. A prefeitura pode pedir o desmembramento antes.`);
   const porTipo={};L.fx.forEach(f=>(porTipo[f.tipo]=porTipo[f.tipo]||[]).push(f));
@@ -818,6 +844,125 @@ async function analisar(){
   document.getElementById("hLei").scrollIntoView({behavior:"smooth",block:"start"});
 }
 
+/* ---------- Matrícula ---------- */
+let MAT=store("lot-mat")||null,matTexto="",matImgs=null;
+function numBR(s){s=String(s).trim().replace(/\s/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");else if((s.match(/\./g)||[]).length>1)s=s.replace(/\./g,"");const x=parseFloat(s);return isFinite(x)?x:null}
+function utmInv(E,N,zone,south){const a=6378137,f=1/298.257222101,k0=0.9996,e2=f*(2-f),ep2=e2/(1-e2),e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
+  const x=E-500000,y=south?N-1e7:N;const mu=y/k0/(a*(1-e2/4-3*e2*e2/64-5*e2**3/256));
+  const p1=mu+(3*e1/2-27*e1**3/32)*Math.sin(2*mu)+(21*e1*e1/16-55*e1**4/32)*Math.sin(4*mu)+(151*e1**3/96)*Math.sin(6*mu)+(1097*e1**4/512)*Math.sin(8*mu);
+  const sn=Math.sin(p1),c=Math.cos(p1),t=Math.tan(p1);const N1=a/Math.sqrt(1-e2*sn*sn),T1=t*t,C1=ep2*c*c,R1=a*(1-e2)/Math.pow(1-e2*sn*sn,1.5),D=x/(N1*k0);
+  const lat=p1-(N1*t/R1)*(D*D/2-(5+3*T1+10*C1-4*C1*C1-9*ep2)*D**4/24+(61+90*T1+298*C1+45*T1*T1-252*ep2-3*C1*C1)*D**6/720);
+  const lon=((zone-1)*6-180+3)*Math.PI/180+(D-(1+2*T1+C1)*D**3/6+(5-2*C1+28*T1-3*C1*C1+8*ep2+24*T1*T1)*D**5/120)/c;
+  return[lon*180/Math.PI,lat*180/Math.PI]}
+window.__utm={utm,utmInv};
+function coordsRegex(w){const out=[];let m;const NUM="(\\d{1,3}(?:\\.\\d{3})+(?:,\\d+)?|\\d{6,8}(?:[.,]\\d+)?)";
+  const reEN=new RegExp("\\bE\\s*[:=]?\\s*"+NUM+"\\s*m?\\s*(?:e|,|;)?\\s*N\\s*[:=]?\\s*"+NUM,"gi"),reNE=new RegExp("\\bN\\s*[:=]?\\s*"+NUM+"\\s*m?\\s*(?:e|,|;)?\\s*E\\s*[:=]?\\s*"+NUM,"gi");
+  const en=[];while((m=reEN.exec(w)))en.push({i:m.index,e:numBR(m[1]),n:numBR(m[2])});while((m=reNE.exec(w)))en.push({i:m.index,n:numBR(m[1]),e:numBR(m[2])});
+  en.sort((a,b)=>a.i-b.i).forEach(c=>{if(c.e>100000&&c.e<900000&&c.n>1e6&&c.n<1e7)out.push({e:c.e,n:c.n})});
+  if(out.length>=3)return out;
+  const dms=/(Long(?:itude)?|Lat(?:itude)?)\s*[:=]?\s*([-−])?\s*(\d{1,3})\s*[°º]\s*(\d{1,2})\s*['’′]\s*(\d{1,2}(?:[.,]\d+)?)\s*(?:["”″]|'')?\s*([NSWOL])?/gi;
+  let cur={};const ll=[];while((m=dms.exec(w))){let v=+m[3]+ +m[4]/60+numBR(m[5])/3600;if(m[2]||/[SWO]/i.test(m[6]||""))v=-v;if(/^lat/i.test(m[1]))cur.lat=v;else cur.lon=v;if(cur.lat!=null&&cur.lon!=null){ll.push({lat:cur.lat,lon:cur.lon});cur={}}}
+  ll.forEach(p=>{if(p.lon>0)p.lon=-p.lon;if(p.lat>6)p.lat=-p.lat});
+  return ll.length>=3?ll:out}
+function regexMat(t){const T=t.replace(/\r/g,"");const j={reserva_legal:{existe:false,coordenadas:[]},servidoes:[],onus:[],outros_alertas:["Leitura automática por palavras-chave, sem Claude. Confira cada item na matrícula."]};
+  const g=re=>{const m=T.match(re);return m?m[1].replace(/\s+/g," ").trim():""};
+  j.matricula=g(/MATR[ÍI]CULA\s*(?:N[º°o.]*\s*)?[:\-]?\s*([\d.]{2,9})/i).replace(/\./g,"");
+  j.cartorio=g(/((?:\d+\s*[º°ª]?\s*)?(?:Cart[óo]rio|Of[íi]cio|Servi[çc]o)[^\n]{0,80}(?:Im[óo]veis|Registro)[^\n]{0,40})/i).slice(0,120);
+  j.municipio=g(/(?:Munic[íi]pio|Comarca)\s+de\s+([A-ZÀ-Úa-zà-ú ]{3,40}?)(?:[\/,.\-\n]|\s+-|\s+Estado|$)/);
+  j.denominacao=g(/denominad[oa]\s+["“]?([^"”,\n]{3,80})/i);
+  const ar=T.match(/[áa]rea\s+(?:total\s+)?(?:de\s+|com\s+)?([\d.]+,\d+|\d+)\s*(ha\b|hectares?|m²|m2|metros quadrados)/i);if(ar){let a=numBR(ar[1]);if(/^m/i.test(ar[2]))a=a/1e4;j.area_registrada_ha=a}
+  j.imovel_rural=/im[óo]vel rural|INCRA|CCIR|\bITR\b|NIRF/i.test(T);
+  j.ccir=g(/CCIR[^\d]{0,25}([\d.\-\/]{8,})/i);j.nirf_itr=g(/(?:NIRF|ITR)[^\d]{0,25}([\d.\-]{7,})/i);j.car=g(/\b([A-Z]{2}-\d{7}-[0-9A-F.]{20,})/i);
+  j.sigef_certificado=/SIGEF|certificad[oa] pelo INCRA|certifica[çc][ãa]o[^.]{0,40}INCRA/i.test(T)||null;
+  const i=T.search(/reserva\s+legal/i);
+  if(i>=0){const rl=j.reserva_legal;rl.existe=true;let w=T.slice(Math.max(0,i-400),i+8000);const nx=w.slice(700).search(/\n\s*(?:AV|R)\s*[-.]?\s*\d+\s*[-–\/]/);if(nx>0)w=w.slice(0,700+nx);
+    const ra=w.slice(300).match(/([\d.]+,\d+|\d+)\s*(ha\b|hectares?)/i);if(ra)rl.area_ha=numBR(ra[1]);
+    const pc=w.match(/(\d{1,2}(?:,\d+)?)\s*%/);if(pc)rl.percentual=numBR(pc[1]);
+    const av=T.slice(Math.max(0,i-1500),i+20).match(/\b(?:AV|R)\s*[-.]?\s*\d+(?:\s*[-\/]\s*[\d.]+)?/gi);if(av)rl.averbacao=av[av.length-1].replace(/\s+/g,"");
+    rl.descricao=w.slice(Math.min(400,i),Math.min(400,i)+260).replace(/\s+/g," ").trim();
+    rl.compensada_fora=/compensa[çc][ãa]o|em outro im[óo]vel|condom[íi]nio de reserva/i.test(w)?true:null;
+    const fz=w.match(/(?:fuso|zona)\s*[-:]?\s*(\d{2})|MC\s*[-:]?\s*[-−]?\s*(\d{2})/i);if(fz){rl.fuso_utm=fz[1]?+fz[1]:Math.floor((-fz[2]+180)/6)+1}
+    rl.coordenadas=coordsRegex(w)}
+  let partes=T.split(/\n\s*(?=(?:AV|R)\s*[-.]?\s*\d+\s*[-–\/])/);if(partes.length<2)partes=T.split(/(?<=\.)\s+/);
+  for(const pt of partes){const s=pt.replace(/\s+/g," ").trim();const reg=(s.match(/^(?:AV|R)\s*[-.]?\s*\d+(?:\s*[-\/]\s*[\d.]+)?/i)||[""])[0].replace(/\s+/g,"");
+    if(/servid[ãa]o/i.test(s)&&!/reserva legal/i.test(s.slice(0,200))){const lg=s.match(/(?:largura|faixa)[^\d]{0,30}([\d.,]+)\s*m/i);j.servidoes.push({tipo:/energ|transmiss|el[ée]tric/i.test(s)?"energia":/dut|gas/i.test(s)?"duto":/passagem|tr[âa]nsito|acesso/i.test(s)?"passagem":"outra",descricao:s.slice(0,220),largura_m:lg?numBR(lg[1]):null,averbacao:reg})}
+    const on=s.match(/hipotec|aliena[çc][ãa]o fiduci|penhor|usufruto|indisponibilidade|c[ée]dula (?:rural|de cr[ée]dito)/i);
+    if(on){const canc=/cancel|baixa|extin/i.test(s);const nomes=[["hipotec","hipoteca"],["aliena","alienação fiduciária"],["penhor","penhora"],["usufruto","usufruto"],["indispon","indisponibilidade"],["rural","cédula rural"],["cr","cédula de crédito"]];
+      if(!canc)j.onus.push({tipo:(nomes.find(n=>on[0].toLowerCase().includes(n[0]))||[0,"ônus"])[1],descricao:s.slice(0,220),registro:reg,ativo:true});
+      else{const ref=s.slice(12).match(/\b(?:R|AV)\s*[-.]?\s*(\d+)/i);j.onus.forEach(o=>{const n=(o.registro.match(/\d+/)||[""])[0];if(ref?ref[1]===n:o.tipo&&s.toLowerCase().includes(o.tipo.slice(0,6)))o.ativo=false})}}}
+  return j}
+const PROMPT_MAT=`Você recebe a certidão de matrícula de um imóvel no Brasil (texto ou imagens). Extraia os dados para um estudo de loteamento. Responda só com JSON, sem comentários, neste formato:
+{"matricula":"","cartorio":"","municipio":"","denominacao":"","area_registrada_ha":número|null,"imovel_rural":true|false|null,"ccir":"","nirf_itr":"","car":"","sigef_certificado":true|false|null,
+"reserva_legal":{"existe":true|false,"area_ha":número|null,"percentual":número|null,"averbacao":"AV-x","descricao":"frase curta","compensada_fora":true|false|null,"fuso_utm":número|null,"coordenadas":[{"e":número,"n":número}] ou [{"lat":número,"lon":número}]},
+"servidoes":[{"tipo":"passagem|energia|duto|água|outra","descricao":"frase curta","largura_m":número|null,"averbacao":"AV-x"}],
+"onus":[{"tipo":"hipoteca|alienação fiduciária|penhora|usufruto|indisponibilidade|cédula rural|outro","descricao":"frase curta","registro":"R-x","ativo":true|false}],
+"outros_alertas":["frase curta sobre o que pode atrapalhar o loteamento"]}
+Regras: considere cancelamentos e baixas posteriores (ônus cancelado tem ativo=false). Área em hectares (converta de m² se preciso). Coordenadas: só os vértices do perímetro da reserva legal, na ordem do memorial, em graus decimais (sul e oeste negativos) ou UTM em metros com o fuso; use [] se a matrícula não trouxer. Não invente dados.
+
+MATRÍCULA:
+`;
+async function pdfCanvases(file,max,onp){if(!window.pdfjsWorker)await loadScript(LIB.pdfw);if(!window.pdfjsLib)await loadScript(LIB.pdf);const lib=window.pdfjsLib;lib.GlobalWorkerOptions.workerSrc=LIB.pdfw;
+  const pdf=await lib.getDocument({data:new Uint8Array(await file.arrayBuffer())}).promise;const out=[];const n=Math.min(pdf.numPages,max);
+  for(let i=1;i<=n;i++){const pg=await pdf.getPage(i);const v0=pg.getViewport({scale:1});const vp=pg.getViewport({scale:Math.min(3,1800/v0.width)});const c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;out.push(c);onp&&onp(i,n)}return out}
+async function imgCanvas(file){const bmp=await createImageBitmap(file);const sc=Math.min(1,2200/bmp.width);const c=document.createElement("canvas");c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);return c}
+const toJpeg=c=>new Promise(r=>c.toBlob(r,"image/jpeg",0.85));
+async function ocr(canvases,onp){if(!window.Tesseract)await loadScript(LIB.tess);const w=await Tesseract.createWorker("por");let t="";for(let i=0;i<canvases.length;i++){onp&&onp(i+1,canvases.length);const r=await w.recognize(canvases[i]);t+=r.data.text+"\n"}await w.terminate();return t}
+async function onMatFile(file){if(!file)return;const st=$("matStatus");st.className="status";matTexto="";matImgs=null;
+  try{if(/\.pdf$/i.test(file.name)||file.type==="application/pdf"){st.textContent="Lendo o PDF…";const r=await readPdf(file,(i,n)=>st.textContent=`Lendo página ${i} de ${n}…`);
+      if(r.vazias<r.paginas){matTexto=r.texto;st.textContent=`PDF lido: ${r.paginas} página(s). Clique em Ler matrícula.`}
+      else{matImgs={file,tipo:"pdf"};st.textContent=`PDF escaneado, sem texto (${r.paginas} página(s)). ${sample?"Claude vai ler as imagens.":"Vou reconhecer o texto da imagem (OCR), o que pode levar alguns minutos."} Clique em Ler matrícula.`}}
+    else if(/^image\//.test(file.type)){matImgs={file,tipo:"img"};st.textContent="Foto carregada. Clique em Ler matrícula."}
+    else{matTexto=await file.text();st.textContent="Texto carregado. Clique em Ler matrícula."}}
+  catch(e){st.className="status err";st.textContent="Não consegui ler o arquivo: "+(e.message||e)}}
+async function lerMatricula(){const st=$("matStatus");st.className="status";let txt=($("textoMat").value||"").trim()||matTexto;let j=null,origem="leitura automática";
+  const caps=sample?await sample.limits().catch(()=>null):null;$("btnMat").disabled=true;
+  try{
+    if(!txt&&matImgs){let cv=null;const getCv=async max=>matImgs.tipo==="pdf"?await pdfCanvases(matImgs.file,max,(i,n)=>st.textContent=`Preparando página ${i} de ${n}…`):[await imgCanvas(matImgs.file)];
+      if(caps&&caps.images){cv=await getCv(caps.images.maxCount||10);const blobs=[];for(const c of cv){const b=await toJpeg(c);if(b&&b.size<=caps.images.maxInputBytes)blobs.push(b)}
+        st.textContent="Claude está lendo as páginas da matrícula. Pode levar de 1 a 3 minutos…";
+        try{j=await sample.json(PROMPT_MAT+"(a matrícula está nas imagens anexas)",{images:blobs,modelTier:"default"});origem="Claude"}catch(e){st.textContent="Claude não conseguiu ler as imagens. Vou tentar o OCR.";j=null}}
+      if(!j){cv=cv||await getCv(12);txt=await ocr(cv,(i,n)=>st.textContent=`Reconhecendo o texto da página ${i} de ${n} (OCR)…`);$("textoMat").value=txt}}
+    if(!j){if(!txt||txt.length<80){st.className="status err";st.textContent="Envie o PDF ou a foto da matrícula, ou cole o texto.";return}
+      if(sample){st.textContent="Claude está lendo a matrícula…";try{j=await sample.json(PROMPT_MAT+txt.slice(0,150000),{modelTier:"default"});origem="Claude"}catch(e){j=null}}
+      if(!j){j=regexMat(txt);origem="leitura automática"}}}
+  catch(e){st.className="status err";st.textContent="Erro ao ler a matrícula: "+(e.message||e)+(INCLAUDE?"":" Se for escaneada, tente uma foto mais nítida ou cole o texto.");return}
+  finally{$("btnMat").disabled=false}
+  aplicarMat(j,origem);st.textContent=`Pronto (${origem}).`+(origem!=="Claude"?" Leitura por palavras-chave: confira na matrícula.":"");
+  $("hMat").scrollIntoView({behavior:"smooth",block:"start"})}
+function coordsToLL(cs,fuso){const z=fuso||(gleba?Math.floor((gleba.origin.lon0+180)/6)+1:21);const out=[];
+  for(const c of cs||[]){const lat=numOr(c.lat),lon=numOr(c.lon),e=typeof c.e==="number"?c.e:numBR(c.e),n=typeof c.n==="number"?c.n:numBR(c.n);
+    if(lat!=null&&lon!=null&&Math.abs(lat)<=90&&Math.abs(lon)<=180)out.push([lon,lat]);else if(e!=null&&n!=null&&e>100000&&e<900000&&n>1e6&&n<1e7)out.push(utmInv(e,n,z,true))}
+  if(out.length>3){const a=out[0],b=out[out.length-1];if(Math.abs(a[0]-b[0])<1e-7&&Math.abs(a[1]-b[1])<1e-7)out.pop()}return out.length>=3?out:null}
+function aplicarMat(j,origem){j=j||{};j.reserva_legal=j.reserva_legal||{};const rl=j.reserva_legal;
+  MAT={j,origem,rlLL:rl.existe?coordsToLL(rl.coordenadas,numOr(rl.fuso_utm)):null,usarRL:true};store("lot-mat",MAT);render()}
+function rlDentro(){if(!MAT||!MAT.rlLL||!gleba)return null;const o=gleba.origin,R=MAT.rlLL.map(p=>toXY(o,p)),P=gleba.ll.map(p=>toXY(o,p));const A=Math.abs(areaPoly(R));
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;R.forEach(p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});
+  const st=Math.max(0.5,Math.sqrt((x1-x0)*(y1-y0)/20000));let a=0,b=0;for(let y=y0+st/2;y<y1;y+=st)for(let x=x0+st/2;x<x1;x+=st){if(!pip(x,y,R))continue;a++;if(pip(x,y,P))b++}return{area:A,dentro:a?A*b/a:0}}
+function renderMat(){const o=$("matOut");if(!MAT||!MAT.j){o.innerHTML=`<p class="hint">Nenhuma matrícula lida.</p>`;return}
+  const J=MAT.j,rl=J.reserva_legal||{};const rows=[];const r=(k,val)=>{if(val!=null&&val!=="")rows.push(`<tr><td>${esc(k)}</td><td>${esc(val)}</td></tr>`)};
+  const gA=gleba?Math.abs(areaPoly(gleba.ll.map(p=>toXY(gleba.origin,p))))/1e4:0;const aR=numOr(J.area_registrada_ha);
+  r("Matrícula",J.matricula);r("Cartório",J.cartorio);r("Imóvel",J.denominacao);r("Município",J.municipio);
+  r("Área registrada",aR?fmt(aR,4)+" ha"+(gA?` (KMZ: ${fmt(gA,2)} ha)`:""):"");r("CCIR",J.ccir);r("ITR / NIRF",J.nirf_itr);r("CAR",J.car);
+  r("Reserva legal",rl.existe?[rl.area_ha?fmt(numOr(rl.area_ha),4)+" ha":"",rl.percentual?fmt(numOr(rl.percentual),1)+"%":"",rl.averbacao||""].filter(Boolean).join(" · ")||"sim":"não encontrada");
+  const A=[];const add=(st,t)=>A.push(`<li><span class="pill ${st}">${{ok:"OK",warn:"ATENÇÃO",bad:"PENDENTE",todo:"VER"}[st]}</span><span>${esc(t)}</span></li>`);
+  if(aR&&gA){if(aR>gA*1.05)add("warn",`A matrícula tem ${fmt(aR,2)} ha e o KMZ tem ${fmt(gA,2)} ha. O KMZ é só parte do imóvel: o loteamento precisa de matrícula própria da área (desmembramento antes) ou a planta deve mostrar o remanescente.`);
+    else if(gA>aR*1.05)add("bad",`O KMZ (${fmt(gA,2)} ha) é maior que a área da matrícula (${fmt(aR,2)} ha). Confira se o polígono é deste imóvel.`);else add("ok",`Área da matrícula confere com o KMZ (${fmt(aR,2)} ha).`)}
+  if(rl.existe){const d=rlDentro();
+    if(MAT.rlLL&&d){if(d.dentro<d.area*0.05)add("warn",`A reserva legal (${fmt(d.area/1e4,2)} ha pelas coordenadas) fica fora desta gleba. Não limita os lotes aqui, mas continua averbada no imóvel.`);
+      else add("ok",`Reserva legal localizada pelas coordenadas: ${fmt(d.area/1e4,2)} ha, dos quais ${fmt(d.dentro/1e4,2)} ha estão nesta gleba${MAT.usarRL?" e entram como área verde, sem lotes":""}.`)}
+    else add("warn",`A matrícula não traz coordenadas da reserva${rl.area_ha?" ("+fmt(numOr(rl.area_ha),2)+" ha)":""}. Desenhe-a no painel Recortes, com o botão Área verde / reserva, ou carregue o KMZ da reserva tirado do CAR.`);
+    add("warn","Reserva legal não pode receber lotes. Ela só deixa de existir com o registro do loteamento aprovado (Lei 12.651/12, art. 19). Até lá, fica como está. Pode virar área verde pública se a prefeitura aceitar.");
+    if(rl.compensada_fora)add("todo","A matrícula fala em compensação ou reserva em outro imóvel. Confira onde a reserva está de fato.")}
+  else if(J.imovel_rural)add("warn","Não achei averbação de reserva legal. Imóvel rural precisa de reserva no CAR (20% da área fora da Amazônia Legal). Confira o CAR.");
+  (J.servidoes||[]).forEach(sv=>add("warn",`Servidão${sv.tipo?" de "+sv.tipo:""}${sv.averbacao?" ("+sv.averbacao+")":""}: ${sv.descricao||""}${sv.largura_m?" Largura: "+fmt(numOr(sv.largura_m),1)+" m.":""} Mantenha livre no projeto (Recortes, Linha de servidão) ou negocie a mudança com quem tem o direito.`));
+  (J.onus||[]).forEach(on=>add(on.ativo===false?"ok":"bad",on.ativo===false?`${on.tipo||"Ônus"} ${on.registro||""} cancelado.`:`${on.tipo||"Ônus"}${on.registro?" ("+on.registro+")":""}: ${on.descricao||""} Para registrar o loteamento, é preciso a anuência do credor ou o cancelamento (Lei 6.766/79, art. 18).`));
+  if(J.imovel_rural)add("warn","Imóvel rural (CCIR, ITR ou INCRA). Para lotear, a área precisa estar em zona urbana ou de expansão urbana definida em lei municipal (Lei 6.766/79, art. 3º), e é preciso pedir ao INCRA a alteração de uso do imóvel (art. 53).");
+  if(J.sigef_certificado)add("ok","Georreferenciamento certificado no SIGEF/INCRA.");
+  (J.outros_alertas||[]).forEach(t=>add("todo",String(t)));
+  o.innerHTML=`<div class="tablewrap"><table>${rows.join("")}</table></div>`+(MAT.rlLL?`<label class="check" style="margin-top:8px"><input type="checkbox" id="usarRL" ${MAT.usarRL?"checked":""}> Usar a reserva da matrícula como área verde no projeto</label>`:"")+`<ul class="checks" style="margin-top:10px">${A.join("")}</ul><p class="hint">Fonte: ${esc(MAT.origem||"")}. Não substitui a certidão de ônus nem a análise do cartório.</p>`;
+  const c=$("usarRL");if(c)c.onchange=()=>{MAT.usarRL=c.checked;store("lot-mat",MAT);render()}}
+window.__mat={regexMat,coordsToLL,aplicarMat};
+
 /* ---------- Exportação ---------- */
 let downloads=null;(async()=>{try{if(window.claude&&claude.use)downloads=await claude.use("downloads")}catch(e){}})();
 function lotPolys(L){return L.lots.map(l=>({l,pts:rectCorners(l).map(p=>unrot(L,p))}))}
@@ -889,7 +1034,7 @@ async function initMap(fit){
 function llOf(L,pt){const q=toLL(L.G.origin,unrot(L,pt));return[q[1],q[0]]}
 function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG.clearLayers();const Lo=LAST,cs=getComputedStyle(document.documentElement),cv=n=>cs.getPropertyValue(n).trim();
   const ring=gleba.ll.map(p=>[p[1],p[0]]);
-  Lo.lots.forEach(l=>{const f=l.kind==="verde"?cv("--green"):l.kind==="inst"?cv("--inst"):"#F2E3BF";L.polygon(rectCorners(l).map(p=>llOf(Lo,p)),{color:"#5c4a24",weight:.6,fillColor:f,fillOpacity:.75}).bindTooltip(l.kind==="lot"?`Q${l.quadra} L${l.lote} · ${fmt(l.w*l.h,1)} m²`:l.kind==="verde"?"Área verde":$("legInst").textContent).addTo(mapG)});
+  if($("verLotes").checked)Lo.lots.forEach(l=>{const f=l.kind==="verde"?cv("--green"):l.kind==="inst"?cv("--inst"):"#F2E3BF";L.polygon(rectCorners(l).map(p=>llOf(Lo,p)),{color:"#5c4a24",weight:.6,fillColor:f,fillOpacity:.75}).bindTooltip(l.kind==="lot"?`Q${l.quadra} L${l.lote} · ${fmt(l.w*l.h,1)} m²`:l.kind==="verde"?"Área verde":$("legInst").textContent).addTo(mapG)});
   const toLLp=p=>{const q=toLL(Lo.G.origin,p);return[q[1],q[0]]};
   (Lo.G.faixas||[]).forEach(f=>{const P=f.pts;for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,nx=-dy/d*f.w,ny=dx/d*f.w;
       L.polygon([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]].map(toLLp),{stroke:false,fillColor:"#ff9500",fillOpacity:.28,interactive:false}).addTo(mapG)}
@@ -955,7 +1100,7 @@ let tmr=0;$("f").addEventListener("input",e=>{if(e.target.type==="file"||e.targe
 $("f").addEventListener("submit",e=>e.preventDefault());
 $("fileKml").addEventListener("change",e=>onKmlFile(e.target.files[0]));
 $("fileLei").addEventListener("change",e=>onLeiFile(e.target.files[0]));
-for(const[d,inp,fn]of[["dropKml","fileKml",onKmlFile],["dropLei","fileLei",onLeiFile]]){const el=$(d);el.addEventListener("dragover",e=>{e.preventDefault();el.classList.add("over")});el.addEventListener("dragleave",()=>el.classList.remove("over"));el.addEventListener("drop",e=>{e.preventDefault();el.classList.remove("over");const f=e.dataTransfer.files[0];if(f)fn(f)})}
+for(const[d,inp,fn]of[["dropKml","fileKml",onKmlFile],["dropLei","fileLei",onLeiFile],["dropMat","fileMat",onMatFile]]){const el=$(d);el.addEventListener("dragover",e=>{e.preventDefault();el.classList.add("over")});el.addEventListener("dragleave",()=>el.classList.remove("over"));el.addEventListener("drop",e=>{e.preventDefault();el.classList.remove("over");const f=e.dataTransfer.files[0];if(f)fn(f)})}
 $("drawbar").addEventListener("click",e=>{const b=e.target.closest("[data-d]");if(!b)return;setDraw(DRAW.tipo===b.dataset.d?null:b.dataset.d)});
 $("dOk").addEventListener("click",finishDraw);$("dCancel").addEventListener("click",()=>setDraw(null));$("dDesf").addEventListener("click",()=>{DRAW.pts.pop();drawStatus();previewDraw()});
 $("dList").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b||!gleba)return;gleba.desenhos.splice(+b.dataset.del,1);listDraw();render()});
@@ -964,11 +1109,12 @@ $("svg").addEventListener("click",e=>{if(!DRAW.tipo||!LAST||!LAST.G.origin||!LAS
   const u=q.x-LAST.svgT.pad+LAST.minU,vv=LAST.maxV+LAST.svgT.pad-q.y;addDrawPt(toLL(LAST.G.origin,unrot(LAST,[u,vv])))});
 $("svg").addEventListener("dblclick",e=>{if(DRAW.tipo){e.preventDefault();finishDraw()}});
 $("qlarg").addEventListener("input",()=>{const w=v("qlarg");if(w>0)$("pr").value=+(w/2).toFixed(2)});
+$("btnMat").addEventListener("click",lerMatricula);$("verLotes").addEventListener("change",()=>updateMap(false));$("fileMat").addEventListener("change",e=>onMatFile(e.target.files[0]));
 $("btnAnalisar").addEventListener("click",analisar);$("btnEntorno").addEventListener("click",buscarEntorno);$("usarOsm").addEventListener("change",()=>{showGleba();render()});$("btnParar").addEventListener("click",()=>ctl&&ctl.abort());
 $("btnZip").addEventListener("click",()=>exportZip().catch(e=>$("toast").textContent="Erro ao gerar o .zip: "+(e.message||e)));
 $("btnCsv").addEventListener("click",()=>LAST&&salvar("lotes.csv",makeCsv(LAST)));
 $("copy").addEventListener("click",()=>{const t=window.__resumo||"";try{navigator.clipboard.writeText(t).then(()=>$("toast").textContent="Resumo copiado",()=>$("toast").textContent="Não foi possível copiar")}catch(e){$("toast").textContent="Não foi possível copiar"}});
-const _render=render;render=function(){_render();const L=LAST,t=L.baseA;window.__resumo=`Gleba: ${L.G.nome} (${fmt(t/10000,2)} ha)\nLei: ${perfilAtual().nome}\nLotes: ${L.nLots} em ${L.nQuadras} quadras, ${fmt(L.fe,2)} × ${fmt(L.p,1)} m (${fmt(L.lotSize,1)} m²)\nÁrea vendável: ${fmt(L.lotA)} m² (${pct(L.lotA,t)})\nSistema viário: ${fmt(L.viaA)} m² (${pct(L.viaA,t)})\nÁrea verde: ${fmt(L.verdeA)} m² (${pct(L.verdeA,t)})\n${perfilAtual().piNome||"Institucional"}: ${fmt(L.instA)} m² (${pct(L.instA,t)})\nAPP: ${fmt(L.appA)} m² (${pct(L.appA,t)})${L.faixaA>0?`\nFaixas não edificáveis: ${fmt(L.faixaA)} m² (${pct(L.faixaA,t)})`:""}${L.exclA>0?`\nFora do loteamento: ${fmt(L.exclA)} m² (gleba total ${fmt(L.polyA)} m²)`:""}`};
+const _render=render;render=function(){_render();try{renderMat()}catch(e){}const L=LAST,t=L.baseA;window.__resumo=`Gleba: ${L.G.nome} (${fmt(t/10000,2)} ha)\nLei: ${perfilAtual().nome}\nLotes: ${L.nLots} em ${L.nQuadras} quadras, ${fmt(L.fe,2)} × ${fmt(L.p,1)} m (${fmt(L.lotSize,1)} m²)\nÁrea vendável: ${fmt(L.lotA)} m² (${pct(L.lotA,t)})\nSistema viário: ${fmt(L.viaA)} m² (${pct(L.viaA,t)})\nÁrea verde: ${fmt(L.verdeA)} m² (${pct(L.verdeA,t)})\n${perfilAtual().piNome||"Institucional"}: ${fmt(L.instA)} m² (${pct(L.instA,t)})\nAPP: ${fmt(L.appA)} m² (${pct(L.appA,t)})${L.faixaA>0?`\nFaixas não edificáveis: ${fmt(L.faixaA)} m² (${pct(L.faixaA,t)})`:""}${L.exclA>0?`\nFora do loteamento: ${fmt(L.exclA)} m² (gleba total ${fmt(L.polyA)} m²)`:""}`};
 
 /* ---------- Início ---------- */
 fillPerfis();
