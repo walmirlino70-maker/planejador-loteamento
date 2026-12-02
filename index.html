@@ -179,7 +179,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           <label>Pista de rolamento (m)<input type="number" id="pista" min="1" step="0.1" value="8"><span class="err" id="e_pista"></span></label>
           <label>Calçada, cada lado (m)<input type="number" id="calc" min="0" step="0.1" value="2"><span class="err" id="e_calc"></span></label>
           <label>Comprimento da quadra (m)<input type="number" id="qlen" min="10" step="1" value="200"><span class="err" id="e_qlen"></span></label>
-          <label>Largura da quadra (m)<input type="number" id="qlarg" min="2" step="0.1" value="60"><span class="hint">2 fileiras de lotes, fundo com fundo. Muda a profundidade do lote.</span><span class="err" id="e_qlarg"></span></label>
+          <label>Largura da quadra (m)<input type="number" id="qlarg" min="2" step="0.1" value="60"><span class="hint">Mínimo: 2 × a profundidade do lote. Se for maior, a sobra fica no meio da quadra (miolo).</span><span class="err" id="e_qlarg"></span></label>
         </div>
         <div class="calc" id="projInfo"></div>
         <span class="err" id="e_via"></span>
@@ -434,7 +434,7 @@ const userPerfis=store("lot-perfis");if(Array.isArray(userPerfis))perfis=perfis.
 
 /* ---------- Estado ---------- */
 let modo="rect", tipo="res", gleba=null; // gleba = {nome, ll:[[lon,lat]..], lines:[[[lon,lat]..]], restr:[[[lon,lat]..]], origin}
-const ids=["fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
+const ids=["fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","qlarg","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
 function saveState(){const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
 
 /* ---------- Geometria ---------- */
@@ -495,7 +495,8 @@ function layout(G,opt,fiArg,quick){
   const fr=Math.max(opt.fr,1),p=Math.max(opt.pr,1),s=Math.max(opt.rua,1),qmax=Math.max(opt.qlen,fr),app=Math.max(opt.app,0);
   const polyA=Math.abs(areaPoly(P));
   // faixas: lote, lote, via...
-  const bands=[];let y=0,r=0,st=0;while(y<maxV){bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;bands.push({y0:y,y1:y+s,st:st++});y+=s}
+  const g=Math.max(0,(opt.qlarg||0)-2*p);// miolo entre as duas fileiras
+  const bands=[];let y=0,r=0,st=0;while(y<maxV){bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;y+=g;if(y>=maxV)break;bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;bands.push({y0:y,y1:y+s,st:st++});y+=s}
   const rowBand=bands.filter(b=>b.row!==undefined),stBand=bands.filter(b=>b.st!==undefined);
   const blocked=rc=>{for(const Q of excl)if(rectTouchesPoly(rc,Q))return true;for(const Q of verdeP)if(rectTouchesPoly(rc,Q))return true;for(const Q of restr)if(rectTouchesPoly(rc,Q))return true;if(app>0)for(const L of lines)if(rectLineDist(rc,L)<app)return true;for(const f of fx)if(rectLineDist(rc,f.pts)<f.w)return true;return false};
   const nearLine=(x,y,L,w)=>{for(let i=0;i<L.length-1;i++)if(ptSeg(x,y,L[i],L[i+1])<w)return true;return false};
@@ -606,11 +607,12 @@ function validar(){
   if(rne<5-1e-9)put("fx",`Não permitido: faixa não edificável da rodovia de ${fmt(rne,1)} m. O mínimo é 15 m, ou até 5 m se a lei municipal reduzir (Lei 6.766/79, art. 4º, III).`);
   if(fne<15-1e-9)put("fx",`Não permitido: faixa não edificável da ferrovia de ${fmt(fne,1)} m. O mínimo é 15 m (Lei 6.766/79, art. 4º, III-A).`);
   const efx=out.filter(x=>x.id==="fx").map(x=>x.msg).join(" ");$("e_fx").textContent=efx;["fxRodNe","fxFerNe"].forEach(id=>$(id).setAttribute("aria-invalid",(id==="fxRodNe"?rne<5:fne<15)?"true":"false"));
-  if(document.activeElement!==$("qlarg"))$("qlarg").value=+(2*pr).toFixed(2);$("e_qlarg").textContent=out.filter(x=>x.id==="pr").map(x=>x.msg.replace("Não permitido: lote","Não permitido: a largura da quadra gera lote")).join(" ");$("qlarg").setAttribute("aria-invalid",$("e_qlarg").textContent?"true":"false");
+  const ql=v("qlarg");if(ql<2*pr-0.01)put("qlarg",`Não cabe: a quadra de ${fmt(ql,1)} m de largura é menor que duas fileiras de lotes (2 × ${fmt(pr,1)} = ${fmt(2*pr,1)} m). Aumente a largura ou diminua a profundidade do lote.`);
+  $("e_qlarg").textContent=out.filter(x=>x.id==="qlarg").map(x=>x.msg).join(" ");$("qlarg").setAttribute("aria-invalid",$("e_qlarg").textContent?"true":"false");
   ["fr","pr","pista","calc","qlen"].forEach(id=>{const m=out.filter(x=>x.id===id).map(x=>x.msg).join(" ");$("e_"+id).textContent=m;$(id).setAttribute("aria-invalid",m?"true":"false")});
   $("e_via").textContent=out.filter(x=>x.id==="via").map(x=>x.msg).join(" ");
   const per=Math.max(1,Math.floor(qlen/Math.max(fr,0.1)));
-  $("projInfo").innerHTML=`Lote <b>${fmt(fr,2)} × ${fmt(pr,2)} m = ${fmt(area,1)} m²</b> · via total <b>${fmt(via,2)} m</b> · quadra <b>${fmt(per*fr,1)} × ${fmt(2*pr,1)} m</b> (${per} lotes por fileira, ${per*2} por quadra)`;
+  $("projInfo").innerHTML=`Lote <b>${fmt(fr,2)} × ${fmt(pr,2)} m = ${fmt(area,1)} m²</b> · via total <b>${fmt(via,2)} m</b> · quadra <b>${fmt(per*fr,1)} × ${fmt(Math.max(ql,2*pr),1)} m</b> (${per} lotes por fileira, ${per*2} por quadra)${ql>2*pr+0.01?` · miolo de <b>${fmt(ql-2*pr,1)} m</b> no meio de cada quadra (vira área verde remanescente)`:""}`;
   out.forEach(x=>{if(x.id!=="fx")x.msg=x.msg+" ("+lei+")"});
   return out}
 
@@ -619,7 +621,7 @@ let LAST=null;
 function perfilAtual(){return perfis.find(p=>p.id===$("perfil").value)||FEDERAL}
 function render(){
   const G=glebaLocal();
-  const opt={fr:v("fr"),pr:v("pr"),rua:v("pista")+2*v("calc"),qlen:v("qlen"),app:v("app"),pv:v("pv"),pi:v("pi"),appConta:$("appConta").checked};
+  const opt={fr:v("fr"),pr:v("pr"),qlarg:v("qlarg"),rua:v("pista")+2*v("calc"),qlen:v("qlen"),app:v("app"),pv:v("pv"),pi:v("pi"),appConta:$("appConta").checked};
   const VIOL=validar();
   let fi=$("frente").value;const n=G.P.length;
   if(G.frontFixed!==undefined)fi=G.frontFixed;
@@ -723,7 +725,7 @@ function zonaAuto(silencioso){const pf=perfilAtual();if(!gleba||!pf.zonas||!pf.z
   $("zonaInfo").textContent=txt;$("zonaInfo").hidden=false;return k}
 function applyZona(){const pf=perfilAtual();const z=pf.zonas&&pf.zonas[parseInt($("zona").value,10)];if(!z)return;$("minA").value=z.minA;$("minF").value=z.minF;
   // ajusta o lote padrão para caber no mínimo
-  if(v("fr")<z.minF)$("fr").value=z.minF;if(v("fr")*v("pr")<z.minA)$("pr").value=Math.ceil(z.minA/Math.max(v("fr"),1))}
+  if(v("fr")<z.minF)$("fr").value=z.minF;if(v("fr")*v("pr")<z.minA)$("pr").value=Math.ceil(z.minA/Math.max(v("fr"),1));if(v("qlarg")<2*v("pr"))$("qlarg").value=2*v("pr")}
 
 /* ---------- Gleba: importar KMZ/KML ---------- */
 function tipoLinha(n){n=n||"";if(/ferrovi|f[eé]rrea|trilho|railway/i.test(n))return"ferrovia";if(/rodovi|\b(BR|MS|MT|SP|GO|PR|MG|BA|RS|SC)[- ]?\d{2,3}\b/i.test(n))return"rodovia";if(/transmiss|\bLT\b|alta tens|energia/i.test(n))return"lt";if(/gasodut|oleodut|\bduto|adutora|pipeline/i.test(n))return"duto";if(/servid/i.test(n))return"servidao";return""}
@@ -1107,7 +1109,7 @@ async function buscarEntorno(){
   box.innerHTML=lin.join("");showGleba();drawOsm();render()}
 
 /* ---------- Eventos ---------- */
-function setTipo(t,apply){tipo=t;document.querySelectorAll("#types button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t));if(apply){$("fr").value=Math.max(TIPOS[t].fr,v("minF"));$("pr").value=Math.max(TIPOS[t].pr,Math.ceil(v("minA")/Math.max(v("fr"),1)))}}
+function setTipo(t,apply){tipo=t;document.querySelectorAll("#types button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.t===t));if(apply){$("fr").value=Math.max(TIPOS[t].fr,v("minF"));$("pr").value=Math.max(TIPOS[t].pr,Math.ceil(v("minA")/Math.max(v("fr"),1)));$("qlarg").value=2*v("pr")}}
 $("types").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;setTipo(b.dataset.t,true);render()});
 $("modo").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;setModo(b.dataset.m);if(b.dataset.m==="kml"&&!gleba)$("fileKml").click();render()});
 $("perfil").addEventListener("change",()=>{applyPerfil(true);render()});
@@ -1124,7 +1126,8 @@ $("entorno").addEventListener("change",e=>{const c=e.target.closest("[data-fx]")
 $("svg").addEventListener("click",e=>{if(!DRAW.tipo||!LAST||!LAST.G.origin||!LAST.svgT)return;const s=$("svg"),pt=s.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(s.getScreenCTM().inverse());
   const u=q.x-LAST.svgT.pad+LAST.minU,vv=LAST.maxV+LAST.svgT.pad-q.y;addDrawPt(toLL(LAST.G.origin,unrot(LAST,[u,vv])))});
 $("svg").addEventListener("dblclick",e=>{if(DRAW.tipo){e.preventDefault();finishDraw()}});
-const qlargSet=()=>{const w=v("qlarg");if(w>0){$("pr").value=+(w/2).toFixed(2);clearTimeout(tmr);tmr=setTimeout(render,120)}};$("qlarg").addEventListener("input",qlargSet);$("qlarg").addEventListener("change",qlargSet);
+// profundidade maior que cabe na quadra: a largura acompanha (nunca o contrário)
+$("pr").addEventListener("input",()=>{if(v("qlarg")<2*v("pr"))$("qlarg").value=+(2*v("pr")).toFixed(2)});
 $("btnMat").addEventListener("click",lerMatricula);$("verLotes").addEventListener("change",()=>updateMap(false));$("fileMat").addEventListener("change",e=>onMatFile(e.target.files[0]));
 $("btnAnalisar").addEventListener("click",analisar);$("btnEntorno").addEventListener("click",buscarEntorno);$("usarOsm").addEventListener("change",()=>{showGleba();render()});$("btnParar").addEventListener("click",()=>ctl&&ctl.abort());
 $("btnZip").addEventListener("click",()=>exportZip().catch(e=>$("toast").textContent="Erro ao gerar o .zip: "+(e.message||e)));
@@ -1135,9 +1138,9 @@ const _render=render;render=function(){_render();try{renderMat()}catch(e){}const
 /* ---------- Início ---------- */
 fillPerfis();
 const S=store("lot-estado");const g=store("lot-gleba");if(g&&Array.isArray(g.ll))gleba=g;
-if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;$("appConta").checked=!!S.appConta;tipo=S.tipo||"res";
+if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;$("appConta").checked=!!S.appConta;tipo=S.tipo||"res";
   showGleba();if(S.frente)$("frente").value=S.frente;setModo(S.modo==="kml"&&gleba?"kml":"rect")}
-else{applyPerfil(true);showGleba();setModo("rect")}
+else{applyPerfil(true);showGleba();setModo("rect");$("qlarg").value=2*v("pr")}
 if(gleba&&!store("lot-zona-auto-v1")){zonaAuto();store("lot-zona-auto-v1",1)}else if(gleba&&!$("zonaWrap").hidden)zonaAuto();
 setTipo(tipo,false);render();
 })();
