@@ -98,6 +98,13 @@ ol.steps li::marker{font-family:var(--mono);color:var(--accent)}
 footer{font-size:12px;color:var(--muted);max-width:95ch}
 .toast{font-size:12px;color:var(--ok)}
 [hidden]{display:none!important}
+.err{font-size:12px;color:var(--bad);font-weight:600;min-height:0}
+.err:empty{display:none}
+input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
+.bloqueio{background:var(--bad-bg);border:1px solid var(--bad);border-radius:8px;padding:14px 16px;color:var(--fg);font-size:14px}
+.bloqueio b{color:var(--bad);font-family:var(--display);font-size:18px;letter-spacing:.02em}
+.bloqueio ul{margin:6px 0 0;padding-left:20px}
+.calc{font-size:13px;background:var(--accent-soft);border-radius:6px;padding:8px 10px;font-variant-numeric:tabular-nums}
 /* Leaflet 1.9.4 (BSD-2) */
  .leaflet-pane, .leaflet-tile, .leaflet-marker-icon, .leaflet-marker-shadow, .leaflet-tile-container, .leaflet-pane > svg, .leaflet-pane > canvas, .leaflet-zoom-box, .leaflet-image-layer, .leaflet-layer{position: absolute;left: 0;top: 0;} .leaflet-container{overflow: hidden;} .leaflet-tile, .leaflet-marker-icon, .leaflet-marker-shadow{-webkit-user-select: none;-moz-user-select: none;user-select: none;-webkit-user-drag: none;} .leaflet-tile::selection{background: transparent;} .leaflet-safari .leaflet-tile{image-rendering: -webkit-optimize-contrast;} .leaflet-safari .leaflet-tile-container{width: 1600px;height: 1600px;-webkit-transform-origin: 0 0;} .leaflet-marker-icon, .leaflet-marker-shadow{display: block;} .leaflet-container .leaflet-overlay-pane svg{max-width: none !important;max-height: none !important;} .leaflet-container .leaflet-marker-pane img, .leaflet-container .leaflet-shadow-pane img, .leaflet-container .leaflet-tile-pane img, .leaflet-container img.leaflet-image-layer, .leaflet-container .leaflet-tile{max-width: none !important;max-height: none !important;width: auto;padding: 0;} .leaflet-container img.leaflet-tile{mix-blend-mode: plus-lighter;} .leaflet-container.leaflet-touch-zoom{-ms-touch-action: pan-x pan-y;touch-action: pan-x pan-y;} .leaflet-container.leaflet-touch-drag{-ms-touch-action: pinch-zoom;touch-action: none;touch-action: pinch-zoom;} .leaflet-container.leaflet-touch-drag.leaflet-touch-zoom{-ms-touch-action: none;touch-action: none;} .leaflet-container{-webkit-tap-highlight-color: transparent;} .leaflet-container a{-webkit-tap-highlight-color: rgba(51, 181, 229, 0.4);} .leaflet-tile{filter: inherit;visibility: hidden;} .leaflet-tile-loaded{visibility: inherit;} .leaflet-zoom-box{width: 0;height: 0;-moz-box-sizing: border-box;box-sizing: border-box;z-index: 800;} .leaflet-overlay-pane svg{-moz-user-select: none;} .leaflet-pane{z-index: 400;} .leaflet-tile-pane{z-index: 200;} .leaflet-overlay-pane{z-index: 400;} .leaflet-shadow-pane{z-index: 500;} .leaflet-marker-pane{z-index: 600;} .leaflet-tooltip-pane{z-index: 650;} .leaflet-popup-pane{z-index: 700;} .leaflet-map-pane canvas{z-index: 100;} .leaflet-map-pane svg{z-index: 200;} .leaflet-vml-shape{width: 1px;height: 1px;} .leaflet-control{position: relative;z-index: 800;pointer-events: visiblePainted;pointer-events: auto;} .leaflet-top, .leaflet-bottom{position: absolute;z-index: 1000;pointer-events: none;} .leaflet-top{top: 0;} .leaflet-right{right: 0;} .leaflet-bottom{bottom: 0;} .leaflet-left{left: 0;} .leaflet-control{float: left;clear: both;} .leaflet-right .leaflet-control{float: right;} .leaflet-top .leaflet-control{margin-top: 10px;} .leaflet-bottom .leaflet-control{margin-bottom: 10px;} .leaflet-left .leaflet-control{margin-left: 10px;} .leaflet-right .leaflet-control{margin-right: 10px;} .leaflet-fade-anim .leaflet-popup{opacity: 0;-webkit-transition: opacity 0.2s linear;-moz-transition: opacity 0.2s linear;transition: opacity 0.2s linear;} .leaflet-fade-anim .leaflet-map-pane .leaflet-popup{opacity: 1;} .leaflet-zoom-animated{-webkit-transform-origin: 0 0;-ms-transform-origin: 0 0;transform-origin: 0 0;} svg.leaflet-zoom-animated{will-change: transform;} .leaflet-zoom-anim .leaflet-zoom-animated{-webkit-transition: -webkit-transform 0.25s cubic-bezier(0,0,0.25,1);-moz-transition: -moz-transform 0.25s cubic-bezier(0,0,0.25,1);transition: transform 0.25s cubic-bezier(0,0,0.25,1);} .leaflet-zoom-anim .leaflet-tile, .leaflet-pan-anim .leaflet-tile{-webkit-transition: none;-moz-transition: none;transition: none;} .leaflet-zoom-anim .leaflet-zoom-hide{visibility: hidden;} .leaflet-interactive{cursor: pointer;} .leaflet-grab{cursor: -webkit-grab;cursor: -moz-grab;cursor: grab;} .leaflet-crosshair, .leaflet-crosshair .leaflet-interactive{cursor: crosshair;} .leaflet-popup-pane, .leaflet-control{cursor: auto;} .leaflet-dragging .leaflet-grab, .leaflet-dragging .leaflet-grab .leaflet-interactive, .leaflet-dragging .leaflet-marker-draggable{cursor: move;cursor: -webkit-grabbing;cursor: -moz-grabbing;cursor: grabbing;} .leaflet-marker-icon, .leaflet-marker-shadow, .leaflet-image-layer, .leaflet-pane > svg path, .leaflet-tile-container{pointer-events: none;} .leaflet-marker-icon.leaflet-interactive, .leaflet-image-layer.leaflet-interactive, .leaflet-pane > svg path.leaflet-interactive, svg.leaflet-image-layer.leaflet-interactive path{pointer-events: visiblePainted;pointer-events: auto;} .leaflet-container{background: #ddd;outline-offset: 1px;} .leaflet-container a{color: #0078A8;} .leaflet-zoom-box{border: 2px dotted #38f;background: rgba(255,255,255,0.5);} .leaflet-container{font-family: "Helvetica Neue", Arial, Helvetica, sans-serif;font-size: 12px;font-size: 0.75rem;line-height: 1.5;} .leaflet-bar{box-shadow: 0 1px 5px rgba(0,0,0,0.65);border-radius: 4px;} .leaflet-bar a{background-color: #fff;border-bottom: 1px solid #ccc;width: 26px;height: 26px;line-height: 26px;display: block;text-align: center;text-decoration: none;color: black;} .leaflet-bar a, .leaflet-control-layers-toggle{background-position: 50% 50%;background-repeat: no-repeat;display: block;} .leaflet-bar a:hover, .leaflet-bar a:focus{background-color: #f4f4f4;} .leaflet-bar a:first-child{border-top-left-radius: 4px;border-top-right-radius: 4px;} .leaflet-bar a:last-child{border-bottom-left-radius: 4px;border-bottom-right-radius: 4px;border-bottom: none;} .leaflet-bar a.leaflet-disabled{cursor: default;background-color: #f4f4f4;color: #bbb;} .leaflet-touch .leaflet-bar a{width: 30px;height: 30px;line-height: 30px;} .leaflet-touch .leaflet-bar a:first-child{border-top-left-radius: 2px;border-top-right-radius: 2px;} .leaflet-touch .leaflet-bar a:last-child{border-bottom-left-radius: 2px;border-bottom-right-radius: 2px;} .leaflet-control-zoom-in, .leaflet-control-zoom-out{font: bold 18px 'Lucida Console', Monaco, monospace;text-indent: 1px;} .leaflet-touch .leaflet-control-zoom-in, .leaflet-touch .leaflet-control-zoom-out{font-size: 22px;} .leaflet-control-layers{box-shadow: 0 1px 5px rgba(0,0,0,0.4);background: #fff;border-radius: 5px;} .leaflet-touch .leaflet-control-layers-toggle{width: 44px;height: 44px;} .leaflet-control-layers .leaflet-control-layers-list, .leaflet-control-layers-expanded .leaflet-control-layers-toggle{display: none;} .leaflet-control-layers-expanded .leaflet-control-layers-list{display: block;position: relative;} .leaflet-control-layers-expanded{padding: 6px 10px 6px 6px;color: #333;background: #fff;} .leaflet-control-layers-scrollbar{overflow-y: scroll;overflow-x: hidden;padding-right: 5px;} .leaflet-control-layers-selector{margin-top: 2px;position: relative;top: 1px;} .leaflet-control-layers label{display: block;font-size: 13px;font-size: 1.08333em;} .leaflet-control-layers-separator{height: 0;border-top: 1px solid #ddd;margin: 5px -10px 5px -6px;} .leaflet-container .leaflet-control-attribution{background: #fff;background: rgba(255, 255, 255, 0.8);margin: 0;} .leaflet-control-attribution, .leaflet-control-scale-line{padding: 0 5px;color: #333;line-height: 1.4;} .leaflet-control-attribution a{text-decoration: none;} .leaflet-control-attribution a:hover, .leaflet-control-attribution a:focus{text-decoration: underline;} .leaflet-attribution-flag{display: inline !important;vertical-align: baseline !important;width: 1em;height: 0.6669em;} .leaflet-left .leaflet-control-scale{margin-left: 5px;} .leaflet-bottom .leaflet-control-scale{margin-bottom: 5px;} .leaflet-control-scale-line{border: 2px solid #777;border-top: none;line-height: 1.1;padding: 2px 5px 1px;white-space: nowrap;-moz-box-sizing: border-box;box-sizing: border-box;background: rgba(255, 255, 255, 0.8);text-shadow: 1px 1px #fff;} .leaflet-control-scale-line:not(:first-child){border-top: 2px solid #777;border-bottom: none;margin-top: -2px;} .leaflet-control-scale-line:not(:first-child):not(:last-child){border-bottom: 2px solid #777;} .leaflet-touch .leaflet-control-attribution, .leaflet-touch .leaflet-control-layers, .leaflet-touch .leaflet-bar{box-shadow: none;} .leaflet-touch .leaflet-control-layers, .leaflet-touch .leaflet-bar{border: 2px solid rgba(0,0,0,0.2);background-clip: padding-box;} .leaflet-popup{position: absolute;text-align: center;margin-bottom: 20px;} .leaflet-popup-content-wrapper{padding: 1px;text-align: left;border-radius: 12px;} .leaflet-popup-content{margin: 13px 24px 13px 20px;line-height: 1.3;font-size: 13px;font-size: 1.08333em;min-height: 1px;} .leaflet-popup-content p{margin: 17px 0;margin: 1.3em 0;} .leaflet-popup-tip-container{width: 40px;height: 20px;position: absolute;left: 50%;margin-top: -1px;margin-left: -20px;overflow: hidden;pointer-events: none;} .leaflet-popup-tip{width: 17px;height: 17px;padding: 1px;margin: -10px auto 0;pointer-events: auto;-webkit-transform: rotate(45deg);-moz-transform: rotate(45deg);-ms-transform: rotate(45deg);transform: rotate(45deg);} .leaflet-popup-content-wrapper, .leaflet-popup-tip{background: white;color: #333;box-shadow: 0 3px 14px rgba(0,0,0,0.4);} .leaflet-container a.leaflet-popup-close-button{position: absolute;top: 0;right: 0;border: none;text-align: center;width: 24px;height: 24px;font: 16px/24px Tahoma, Verdana, sans-serif;color: #757575;text-decoration: none;background: transparent;} .leaflet-container a.leaflet-popup-close-button:hover, .leaflet-container a.leaflet-popup-close-button:focus{color: #585858;} .leaflet-popup-scrolled{overflow: auto;} .leaflet-oldie .leaflet-popup-content-wrapper{-ms-zoom: 1;} .leaflet-oldie .leaflet-popup-tip{width: 24px;margin: 0 auto;-ms-filter: "progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678)";filter: progid:DXImageTransform.Microsoft.Matrix(M11=0.70710678, M12=0.70710678, M21=-0.70710678, M22=0.70710678);} .leaflet-oldie .leaflet-control-zoom, .leaflet-oldie .leaflet-control-layers, .leaflet-oldie .leaflet-popup-content-wrapper, .leaflet-oldie .leaflet-popup-tip{border: 1px solid #999;} .leaflet-div-icon{background: #fff;border: 1px solid #666;} .leaflet-tooltip{position: absolute;padding: 6px;background-color: #fff;border: 1px solid #fff;border-radius: 3px;color: #222;white-space: nowrap;-webkit-user-select: none;-moz-user-select: none;-ms-user-select: none;user-select: none;pointer-events: none;box-shadow: 0 1px 3px rgba(0,0,0,0.4);} .leaflet-tooltip.leaflet-interactive{cursor: pointer;pointer-events: auto;} .leaflet-tooltip-top:before, .leaflet-tooltip-bottom:before, .leaflet-tooltip-left:before, .leaflet-tooltip-right:before{position: absolute;pointer-events: none;border: 6px solid transparent;background: transparent;content: "";} .leaflet-tooltip-bottom{margin-top: 6px;} .leaflet-tooltip-top{margin-top: -6px;} .leaflet-tooltip-bottom:before, .leaflet-tooltip-top:before{left: 50%;margin-left: -6px;} .leaflet-tooltip-top:before{bottom: 0;margin-bottom: -12px;border-top-color: #fff;} .leaflet-tooltip-bottom:before{top: 0;margin-top: -12px;margin-left: -6px;border-bottom-color: #fff;} .leaflet-tooltip-left{margin-left: -6px;} .leaflet-tooltip-right{margin-left: 6px;} .leaflet-tooltip-left:before, .leaflet-tooltip-right:before{top: 50%;margin-top: -6px;} .leaflet-tooltip-left:before{right: 0;margin-right: -12px;border-left-color: #fff;} .leaflet-tooltip-right:before{left: 0;margin-left: -12px;border-right-color: #fff;} @media print{.leaflet-control{-webkit-print-color-adjust: exact;print-color-adjust: exact;}} 
 #map{height:440px;border-radius:6px;background:var(--rem);position:relative}
@@ -149,7 +156,7 @@ footer{font-size:12px;color:var(--muted);max-width:95ch}
       </fieldset>
 
       <fieldset>
-        <legend><b>3</b>Tipo e lote</legend>
+        <legend><b>3</b>Seu projeto (você decide)</legend>
         <div class="seg four" id="types">
           <button type="button" data-t="res" aria-pressed="true">Residencial</button>
           <button type="button" data-t="his" aria-pressed="false">Interesse social</button>
@@ -157,18 +164,26 @@ footer{font-size:12px;color:var(--muted);max-width:95ch}
           <button type="button" data-t="cha" aria-pressed="false">Chácaras</button>
         </div>
         <div class="row2">
-          <label>Frente desejada (m)<input type="number" id="fr" min="3" step="0.5" value="12"></label>
-          <label>Profundidade (m)<input type="number" id="pr" min="5" step="0.5" value="30"></label>
+          <label>Testada do lote (m)<input type="number" id="fr" min="1" step="0.1" value="12"><span class="err" id="e_fr"></span></label>
+          <label>Profundidade do lote (m)<input type="number" id="pr" min="1" step="0.1" value="30"><span class="err" id="e_pr"></span></label>
+          <label>Pista de rolamento (m)<input type="number" id="pista" min="1" step="0.1" value="8"><span class="err" id="e_pista"></span></label>
+          <label>Calçada, cada lado (m)<input type="number" id="calc" min="0" step="0.1" value="2"><span class="err" id="e_calc"></span></label>
+          <label>Comprimento da quadra (m)<input type="number" id="qlen" min="10" step="1" value="200"><span class="err" id="e_qlen"></span></label>
         </div>
+        <div class="calc" id="projInfo"></div>
+        <span class="err" id="e_via"></span>
       </fieldset>
 
       <fieldset>
-        <legend><b>4</b>Parâmetros (edite se precisar)</legend>
+        <legend><b>4</b>Limites da lei</legend>
+        <p class="hint">Vêm do perfil de lei escolhido. Medidas do seu projeto abaixo destes valores são bloqueadas.</p>
         <div class="row2">
           <label>Área mínima do lote (m²)<input type="number" id="minA" min="0" step="1" value="125"></label>
-          <label>Testada mínima (m)<input type="number" id="minF" min="0" step="0.5" value="5"></label>
-          <label>Largura das vias (m)<input type="number" id="rua" min="6" step="0.5" value="12"></label>
-          <label>Quadra máx. (m)<input type="number" id="qmax" min="40" step="5" value="200"></label>
+          <label>Testada mínima (m)<input type="number" id="minF" min="0" step="0.1" value="5"></label>
+          <label>Via total mínima (m)<input type="number" id="rua" min="0" step="0.1" value="12"></label>
+          <label>Pista mínima (m)<input type="number" id="pistaMin" min="0" step="0.1" placeholder="sem mínimo"></label>
+          <label>Calçada mínima (m)<input type="number" id="calcMin" min="0" step="0.1" placeholder="sem mínimo"></label>
+          <label>Quadra máxima (m)<input type="number" id="qmax" min="0" step="5" value="200"></label>
           <label>Área verde (%)<input type="number" id="pv" min="0" max="60" step="0.5" value="10"></label>
           <label><span id="piLabel">Institucional (%)</span><input type="number" id="pi" min="0" max="60" step="0.5" value="5"></label>
         </div>
@@ -182,6 +197,7 @@ footer{font-size:12px;color:var(--muted);max-width:95ch}
     </form>
 
     <div class="main">
+      <div class="bloqueio" id="bloqueio" role="alert" hidden></div>
       <div class="stats" id="stats"></div>
       <div class="panel mapbox" id="mapPanel" hidden>
         <div class="actions" style="justify-content:space-between"><h2 style="margin:0">Gleba no mapa</h2>
@@ -189,6 +205,7 @@ footer{font-size:12px;color:var(--muted);max-width:95ch}
         <div id="map" role="region" aria-label="Mapa de satélite com a gleba"></div>
         <div class="mapmsg" id="mapMsg" hidden></div>
         <div class="entorno" id="entorno"></div>
+        <p class="hint">Dica: clique em um lado da gleba (linha vermelha) para marcar onde fica a estrada de acesso.</p>
         <label class="check"><input type="checkbox" id="usarOsm" checked> Usar rios do mapa como APP e estradas para escolher o lado de acesso</label>
       </div>
       <div class="panel plan">
@@ -293,8 +310,8 @@ async function needZip(){if(!window.JSZip)await loadScript(LIB.jszip);return win
 
 /* ---------- Perfis de lei ---------- */
 const FEDERAL={id:"federal",nome:"Lei 6.766/79 (mínimos federais)",tipo:"loteamento",
-  params:{minA:125,minF:5,rua:12,qmax:200,pv:10,pi:5,app:30},piNome:"Institucional",appConta:false,
-  hint:"Mínimos federais. Largura de via, quadra e percentuais são suposições comuns: troque pelos da lei do seu município.",
+  params:{minA:125,minF:5,rua:12,qmax:200,pv:10,pi:5,app:30,pista:null,calc:null},piNome:"Institucional",appConta:false,
+  hint:"Mínimos federais (125 m² e 5 m). Via de 12 m, quadra de 200 m e percentuais são suposições comuns: troque pelos da lei do seu município.",
   requisitos:[
     {tema:"Lotes",exigencia:"Área mínima de 125 m² e frente mínima de 5 m, salvo urbanização específica ou interesse social.",artigo:"art. 4º, II",auto:"lote"},
     {tema:"Áreas públicas",exigencia:"Sistema viário, áreas institucionais e espaços livres proporcionais à densidade, conforme lei municipal.",artigo:"art. 4º, I",auto:"verde"},
@@ -308,7 +325,7 @@ const FEDERAL={id:"federal",nome:"Lei 6.766/79 (mínimos federais)",tipo:"loteam
     {tema:"Venda",exigencia:"Vender lotes só após o registro do loteamento.",artigo:"art. 37"}
   ]};
 const AQUIDAUANA={id:"aquidauana-lc132",nome:"Aquidauana/MS · LC 132/2026 (ZUT)",tipo:"condominio",
-  params:{minA:450,minF:12,rua:10,qmax:200,pv:10,pi:5,app:30},piNome:"Lazer",appConta:false,
+  params:{minA:450,minF:12,rua:10,qmax:200,pv:10,pi:5,app:30,pista:7,calc:1.5},piNome:"Lazer",appConta:false,
   zonas:[{nome:"ZUT-1 (até 2 km do marco)",minA:300,minF:10},{nome:"ZUT-2 (2 a 4 km)",minA:450,minF:12},{nome:"ZUT-3 (4 a 6 km)",minA:600,minF:12},{nome:"ZUT-4 (6 a 8 km)",minA:800,minF:12},{nome:"ZUT-5 (8 a 16 km)",minA:1000,minF:12}],
   zonaPadrao:1,
   hint:"Condomínio de lotes nas Zonas de Interesse Turístico de Camisão e Piraputanga. A zona depende da distância ao marco territorial. Se a gleba tocar duas zonas, vale a mais restritiva (art. 14, § 2º).",
@@ -338,7 +355,7 @@ const userPerfis=store("lot-perfis");if(Array.isArray(userPerfis))perfis=perfis.
 
 /* ---------- Estado ---------- */
 let modo="rect", tipo="res", gleba=null; // gleba = {nome, ll:[[lon,lat]..], lines:[[[lon,lat]..]], restr:[[[lon,lat]..]], origin}
-const ids=["W","D","app","fr","pr","minA","minF","rua","qmax","pv","pi","custo"];
+const ids=["W","D","app","fr","pr","pista","calc","qlen","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
 function saveState(){const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
 
 /* ---------- Geometria ---------- */
@@ -382,7 +399,7 @@ function layout(G,opt,fiArg,quick){
   const rot=p=>R(p,th);const P=G.P.map(rot),lines=G.lines.map(L=>L.map(rot)),restr=G.restr.map(Q=>Q.map(rot));
   const eA=rot(A),eB=rot(B);const eMin=Math.min(eA[0],eB[0]),eMax=Math.max(eA[0],eB[0]);
   let minU=Infinity,maxU=-Infinity,maxV=-Infinity;P.forEach(p=>{minU=Math.min(minU,p[0]);maxU=Math.max(maxU,p[0]);maxV=Math.max(maxV,p[1])});
-  const fr=Math.max(opt.fr,1),p=Math.max(opt.pr,1),s=Math.max(opt.rua,1),qmax=Math.max(opt.qmax,fr),app=Math.max(opt.app,0);
+  const fr=Math.max(opt.fr,1),p=Math.max(opt.pr,1),s=Math.max(opt.rua,1),qmax=Math.max(opt.qlen,fr),app=Math.max(opt.app,0);
   const polyA=Math.abs(areaPoly(P));
   // faixas: lote, lote, via...
   const bands=[];let y=0,r=0,st=0;while(y<maxV){bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;bands.push({y0:y,y1:y+s,st:st++});y+=s}
@@ -403,7 +420,7 @@ function layout(G,opt,fiArg,quick){
       const L={x:rc.x,y:rc.y,w:fe,h:p,row:b.row,blk:j,q,kind:"lot"};lots.push(L);keep.add(b.row+":"+j)}}}
     return{B,shift,m,per,fe,x0,lots,keep}
   }
-  const cands=[];{const m=Math.max(1,Math.ceil((Wb+s)/(qmax+s)));let B=(Wb-(m-1)*s)/m;if(B>=fr)cands.push([B,0])}
+  const cands=[];
   const Bq=Math.max(fr,Math.floor(qmax/fr)*fr);for(let k=0;k<6;k++)cands.push([Bq,k*(Bq+s)/6]);
   let best=null;for(const[Bc,sh]of cands){const t=attempt(Bc,sh);if(t&&(!best||t.lots.length>best.lots.length))best=t}
   if(!best)best={B:qmax,shift:0,m:1,per:0,fe:fr,x0:minU,lots:[],keep:new Set()};
@@ -466,12 +483,35 @@ function draw(L){
   svg.setAttribute("viewBox",`0 0 ${VW.toFixed(1)} ${VH.toFixed(1)}`);svg.innerHTML=h;
 }
 
+
+/* ---------- Validação das medidas do usuário contra a lei ---------- */
+function validar(){
+  const fr=v("fr"),pr=v("pr"),pista=v("pista"),calc=v("calc"),qlen=v("qlen");
+  const minA=v("minA"),minF=v("minF"),viaMin=v("rua"),pMin=v("pistaMin"),cMin=v("calcMin"),qmax=v("qmax");
+  const lei=perfilAtual().nome,area=fr*pr,via=pista+2*calc;const out=[];
+  const put=(id,msg)=>out.push({id,msg});
+  if(minF&&fr<minF-1e-9)put("fr",`Não permitido: testada de ${fmt(fr,2)} m. O mínimo é ${fmt(minF,2)} m.`);
+  if(minA&&area<minA-1e-9)put("pr",`Não permitido: lote de ${fmt(area,1)} m² (${fmt(fr,2)} × ${fmt(pr,2)} m). O mínimo é ${fmt(minA)} m².`);
+  if(tipo!=="his"&&(area<125-1e-9||fr<5-1e-9)&&!out.length)put(area<125?"pr":"fr","Não permitido: abaixo do mínimo federal de 125 m² e 5 m de testada (Lei 6.766/79, art. 4º).");
+  if(pMin&&pista<pMin-1e-9)put("pista",`Não permitido: pista de ${fmt(pista,2)} m. O mínimo é ${fmt(pMin,2)} m.`);
+  if(cMin&&calc<cMin-1e-9)put("calc",`Não permitido: calçada de ${fmt(calc,2)} m. O mínimo é ${fmt(cMin,2)} m de cada lado.`);
+  if(viaMin&&via<viaMin-1e-9)put("via",`Não permitido: via total de ${fmt(via,2)} m (pista + 2 calçadas). O mínimo é ${fmt(viaMin,2)} m.`);
+  if(qmax&&qlen>qmax+1e-9)put("qlen",`Não permitido: quadra de ${fmt(qlen)} m. O máximo é ${fmt(qmax)} m.`);
+  if(qlen<fr)put("qlen",`A quadra (${fmt(qlen)} m) é menor que a testada de um lote.`);
+  ["fr","pr","pista","calc","qlen"].forEach(id=>{const m=out.filter(x=>x.id===id).map(x=>x.msg).join(" ");$("e_"+id).textContent=m;$(id).setAttribute("aria-invalid",m?"true":"false")});
+  $("e_via").textContent=out.filter(x=>x.id==="via").map(x=>x.msg).join(" ");
+  const per=Math.max(1,Math.floor(qlen/Math.max(fr,0.1)));
+  $("projInfo").innerHTML=`Lote <b>${fmt(fr,2)} × ${fmt(pr,2)} m = ${fmt(area,1)} m²</b> · via total <b>${fmt(via,2)} m</b> · quadra <b>${fmt(per*fr,1)} × ${fmt(2*pr,1)} m</b> (${per} lotes por fileira, ${per*2} por quadra)`;
+  out.forEach(x=>x.msg=x.msg+" ("+lei+")");
+  return out}
+
 /* ---------- Render ---------- */
 let LAST=null;
 function perfilAtual(){return perfis.find(p=>p.id===$("perfil").value)||FEDERAL}
 function render(){
   const G=glebaLocal();
-  const opt={fr:v("fr"),pr:v("pr"),rua:v("rua"),qmax:v("qmax"),app:v("app"),pv:v("pv"),pi:v("pi"),appConta:$("appConta").checked};
+  const opt={fr:v("fr"),pr:v("pr"),rua:v("pista")+2*v("calc"),qlen:v("qlen"),app:v("app"),pv:v("pv"),pi:v("pi"),appConta:$("appConta").checked};
+  const VIOL=validar();
   let fi=$("frente").value;const n=G.P.length;
   if(G.frontFixed!==undefined)fi=G.frontFixed;
   else if(fi==="auto"){let bc=-1;const er=modo==="kml"&&usarOsm()&&gleba&&gleba.osm?gleba.osm.ladosEstrada:null;const temEr=er&&er.some(Boolean);for(let i=0;i<n;i++){const a=G.P[i],b=G.P[(i+1)%n];if(Math.hypot(b[0]-a[0],b[1]-a[1])<20)continue;if(temEr&&!er[i])continue;const c=layout(G,opt,i,true);if(c>bc){bc=c;fi=i}}if(fi==="auto")fi=0}
@@ -495,12 +535,12 @@ function render(){
     add(a?"ok":"bad",`Lote de ${fmt(L.lotSize,1)} m² ${a?"atende":"não atende"} a área mínima de ${fmt(minA)} m².`);
     add(f?"ok":"bad",`Testada de ${fmt(L.fe,2)} m ${f?"atende":"não atende"} a mínima de ${fmt(minF)} m.`);
     if(tipo!=="his"&&(L.lotSize<125||L.fe<5))add("bad","Abaixo do mínimo federal (125 m² e 5 m).")}
-  const pfR=pf.params||{};res.via=v("rua")>=(pfR.rua||0)-1e-6?"ok":"bad";
-  if(pfR.rua)add(res.via,`Vias de ${fmt(v("rua"),1)} m (a lei pede no mínimo ${fmt(pfR.rua,1)} m).`);
+  const via=v("pista")+2*v("calc");res.via=VIOL.some(x=>/pista|calc|via/.test(x.id))?"bad":"ok";
+  add(res.via,`Vias de ${fmt(via,1)} m: pista de ${fmt(v("pista"),1)} m e calçadas de ${fmt(v("calc"),2)} m${v("rua")?` (mínimo da lei: ${fmt(v("rua"),1)} m)`:""}.`);
   const okV=L.verdeA>=L.needV-1,okI=L.instA>=L.needI-1;res.verde=okV&&okI?"ok":"warn";
   add(okV?"ok":"warn",`Área verde: ${pct(L.verdeA,t)} da gleba (pedido ${fmt(v("pv"),1)}%).`);
   add(okI?"ok":"warn",`${piNome}: ${pct(L.instA,t)} da gleba (pedido ${fmt(v("pi"),1)}%).`);
-  add(L.B<=v("qmax")+1e-6?"ok":"warn",`Quadras com até ${fmt(L.B,1)} m de comprimento (máximo ${fmt(v("qmax"))} m).`);
+  add(VIOL.some(x=>x.id==="qlen")?"bad":"ok",`Quadras com ${fmt(L.B,1)} m de comprimento${v("qmax")?` (máximo da lei: ${fmt(v("qmax"))} m)`:""}.`);
   if(L.remA>t*0.02)add("warn",`${fmt(L.remA)} m² de sobras sem lote viraram área verde. Confira se a prefeitura aceita essas áreas, ou troque o lado de acesso e o tamanho do lote para aproveitar melhor.`);
   if(L.app>0&&L.lines.length){res.app=L.appConta&&pf.appConta===false?"bad":"ok";add(res.app,L.appConta?"APP somada à área verde. Só faça isso se a lei permitir.":`APP de ${fmt(L.app)} m mantida fora dos lotes e fora da área verde.`)}
   else{res.app="todo";if(modo==="kml")add("warn","O arquivo não traz rios ou córregos. Se houver curso d'água na gleba ou na divisa, desenhe-o como linha no Google Earth e carregue de novo.")}
@@ -514,7 +554,8 @@ function render(){
   const q=[["Vias novas (extensão)",fmt(L.viaLen)+" m"],["Leito das vias (pista + calçadas)",fmt(L.viaA)+" m²"],["Redes de água e de esgoto (cada)",fmt(L.viaLen)+" m"],["Postes de iluminação (1 a cada 35 m)",fmt(Math.ceil(L.viaLen/35))+" un"],["Ligações domiciliares",fmt(L.nLots)+" un"]];
   if(custo>0)q.push(["Custo estimado (R$ "+fmt(custo)+"/m² de via)","R$ "+fmt(L.viaA*custo)],["Custo por lote","R$ "+fmt(L.nLots?L.viaA*custo/L.nLots:0)]);
   $("quant").innerHTML="<tbody>"+q.map(r=>`<tr><td>${r[0]}</td><td class="n">${r[1]}</td></tr>`).join("")+"</tbody>";
-  $("btnZip").disabled=$("btnCsv").disabled=!L.nLots;
+  $("btnZip").disabled=$("btnCsv").disabled=!L.nLots||VIOL.length>0;
+  const bq=$("bloqueio");bq.hidden=!VIOL.length;bq.innerHTML=VIOL.length?`<b>NÃO PERMITIDO PELA LEI</b><ul>${VIOL.map(x=>`<li>${esc(x.msg)}</li>`).join("")}</ul><span class="hint">Ajuste as medidas em "Seu projeto". A exportação fica bloqueada até corrigir.</span>`:"";
   $("expHint").textContent=L.G.origin?"O .zip traz KML para o Google Earth, DXF para CAD em UTM SIRGAS 2000, CSV dos lotes e a planta em SVG.":"O .zip traz DXF para CAD (coordenadas locais), CSV dos lotes e a planta em SVG. Carregue um KMZ para ter KML e UTM.";
 }
 
@@ -532,6 +573,10 @@ function fillPerfis(sel){$("perfil").innerHTML=perfis.map(p=>`<option value="${e
 function applyPerfil(resetZona){
   const pf=perfilAtual();const P=pf.params||{};
   ["minA","minF","rua","qmax","pv","pi","app"].forEach(k=>{if(P[k]!=null&&isFinite(P[k]))$(k).value=P[k]});
+  $("pistaMin").value=P.pista!=null&&isFinite(P.pista)?P.pista:"";$("calcMin").value=P.calc!=null&&isFinite(P.calc)?P.calc:"";
+  if(v("pistaMin")&&v("pista")<v("pistaMin"))$("pista").value=v("pistaMin");if(v("calcMin")&&v("calc")<v("calcMin"))$("calc").value=v("calcMin");
+  if(v("rua")&&v("pista")+2*v("calc")<v("rua"))$("pista").value=+(v("rua")-2*v("calc")).toFixed(2);
+  if(v("qmax")&&v("qlen")>v("qmax"))$("qlen").value=v("qmax");
   $("appConta").checked=!!pf.appConta;
   const piNome=pf.piNome||"Institucional";$("piLabel").textContent=piNome+" (%)";$("legInst").textContent=piNome;
   if(pf.zonas&&pf.zonas.length){$("zonaWrap").hidden=false;$("zona").innerHTML=pf.zonas.map((z,i)=>`<option value="${i}">${esc(z.nome)}</option>`).join("");if(resetZona)$("zona").value=String(pf.zonaPadrao||0);applyZona()}
@@ -609,7 +654,7 @@ const PROMPT=`Você é um urbanista brasileiro. Leia o texto de lei municipal ab
 
 Responda apenas com um objeto JSON neste formato:
 {"municipio":"nome/UF ou null","lei":"tipo, número e ano da lei principal ou null","modalidade":"loteamento | condominio | ambos | null",
-"parametros":{"lote_area_min_m2":número|null,"lote_testada_min_m":número|null,"via_largura_min_m":número|null,"quadra_comprimento_max_m":número|null,"area_verde_pct":número|null,"institucional_pct":número|null,"institucional_nome":"Institucional | Lazer | Equipamentos comunitários | ...","app_faixa_m":número|null,"app_conta_como_verde":true|false|null},
+"parametros":{"lote_area_min_m2":número|null,"lote_testada_min_m":número|null,"via_largura_min_m":número|null,"via_pista_min_m":número|null,"calcada_min_m":número|null,"quadra_comprimento_max_m":número|null,"area_verde_pct":número|null,"institucional_pct":número|null,"institucional_nome":"Institucional | Lazer | Equipamentos comunitários | ...","app_faixa_m":número|null,"app_conta_como_verde":true|false|null},
 "zonas":[{"nome":"nome da zona e critério","lote_area_min_m2":número,"lote_testada_min_m":número}],
 "requisitos":[{"tema":"Lotes | Vias | Áreas públicas | Ambiental | Drenagem | Infraestrutura | Aprovação | Documentos | Registro | Obras | Outros","exigencia":"frase curta e clara em português","artigo":"art. X, § Y"}],
 "observacoes":["contradições, dúvidas ou pontos que dependem de decreto ou da prefeitura"]}
@@ -621,7 +666,7 @@ TEXTO DA LEI:
 function numOr(x){const n=typeof x==="string"?parseFloat(x.replace(/\./g,"").replace(",",".")):x;return typeof n==="number"&&isFinite(n)?n:null}
 function perfilFromJson(j,origem){
   const p=j&&j.parametros||{};const id="u-"+Date.now();
-  const params={minA:numOr(p.lote_area_min_m2),minF:numOr(p.lote_testada_min_m),rua:numOr(p.via_largura_min_m),qmax:numOr(p.quadra_comprimento_max_m),pv:numOr(p.area_verde_pct),pi:numOr(p.institucional_pct),app:numOr(p.app_faixa_m)};
+  const params={minA:numOr(p.lote_area_min_m2),minF:numOr(p.lote_testada_min_m),rua:numOr(p.via_largura_min_m),pista:numOr(p.via_pista_min_m),calc:numOr(p.calcada_min_m),qmax:numOr(p.quadra_comprimento_max_m),pv:numOr(p.area_verde_pct),pi:numOr(p.institucional_pct),app:numOr(p.app_faixa_m)};
   Object.keys(params).forEach(k=>{if(params[k]==null)delete params[k]});
   const zonas=Array.isArray(j.zonas)?j.zonas.map(z=>({nome:String(z.nome||"Zona").slice(0,80),minA:numOr(z.lote_area_min_m2)||0,minF:numOr(z.lote_testada_min_m)||0})).filter(z=>z.minA>0).slice(0,12):[];
   const faltam=["minA","minF","rua","qmax","pv","pi"].filter(k=>params[k]==null);
@@ -712,7 +757,7 @@ async function baixarStandalone(){try{const r=await fetch("planejador-com-mapa.h
 async function initMap(fit){
   if(!gleba)return;
   if(!map){if(!mapInit)mapInit=(async()=>{try{if(!window.L)await loadScript(LIB.leaflet)}catch(e){blockedMsg();return false}
-    map=L.map("map",{preferCanvas:true,zoomControl:true});
+    map=L.map("map",{preferCanvas:true,zoomControl:true});window.__map=map;
     const sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagens © Esri, Maxar, Earthstar Geographics"});
     const rot=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19});
     const osm=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© colaboradores do OpenStreetMap"});
@@ -726,6 +771,9 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
   const ring=gleba.ll.map(p=>[p[1],p[0]]);
   Lo.lots.forEach(l=>{const f=l.kind==="verde"?cv("--green"):l.kind==="inst"?cv("--inst"):"#F2E3BF";L.polygon(rectCorners(l).map(p=>llOf(Lo,p)),{color:"#5c4a24",weight:.6,fillColor:f,fillOpacity:.75}).bindTooltip(l.kind==="lot"?`Q${l.quadra} L${l.lote} · ${fmt(l.w*l.h,1)} m²`:l.kind==="verde"?"Área verde":$("legInst").textContent).addTo(mapG)});
   const pg=L.polygon(ring,{color:"#ff3b30",weight:3,fill:false}).addTo(mapG);
+  const nE=ring.length;for(let i=0;i<nE;i++){const e=L.polyline([ring[i],ring[(i+1)%nE]],{color:"#ffffff",opacity:0.01,weight:18}).bindTooltip("Lado "+(i+1)+": clique para usar como acesso",{sticky:true}).addTo(mapG);
+    e.on("mouseover",()=>e.setStyle({opacity:.55}));e.on("mouseout",()=>e.setStyle({opacity:.01}));
+    e.on("click",()=>{const sel=$("frente");if(![...sel.options].some(o=>o.value===String(i)))return;sel.value=String(i);render();mapMsg("");const t=$("toast");if(t)t.textContent="Acesso definido no lado "+(i+1)})}
   const A=llOf(Lo,Lo.eA),B=llOf(Lo,Lo.eB);L.polyline([A,B],{color:"#ffcc00",weight:7,opacity:.9}).bindTooltip("Lado de acesso usado no traçado").addTo(mapG);
   if(fit)map.fitBounds(pg.getBounds().pad(0.35))}
 function drawOsm(){if(!map||!gleba)return;mapOsm.clearLayers();const o=gleba.osm;if(!o)return;
@@ -736,7 +784,10 @@ async function buscarEntorno(){
   if(!gleba)return;const box=$("entorno");box.innerHTML=`<span class="hint">Buscando estradas e rios no OpenStreetMap…</span>`;
   const lo=gleba.ll.map(p=>p[0]),la=gleba.ll.map(p=>p[1]);const d=0.006;const bb=[Math.min(...la)-d,Math.min(...lo)-d,Math.max(...la)+d,Math.max(...lo)+d].map(x=>x.toFixed(6)).join(",");
   const q=`[out:json][timeout:25];(way["highway"](${bb});way["waterway"](${bb}););out tags geom;`;
-  let j;try{const r=await fetch("https://overpass-api.de/api/interpreter",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)});if(!r.ok)throw new Error("HTTP "+r.status);j=await r.json()}
+  let j,lastErr="";const SERVERS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
+  try{for(const[i,u]of SERVERS.entries()){if(i)box.innerHTML=`<span class="hint">Servidor ocupado, tentando outro (${i+1} de ${SERVERS.length})…</span>`;
+      try{const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)});if(!r.ok)throw new Error("HTTP "+r.status);j=await r.json();break}catch(e){lastErr=e.message||String(e);if(INCLAUDE)break}}
+    if(!j)throw new Error(lastErr)}
   catch(e){box.innerHTML=`<span class="hint">${INCLAUDE?"Dentro do Claude a busca de estradas e rios é bloqueada. Na versão com mapa ela funciona.":"Não consegui consultar o OpenStreetMap agora ("+esc(e.message||e)+"). Tente de novo em alguns minutos."}</span>`;return}
   const o=gleba.origin;const P=gleba.ll.map(p=>toXY(o,p));const n=P.length;
   const distPoly=Lx=>{let m=Infinity;for(const p of Lx){if(pip(p[0],p[1],P))return 0;for(let i=0;i<n;i++)m=Math.min(m,ptSeg(p[0],p[1],P[i],P[(i+1)%n]))}for(let k=0;k<Lx.length-1;k++)for(let i=0;i<n;i++){if(segInter(Lx[k],Lx[k+1],P[i],P[(i+1)%n]))return 0;m=Math.min(m,ptSeg(P[i][0],P[i][1],Lx[k],Lx[k+1]))}return m};
