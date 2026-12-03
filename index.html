@@ -506,17 +506,23 @@ function faixasAtivas(){const out=[];if(!gleba)return out;const push=f=>{const l
 function layout(G,opt,fiArg,quick){
   const n=G.P.length;let fi=fiArg;if(!(fi>=0&&fi<n))fi=0;if(G.frontFixed!==undefined)fi=G.frontFixed;
   const A=G.P[fi],B=G.P[(fi+1)%n];const ang=Math.atan2(B[1]-A[1],B[0]-A[0]);
-  let th=-ang;const R=(p,t)=>{const x=p[0]-A[0],y=p[1]-A[1],c=Math.cos(t),s=Math.sin(t);return[x*c-y*s,x*s+y*c]};
+  let th=-ang,piv=A;const R=(p,t)=>{const x=p[0]-piv[0],y=p[1]-piv[1],c=Math.cos(t),s=Math.sin(t);return[x*c-y*s,x*s+y*c]};
   // garante a gleba acima do lado de acesso
   let cy=0;G.P.forEach(p=>cy+=R(p,th)[1]);if(cy<0)th+=Math.PI;
+  // rua principal reta no eixo comprido: sai do meio do lado de acesso e segue na direção do centro da gleba (mediana), até o fundo
+  const axial=!!opt.central;
+  if(axial){let ca=0,cx=0,cz=0;for(let i=0;i<n;i++){const p=G.P[i],q=G.P[(i+1)%n],k=p[0]*q[1]-q[0]*p[1];ca+=k;cx+=(p[0]+q[0])*k;cz+=(p[1]+q[1])*k}const cen=ca?[cx/(3*ca),cz/(3*ca)]:G.P[0];
+    const ex=G.excl||[];const inEx=q=>ex.some(Q=>pip(q[0],q[1],Q));let E=null;
+    for(const t of[0.5,0.45,0.55,0.4,0.6,0.35,0.65,0.3,0.7,0.25,0.75,0.2,0.8]){const q=[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t];const dx=cen[0]-q[0],dy=cen[1]-q[1],d=Math.hypot(dx,dy)||1;if([0,5,15,30].every(k=>[-8,0,8].every(o=>!inEx([q[0]+dx/d*k-dy/d*o,q[1]+dy/d*k+dx/d*o])))){E=q;break}}
+    if(!E)E=[(A[0]+B[0])/2,(A[1]+B[1])/2];piv=E;th=Math.PI/2-Math.atan2(cen[1]-E[1],cen[0]-E[0])}
   const rot=p=>R(p,th);const P=G.P.map(rot),lines=G.lines.map(L=>L.map(rot)),restr=G.restr.map(Q=>Q.map(rot)),excl=(G.excl||[]).map(Q=>Q.map(rot)),verdeP=(G.verde||[]).map(Q=>Q.map(rot)),fx=(G.faixas||[]).map(f=>Object.assign({},f,{pts:f.pts.map(rot)}));
   const eA=rot(A),eB=rot(B);const eMin=Math.min(eA[0],eB[0]),eMax=Math.max(eA[0],eB[0]);
-  let minU=Infinity,maxU=-Infinity,maxV=-Infinity;P.forEach(p=>{minU=Math.min(minU,p[0]);maxU=Math.max(maxU,p[0]);maxV=Math.max(maxV,p[1])});
+  let minU=Infinity,maxU=-Infinity,maxV=-Infinity,minV0=0;P.forEach(p=>{minU=Math.min(minU,p[0]);maxU=Math.max(maxU,p[0]);maxV=Math.max(maxV,p[1]);minV0=Math.min(minV0,p[1])});
   const fr=Math.max(opt.fr,1),p=Math.max(opt.pr,1),s=Math.max(opt.rua,1),qmax=Math.max(opt.qlen,fr),app=Math.max(opt.app,0);
   const polyA=Math.abs(areaPoly(P));
   // faixas: lote, lote, via...
   const g=Math.max(0,(opt.qlarg||0)-2*p);// miolo entre as duas fileiras
-  const bands=[];let y=0,r=0,st=0;while(y<maxV){bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;y+=g;if(y>=maxV)break;bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;bands.push({y0:y,y1:y+s,st:st++});y+=s}
+  const bands=[];let y=0,r=0,st=0;if(axial){y=minV0;bands.push({y0:y,y1:y+s,st:-1});y+=s}while(y<maxV){bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;y+=g;if(y>=maxV)break;bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;bands.push({y0:y,y1:y+s,st:st++});y+=s}
   const rowBand=bands.filter(b=>b.row!==undefined),stBand=bands.filter(b=>b.st!==undefined);
   const blocked=rc=>{for(const Q of excl)if(rectTouchesPoly(rc,Q))return true;for(const Q of verdeP)if(rectTouchesPoly(rc,Q))return true;for(const Q of restr)if(rectTouchesPoly(rc,Q))return true;if(app>0)for(const L of lines)if(rectLineDist(rc,L)<app)return true;for(const f of fx)if(rectLineDist(rc,f.pts)<f.w)return true;return false};
   const nearLine=(x,y,L,w)=>{for(let i=0;i<L.length-1;i++)if(ptSeg(x,y,L[i],L[i+1])<w)return true;return false};
@@ -531,7 +537,7 @@ function layout(G,opt,fiArg,quick){
       if(!rectInsidePoly(rc,P)||blocked(rc))continue;
       // acesso: fileira 0 pelo lado existente, pares pela via de baixo, ímpares pela via de cima
       const mx=rc.x+fe/2;let ok;
-      if(b.row===0)ok=mx>=eMin&&mx<=eMax;
+      if(b.row===0&&!axial)ok=mx>=eMin&&mx<=eMax;
       else{const yy=b.row%2===1?b.y1+s/2:b.y0-s/2;ok=pip(mx,yy,P)&&!ptBlocked(mx,yy)}
       if(!ok)continue;
       const L={x:rc.x,y:rc.y,w:fe,h:p,row:b.row,blk:j,q,kind:"lot"};lots.push(L);keep.add(b.row+":"+j)}}}
@@ -539,17 +545,9 @@ function layout(G,opt,fiArg,quick){
   }
   const cands=[];
   const Bq=Math.max(fr,Math.floor(qmax/fr)*fr);
-  // rua principal reta: sai do meio do lado de acesso (fora da área excluída) e segue reta até o fundo
+  // rua principal reta: no eixo x=0 (ponto de entrada), quadras dos dois lados
   let spineX=null;
-  if(opt.central&&eMax-eMin>2*s){let xc=(eA[0]+eB[0])/2;
-    const livre=x=>{if(x-s/2<eMin||x+s/2>eMax)return false;for(let yy=1;yy<Math.min(40,maxV);yy+=3){if(ptKind(x,yy)===1||ptKind(x-s/2,yy)===1||ptKind(x+s/2,yy)===1)return false}return true};
-    // posições testadas ao longo do lado de acesso; fica a que cabe mais lotes (empate: a mais perto do meio)
-    spineX=xc;const xsC=[xc];const nP=12;for(let k=3;k<=9;k++)xsC.push(eMin+(eMax-eMin)*k/nP);
-    // a rua tem de ficar no meio e dentro da gleba ao subir (gleba torta ou em triângulo)
-    const dentro=x=>{let k=0,t=0;for(let yy=2;yy<maxV*0.6;yy+=4){t++;if(pip(x-s/2,yy,P)&&pip(x+s/2,yy,P))k++}return t?k/t:0};
-    const xsOk=xsC.filter(x=>livre(x)&&dentro(x)>=0.95);const xsUse=xsOk.length?xsOk:xsC.filter(livre).sort((a,b)=>dentro(b)-dentro(a)).slice(0,1);
-    for(const x of xsUse){for(const Bc of[Bq,Bq-fr,Bq-2*fr])if(Bc>=fr){const jc=Math.max(1,Math.ceil((x+s/2-minU)/(Bc+s)-1e-9));const x0=x+s/2-jc*(Bc+s);cands.push([Bc,minU-x0,jc,x])}}
-    if(!cands.length){spineX=null;for(let k=0;k<6;k++)cands.push([Bq,k*(Bq+s)/6])}}
+  if(axial){spineX=0;for(const Bc of[Bq,Bq-fr,Bq-2*fr,Bq-3*fr])if(Bc>=fr){const jc=Math.max(1,Math.ceil((s/2-minU)/(Bc+s)-1e-9));const x0=s/2-jc*(Bc+s);cands.push([Bc,minU-x0,jc,0])}}
   else for(let k=0;k<6;k++)cands.push([Bq,k*(Bq+s)/6]);
   let best=null;const xm=(eA[0]+eB[0])/2;
   for(const[Bc,sh,jc,sx]of cands){const t=attempt(Bc,sh);if(t){t.jc=jc;t.sx=sx;if(!best||t.lots.length>best.lots.length||(t.lots.length===best.lots.length&&sx!==undefined&&Math.abs(sx-xm)<Math.abs(best.sx-xm)))best=t}}
@@ -562,7 +560,7 @@ function layout(G,opt,fiArg,quick){
     for(let f=fe-0.5;f>=minF-1e-9;f-=0.5)if(f*p>=minA-1e-6)cs.push([f,p]);
     for(let d=p-2.5;d>=Math.max(8,minA/(fe*2.2));d-=2.5){const f=Math.max(minF,Math.ceil(minA/d*2)/2);if(f<=fe*2.2)cs.push([f,d])}
     cs.sort((a,b)=>b[0]*b[1]-a[0]*a[1]||a[0]-b[0]);
-    const acesso=(b,x,f)=>{const mx=x+f/2;if(b.row===0)return mx>=eMin&&mx<=eMax;const yy=b.row%2===1?b.y1+s/2:b.y0-s/2;return pip(mx,yy,P)&&!ptBlocked(mx,yy)};
+    const acesso=(b,x,f)=>{const mx=x+f/2;if(b.row===0&&!axial)return mx>=eMin&&mx<=eMax;const yy=b.row%2===1?b.y1+s/2:b.y0-s/2;return pip(mx,yy,P)&&!ptBlocked(mx,yy)};
     const passo=Math.max(0.5,minF/6);
     for(const b of rowBand)for(let j=0;j<best.m;j++){const bx=best.x0+j*(best.B+s),ex=bx+best.B;
       const occ=best.lots.filter(l=>l.row===b.row&&l.blk===j).map(l=>[l.x,l.x+l.w]).sort((a,c)=>a[0]-c[0]);
@@ -588,7 +586,7 @@ function layout(G,opt,fiArg,quick){
           let put=null;
           for(const w of ws){const rc={x,y:b.y0,w,h:p};if(ovl(rc)||blocked(rc))continue;const Q=clipRect(P,rc);if(Q.length<3)continue;const A=Math.abs(areaPoly(Q));if(A<minA-1e-6||A<0.35*w*p)continue;
             let f0=Infinity,f1=-Infinity;Q.forEach(q=>{if(Math.abs(q[1]-yE)<0.02){f0=Math.min(f0,q[0]);f1=Math.max(f1,q[0])}});if(!(f1-f0>=minF-1e-6))continue;
-            const mx=(f0+f1)/2;let ok;if(b.row===0)ok=mx>=eMin&&mx<=eMax;else{const yy=b.row%2===1?b.y1+s/2:b.y0-s/2;ok=pip(mx,yy,P)&&!ptBlocked(mx,yy)}if(!ok)continue;
+            const mx=(f0+f1)/2;let ok;if(b.row===0&&!axial)ok=mx>=eMin&&mx<=eMax;else{const yy=b.row%2===1?b.y1+s/2:b.y0-s/2;ok=pip(mx,yy,P)&&!ptBlocked(mx,yy)}if(!ok)continue;
             put={rc,Q,A,front:f1-f0};break}
           if(put){best.lots.push({x:put.rc.x,y:put.rc.y,w:put.rc.w,h:p,row:b.row,blk:j,q:-1,kind:"lot",irr:true,poly:put.Q,A:put.A,front:put.front});best.keep.add(b.row+":"+j);nIrr++;x+=put.rc.w}else x+=Math.max(0.5,fe/4)}}}}
   // células de via
@@ -636,7 +634,7 @@ function layout(G,opt,fiArg,quick){
   const real=best.lots.filter(l=>l.kind==="lot");const qmap=new Map();let qn=0;
   real.slice().sort((a,b)=>Math.floor(a.row/2)-Math.floor(b.row/2)||a.blk-b.blk||a.row-b.row||a.x-b.x).forEach(l=>{const k=Math.floor(l.row/2)+":"+l.blk;if(!qmap.has(k))qmap.set(k,{n:++qn,c:0});const Q=qmap.get(k);l.quadra=Q.n;l.lote=++Q.c});
   const viaLen=streets.reduce((t,c)=>t+(c.frac||0)*Math.max(c.w,c.h)*((c.w===s&&c.h===s)?0.5:1),0);
-  return{spineX:spine?spine.x+s/2:null,entrada,instPos:opt.instPos,stripPoly,stripA,Vcut,P,lines,restr,excl,verdeP,verdeFixA,fx,faixaA,exclA,baseA:polyA-exclA,th,pivot:A,fi,eA,eB,minU,maxU,maxV,bminY,fr,p,s,app,B:best.B,fe:best.fe,lots:best.lots,streets,polyA,appA,viaA,remA,verdeA,instA,needV,needI,lotA:real.reduce((a,l)=>a+lotArea(l),0),nIrr,nLots:real.length,lotSize:best.fe*p,nAdj,viaLen,nQuadras:qn,appConta:opt.appConta}
+  return{spineX:spine?spine.x+s/2:null,entrada,instPos:opt.instPos,stripPoly,stripA,Vcut,P,lines,restr,excl,verdeP,verdeFixA,fx,faixaA,exclA,baseA:polyA-exclA,th,pivot:piv,axial,fi,eA,eB,minU,maxU,maxV,bminY,fr,p,s,app,B:best.B,fe:best.fe,lots:best.lots,streets,polyA,appA,viaA,remA,verdeA,instA,needV,needI,lotA:real.reduce((a,l)=>a+lotArea(l),0),nIrr,nLots:real.length,lotSize:best.fe*p,nAdj,viaLen,nQuadras:qn,appConta:opt.appConta}
 }
 function rotL(L,p){const x=p[0]-L.pivot[0],y=p[1]-L.pivot[1],c=Math.cos(L.th),s=Math.sin(L.th);return[x*c-y*s,x*s+y*c]}
 function unrot(L,pt){const c=Math.cos(-L.th),s=Math.sin(-L.th);return[pt[0]*c-pt[1]*s+L.pivot[0],pt[0]*s+pt[1]*c+L.pivot[1]]}
@@ -666,8 +664,9 @@ function draw(L){
   h+=`<polygon points="${pts(L.P)}" fill="none" stroke="var(--fg)" stroke-width="${sw*2.2}"/>`;
   // acesso existente
   const ea=Math.min(L.eA[0],L.eB[0]),eb=Math.max(L.eA[0],L.eB[0]);
+  if(L.axial){const lenE=Math.hypot(L.eB[0]-L.eA[0],L.eB[1]-L.eA[1]);h+=`<line x1="${X(L.eA[0]).toFixed(2)}" y1="${Y(L.eA[1]).toFixed(2)}" x2="${X(L.eB[0]).toFixed(2)}" y2="${Y(L.eB[1]).toFixed(2)}" stroke="var(--road-ext)" stroke-width="${front.toFixed(2)}" stroke-linecap="butt"><title>Acesso existente · ${fmt(lenE)} m</title></line>`}else{
   h+=`<rect x="${X(ea).toFixed(2)}" y="${Y(0).toFixed(2)}" width="${(eb-ea).toFixed(2)}" height="${front.toFixed(2)}" fill="var(--road-ext)"/>`;
-  h+=`<text x="${X((ea+eb)/2)}" y="${Y(0)+front/2}" font-size="${Math.min(fs,front*0.7)}" text-anchor="middle" dominant-baseline="middle" fill="var(--panel)" font-family="IBM Plex Mono, monospace">ACESSO · ${fmt(eb-ea)} m</text>`;
+  h+=`<text x="${X((ea+eb)/2)}" y="${Y(0)+front/2}" font-size="${Math.min(fs,front*0.7)}" text-anchor="middle" dominant-baseline="middle" fill="var(--panel)" font-family="IBM Plex Mono, monospace">ACESSO · ${fmt(eb-ea)} m</text>`}
   // portaria na entrada
   if(L.instPos!=="fundo"&&L.entrada){const px=X(L.entrada[0]),py=Y(0)-front*0.1,ps=Math.max(front*1.6,span*0.06);h+=`<g><rect x="${(px-ps/2).toFixed(2)}" y="${(py-ps).toFixed(2)}" width="${ps.toFixed(2)}" height="${(ps*0.7).toFixed(2)}" fill="var(--fg)" rx="${(ps*0.08).toFixed(2)}"/><text x="${px.toFixed(2)}" y="${(py-ps*0.62).toFixed(2)}" font-size="${(ps*0.22).toFixed(2)}" text-anchor="middle" dominant-baseline="middle" fill="var(--panel)" font-family="IBM Plex Mono, monospace">PORTARIA</text><title>Portaria na entrada do loteamento</title></g>`}
   // norte
