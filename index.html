@@ -7,7 +7,7 @@
   --bg:#F3F5F4; --panel:#FFFFFF; --fg:#1B2523; --muted:#5D6B68; --line:#D5DCDA;
   --accent:#0F5C55; --accent-soft:#DCEBE8; --on-accent:#FFFFFF;
   --lot:#E8DCC2; --lot2:#DDCDAA; --lotline:#9C8A64;
-  --road:#B5BCBD; --road-ext:#8E9798; --green:#8DBE86; --inst:#7D8FD0; --app:#4F8F6A; --water:#3C7FB8; --rem:#F2C6C0; --lotadj:#F0C98A; --faixa:#D9A25F; --excl:#A3A8AD;
+  --road:#B5BCBD; --road-ext:#8E9798; --muro:#7A3B12; --green:#8DBE86; --inst:#7D8FD0; --app:#4F8F6A; --water:#3C7FB8; --rem:#F2C6C0; --lotadj:#F0C98A; --faixa:#D9A25F; --excl:#A3A8AD;
   --ok:#2E7D4F; --ok-bg:#DFF1E5; --warn:#9A6400; --warn-bg:#FBEFD6; --bad:#B23A2E; --bad-bg:#F8E0DC; --todo:#4A5A8C; --todo-bg:#E3E8F6;
   --display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
   --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -17,13 +17,13 @@
   --bg:#121816; --panel:#1A2220; --fg:#E4ECEA; --muted:#97A6A2; --line:#2E3A37;
   --accent:#5FC1B5; --accent-soft:#1F3532; --on-accent:#0B1513;
   --lot:#5A5040; --lot2:#4D4434; --lotline:#A8987A;
-  --road:#4A5254; --road-ext:#697274; --green:#4F7F4A; --inst:#4F5E98; --app:#2F6649; --water:#5E9FD6; --rem:#4A2C29; --lotadj:#7A5A2A; --faixa:#8A6230; --excl:#5A5F63;
+  --road:#4A5254; --road-ext:#697274; --muro:#D9824B; --green:#4F7F4A; --inst:#4F5E98; --app:#2F6649; --water:#5E9FD6; --rem:#4A2C29; --lotadj:#7A5A2A; --faixa:#8A6230; --excl:#5A5F63;
   --ok:#7FD39F; --ok-bg:#1C3326; --warn:#F0C36A; --warn-bg:#3A2F17; --bad:#F2998E; --bad-bg:#3E201C; --todo:#A9B8EC; --todo-bg:#232B45; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#121816; --panel:#1A2220; --fg:#E4ECEA; --muted:#97A6A2; --line:#2E3A37;
   --accent:#5FC1B5; --accent-soft:#1F3532; --on-accent:#0B1513;
   --lot:#5A5040; --lot2:#4D4434; --lotline:#A8987A;
-  --road:#4A5254; --road-ext:#697274; --green:#4F7F4A; --inst:#4F5E98; --app:#2F6649; --water:#5E9FD6; --rem:#4A2C29; --lotadj:#7A5A2A; --faixa:#8A6230; --excl:#5A5F63;
+  --road:#4A5254; --road-ext:#697274; --muro:#D9824B; --green:#4F7F4A; --inst:#4F5E98; --app:#2F6649; --water:#5E9FD6; --rem:#4A2C29; --lotadj:#7A5A2A; --faixa:#8A6230; --excl:#5A5F63;
   --ok:#7FD39F; --ok-bg:#1C3326; --warn:#F0C36A; --warn-bg:#3A2F17; --bad:#F2998E; --bad-bg:#3E201C; --todo:#A9B8EC; --todo-bg:#232B45; color-scheme:dark}
 *{box-sizing:border-box}
 body{background:var(--bg);color:var(--fg);font-family:var(--body);font-size:15px;line-height:1.5;
@@ -236,6 +236,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           <label id="instOutroWrap" hidden>Qual uso?<input type="text" id="instUsoOutro" maxlength="60" placeholder="ex.: capela, posto de saúde"></label>
           <label>Onde fica o <span id="piLabel2">institucional</span><select id="instPos"><option value="entrada">Na entrada, junto à portaria</option><option value="fundo">No fundo, junto à área verde</option></select></label>
         </div>
+        <label class="check"><input type="checkbox" id="condFechado"> <span><b>Condomínio fechado: uma entrada só, pela portaria.</b> Muro em todo o contorno da gleba, com uma abertura só, na portaria. Nenhuma rua interna sai para estrada, rodovia ou vizinho: todas terminam dentro da gleba.</span></label>
         <label class="check"><input type="checkbox" id="appConta"> APP conta como área verde (só se a lei permitir)</label>
       </fieldset>
 
@@ -299,7 +300,8 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           <span><i style="background:#ffffff;box-shadow:inset 0 0 0 1.5px #b3261e"></i>⚠ Lotes abaixo do mínimo da lei</span>
           <span><i style="background:var(--road)"></i>Vias novas</span>
           <span><i style="background:var(--road-ext)"></i>Acesso existente</span>
-          <span><i style="background:var(--rem)"></i>Sobras sem lote (miolo e pontas)</span>
+          <span id="legMuro" hidden><i style="background:var(--muro)"></i>Muro do condomínio (abertura só na portaria)</span>
+          <span><i style="background:var(--rem)"></i><span id="legSobra">Sobras sem lote (miolo e pontas)</span></span>
           <span><i style="background:var(--green)"></i>Área verde</span>
           <span><i style="background:var(--inst)"></i><span id="legInst">Institucional</span></span>
           <span><i style="background:var(--app)"></i>APP / não edificável</span>
@@ -499,7 +501,7 @@ const userPerfis=store("lot-perfis");if(Array.isArray(userPerfis))perfis=perfis.
 let REDIV={};/* lote a lote: chave do lote branco → true (juntar e redividir) / false (desfeito) */
 let modo="rect", tipo="res", gleba=null; // gleba = {nome, ll:[[lon,lat]..], lines:[[[lon,lat]..]], restr:[[[lon,lat]..]], origin}
 const ids=["nLong","instUso","instUsoOutro","instCor","fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","qlarg","fmax","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
-function saveState(){try{const tl=$("textoLei").value;if(tl!==saveState.lei){saveState.lei=tl;if(tl)store("lot-lei-texto",tl.slice(0,200000));else localStorage.removeItem("lot-lei-texto")}}catch(e){}const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,verM2:$("verM2").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
+function saveState(){try{const tl=$("textoLei").value;if(tl!==saveState.lei){saveState.lei=tl;if(tl)store("lot-lei-texto",tl.slice(0,200000));else localStorage.removeItem("lot-lei-texto")}}catch(e){}const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,verM2:$("verM2").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,condFechado:$("condFechado").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
 
 /* ---------- Geometria ---------- */
 function areaPoly(P){let a=0;for(let i=0,n=P.length;i<n;i++){const p=P[i],q=P[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return a/2}
@@ -540,7 +542,7 @@ function glebaLocal(){
       restr:gleba.restr.concat(D.filter(d=>d.tipo==="restr").map(d=>d.ll)).map(R=>R.map(X)),
       verde:(gleba.verde||[]).concat(D.filter(d=>d.tipo==="verde").map(d=>d.ll),MAT&&MAT.rlLL&&MAT.usarRL?[MAT.rlLL]:[]).map(R=>R.map(X)),
       excl:(gleba.excl||[]).concat(D.filter(d=>d.tipo==="excl").map(d=>d.ll)).map(R=>R.map(X)).concat(consExcl(X)),
-      faixas:faixasAtivas().map(f=>({pts:f.ll.map(X),w:f.w,tipo:f.tipo,nome:f.nome,dom:f.dom,ne:f.ne})),consFx:consNasFaixas(X,P),origin:o,nome:gleba.nome}}
+      faixas:faixasAtivas().map(f=>({pts:f.ll.map(X),w:f.w,tipo:f.tipo,nome:f.nome,dom:f.dom,ne:f.ne,lado:!!f.lado})),consFx:consNasFaixas(X,P),origin:o,nome:gleba.nome}}
   const W=Math.max(v("W"),10),D=Math.max(v("D"),10);
   return{P:[[0,0],[W,0],[W,D],[0,D]],lines:v("app")>0?[[[-1,D],[W+1,D]]]:[],restr:[],excl:[],verde:[],faixas:[],origin:null,nome:"Retângulo "+fmt(W)+" × "+fmt(D)+" m",frontFixed:0}
 }
@@ -548,10 +550,36 @@ function glebaLocal(){
 const FX_NOME={rodovia:"Rodovia",ferrovia:"Ferrovia",lt:"Linha de transmissão",duto:"Duto",servidao:"Servidão"};
 function larguraFaixa(f){if(f.tipo==="rodovia")return{w:v("fxRod")+v("fxRodNe"),dom:v("fxRod"),ne:v("fxRodNe")};if(f.tipo==="ferrovia")return{w:v("fxFer")+v("fxFerNe"),dom:v("fxFer"),ne:v("fxFerNe")};
   if(f.tipo==="lt"){const b=v("fxLt"),kv=f.kv||0;return{w:kv>230?Math.max(b,30):kv>138?Math.max(b,20):b}}if(f.tipo==="duto")return{w:v("fxDuto")};return{w:f.larg||0}}
+/* confrontações da matrícula: lê os vértices (graus, minutos, segundos) e o confrontante de cada segmento,
+   e casa cada vértice com o vértice da gleba (KMZ) mais perto. Devolve o nome do confrontante de cada lado da gleba. */
+function confrontMat(t){if(!t||!gleba||!gleba.ll)return null;const G=gleba.ll,o=gleba.origin;const P=G.map(p=>toXY(o,p));const sLon=Math.sign(G[0][0])||-1,sLat=Math.sign(G[0][1])||-1;
+  const re=/(\d{1,3})\s*[°º˚]\s*(\d{1,2})\s*['’´′]\s*(\d{1,2}(?:[.,]\d{1,5})?)/g;const M=[];let m;
+  while((m=re.exec(t))){const mi=+m[2],se=+m[3].replace(",",".");if(mi>=60||se>=60)continue;M.push({v:+m[1]+mi/60+se/3600,a:m.index,b:m.index+m[0].length})}
+  const vs=[];for(let k=0;k+1<M.length;k++){const A=M[k],B=M[k+1];if(B.a-A.b>40)continue;let best=null;
+    for(const[lo,la]of[[A.v,B.v],[B.v,A.v]]){const q=toXY(o,[sLon*lo,sLat*la]);P.forEach((p,j)=>{const d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<15&&(!best||d<best.d))best={j,d}})}
+    if(best){vs.push({j:best.j,a:A.a,b:B.b});k++}}
+  if(vs.length<3)return null;
+  const kw=/(rodovia\s+[^\n]{0,60}|estrada\s+de\s+ferro[^\n]{0,60}|ferrovia[^\n]{0,40}|linha\s+f[ée]rrea[^\n]{0,30}|estrada\s+(?:municipal|vicinal|estadual|federal)|estrada\s+[^\n]{0,40}|(?:av\.|avenida|rua)\s+[^\n]{0,40}|(?:c[óo]rrego|rio|ribeir[ãa]o)\s+[^\n]{0,40}|(?:ch[áa]cara|fazenda|s[ií]tio|est[âa]ncia|lote|gleba)\s+[^\n]{2,50})/gi;
+  const K=[];while((m=kw.exec(t)))K.push({a:m.index,b:m.index+m[0].length,s:m[0]});
+  const limpa=x=>x.split(/\s+(?:e\s+)?(?:de\s+)?propriedade|\s+INCRA|,|\||\s{2,}|\s+na\s+cidade|\s+de\s+propr/i)[0].replace(/\s+/g," ").trim().slice(0,60);
+  const nomes=new Array(P.length).fill("");vs.forEach((v,i)=>{const lo=i?vs[i-1].b:0,hi=i+1<vs.length?vs[i+1].a:t.length;let best=null;
+    /* primeiro o confrontante na mesma linha do vértice; se não houver, o mais perto no texto */
+    const ls=t.lastIndexOf("\n",v.a)+1,le0=t.indexOf("\n",v.b),le=le0<0?t.length:le0;
+    const acha=(x0,x1)=>{let bb=null;K.forEach(k=>{if(k.a<x0||k.b>x1)return;const d=k.a>=v.b?k.a-v.b:v.a-k.b;if(d>=0&&(!bb||d<bb.d))bb={d,s:k.s}});return bb};
+    best=acha(Math.max(lo,ls),Math.min(hi,le))||acha(lo,hi);
+    if(best&&!nomes[v.j])nomes[v.j]=limpa(best.s)});
+  return nomes.some(Boolean)?nomes:null}
+function matLados(){if(!MAT||!MAT.texto||!gleba||!gleba.ll)return null;const k=MAT.em+"|"+gleba.nome+"|"+gleba.ll.length+"|"+gleba.ll[0];if(matLados.k!==k){matLados.k=k;try{matLados.v=confrontMat(MAT.texto)}catch(e){matLados.v=null}}return matLados.v}
+function nomeLadoBruto(i){const u=gleba&&gleba.nomesLados&&gleba.nomesLados[i];if(u&&u.trim())return u.trim();const cm=matLados();if(cm&&cm[i])return cm[i];return(LADOS&&LADOS.auto[i])||(gleba&&gleba.osm&&gleba.osm.ladosEstrada&&gleba.osm.ladosEstrada[i])||""}
+function tipoLado(n){n=String(n||"");if(/ferro|ferrovi|f[ée]rre/i.test(n))return"ferrovia";if(/municipal|vicinal/i.test(n))return"";if(/rodovia|\b(?:BR|MS|MT|GO|SP|PR|MG|BA|RS|SC|TO|RO|PA|AM)[- ]?\d{2,3}\b/i.test(n))return"rodovia";return""}
+/* lado da gleba que confronta com rodovia ou ferrovia: a divisa é o fim da faixa de domínio, e a faixa não edificável vai dela para dentro */
+function faixasDosLados(){if(!gleba)return[];const n=gleba.ll.length,out=[];for(let i=0;i<n;i++){const nm=nomeLadoBruto(i),tp=tipoLado(nm);if(!tp)continue;
+  const ne=tp==="rodovia"?v("fxRodNe"):v("fxFerNe");if(!(ne>0))continue;out.push({tipo:tp,nome:nm,ll:[gleba.ll[i],gleba.ll[(i+1)%n]],w:ne,dom:0,ne,lado:true,i})}return out}
 function faixasAtivas(){const out=[];if(!gleba)return out;const push=f=>{const l=larguraFaixa(f);if(l.w>0)out.push(Object.assign({ll:f.ll,tipo:f.tipo,nome:f.nome||""},l))};
   (gleba.faixasKml||[]).forEach(push);
   if(usarOsm()&&gleba.osm&&gleba.osm.faixas)gleba.osm.faixas.forEach(f=>{if(f.on!==false)push(f)});
   (gleba.desenhos||[]).forEach(d=>{if(d.tipo==="faixa")push({tipo:"servidao",nome:d.nome,ll:d.ll,larg:d.larg})});
+  try{faixasDosLados().forEach(f=>out.push(f))}catch(e){}
   return out}
 
 /* ---------- Motor de traçado ---------- */
@@ -901,8 +929,9 @@ function draw(L){
   if(L.axial){const lenE=Math.hypot(L.eB[0]-L.eA[0],L.eB[1]-L.eA[1]);h+=`<line x1="${X(L.eA[0]).toFixed(2)}" y1="${Y(L.eA[1]).toFixed(2)}" x2="${X(L.eB[0]).toFixed(2)}" y2="${Y(L.eB[1]).toFixed(2)}" stroke="var(--road-ext)" stroke-width="${front.toFixed(2)}" stroke-linecap="butt"><title>Acesso existente · ${fmt(lenE)} m</title></line>`}else{
   h+=`<rect x="${X(ea).toFixed(2)}" y="${Y(0).toFixed(2)}" width="${(eb-ea).toFixed(2)}" height="${front.toFixed(2)}" fill="var(--road-ext)"/>`;
   h+=`<text x="${X((ea+eb)/2)}" y="${Y(0)+front/2}" font-size="${Math.min(fs,front*0.7)}" text-anchor="middle" dominant-baseline="middle" fill="var(--panel)" font-family="IBM Plex Mono, monospace">ACESSO · ${fmt(eb-ea)} m</text>`}
+  const MU=muroCond(L);if(MU)MU.segs.forEach(sg=>h+=`<polyline points="${pts(sg)}" fill="none" stroke="var(--muro)" stroke-width="${(sw*4).toFixed(2)}" stroke-linejoin="round" stroke-linecap="butt"><title>Muro do condomínio: entrada só pela portaria</title></polyline>`);
   // portaria na entrada
-  if(L.instPos!=="fundo"&&L.entrada){const px=X(L.entrada[0]),py=Y(0)-front*0.1,ps=Math.max(front*1.6,span*0.06);h+=`<g><rect x="${(px-ps/2).toFixed(2)}" y="${(py-ps).toFixed(2)}" width="${ps.toFixed(2)}" height="${(ps*0.7).toFixed(2)}" fill="var(--fg)" rx="${(ps*0.08).toFixed(2)}"/><text x="${px.toFixed(2)}" y="${(py-ps*0.62).toFixed(2)}" font-size="${(ps*0.22).toFixed(2)}" text-anchor="middle" dominant-baseline="middle" fill="var(--panel)" font-family="IBM Plex Mono, monospace">PORTARIA</text><title>Portaria na entrada do loteamento</title></g>`}
+  if((L.instPos!=="fundo"||MU)&&L.entrada){const px=X(L.entrada[0]),py=Y(0)-front*0.1,ps=Math.max(front*1.6,span*0.06);h+=`<g><rect x="${(px-ps/2).toFixed(2)}" y="${(py-ps).toFixed(2)}" width="${ps.toFixed(2)}" height="${(ps*0.7).toFixed(2)}" fill="var(--fg)" rx="${(ps*0.08).toFixed(2)}"/><text x="${px.toFixed(2)}" y="${(py-ps*0.62).toFixed(2)}" font-size="${(ps*0.22).toFixed(2)}" text-anchor="middle" dominant-baseline="middle" fill="var(--panel)" font-family="IBM Plex Mono, monospace">PORTARIA</text><title>Portaria na entrada do loteamento</title></g>`}
   // norte
   const nx=VW-pad*1.2,ny=pad*1.4,len=span*0.045;const dx=-Math.sin(L.th),dy=-Math.cos(L.th);
   h+=`<g stroke="var(--fg)" fill="var(--fg)" stroke-width="${sw*2}"><line x1="${nx-dx*len}" y1="${ny-dy*len}" x2="${nx+dx*len}" y2="${ny+dy*len}"/><circle cx="${nx+dx*len}" cy="${ny+dy*len}" r="${sw*5}"/></g><text x="${nx+dx*len*1.7}" y="${ny+dy*len*1.7}" font-size="${fs*.8}" text-anchor="middle" dominant-baseline="middle" fill="var(--fg)" font-family="IBM Plex Mono, monospace">N</text>`;
@@ -955,29 +984,42 @@ function consNasFaixas(X,P){const cs=(gleba&&gleba.construcoes)||[];if(!cs.lengt
       if(f.tipo==="rodovia"&&f.nome)for(let i=0;i<n;i++)if(er[i]&&er[i].indexOf(f.nome)>=0)lados.push([P[i],P[(i+1)%n]]);
       const dEixo=p=>dPl(p[0],p[1],L),dLado=p=>lados.length?Math.min(...lados.map(s=>ptSeg(p[0],p[1],s[0],s[1]))):Infinity;
       const ne=f.ne!=null?f.ne:f.w;const dentro=p=>dEixo(p)<f.w||dLado(p)<ne;const nIn=pts.filter(dentro).length;if(!nIn)return;
-      const mE=Math.min(...R.map(dEixo)),mL=Math.min(...R.map(dLado));const porLado=lados.length&&ne-mL>f.w-mE;
+      const mE=Math.min(...R.map(dEixo)),mL=Math.min(...R.map(dLado));if(f.lado){out.push({i:ci+1,c,tipo:f.tipo,nome:f.nome||"",w:ne,dom:0,ne,porLado:true,perto:mE,longe:Math.max(...R.map(dEixo)),prof:Math.min(ne-mE,Math.max(...R.map(dEixo))-mE),aIn:aC*nIn/pts.length,a:aC,dom0:false});return}
+      const porLado=lados.length&&ne-mL>f.w-mE;
       const prof=porLado?ne-mL:f.w-mE,perto=porLado?mL:mE,longe=porLado?Math.max(...R.map(dLado)):Math.max(...R.map(dEixo));
       out.push({i:ci+1,c,tipo:f.tipo,nome:f.nome||"",w:porLado?ne:f.w,dom:f.dom,ne,porLado,perto,longe,prof:Math.min(prof,longe-perto),aIn:aC*nIn/pts.length,a:aC,dom0:!porLado&&f.dom>0&&mE<f.dom})})});
-  return out}
+  const mx=new Map();out.forEach(x=>{const k=x.i+"|"+x.tipo;const y=mx.get(k);if(!y||x.prof>y.prof)mx.set(k,x)});return[...mx.values()]}
+/* muro do condomínio fechado: o contorno da gleba com uma abertura só, onde a rua da portaria encontra o lado de acesso */
+function muroCond(L){if(!L||!L.opt||!L.opt.condFechado||!L.P||!L.entrada)return null;const P=L.P,n=P.length;const ex=L.entrada[0];
+  let E=[ex,0];if(L.eA&&L.eB){const dx=L.eB[0]-L.eA[0];E=[ex,Math.abs(dx)>1e-6?L.eA[1]+(ex-L.eA[0])*(L.eB[1]-L.eA[1])/dx:L.eA[1]]}
+  const r=(L.s||12)/2+1;const out=[];let cur=null;
+  for(let i=0;i<n;i++){const a=P[i],b=P[(i+1)%n];const dx=b[0]-a[0],dy=b[1]-a[1],fx=a[0]-E[0],fy=a[1]-E[1];const A=dx*dx+dy*dy,B=2*(fx*dx+fy*dy),C=fx*fx+fy*fy-r*r;
+    let t1=2,t2=-1;const D=B*B-4*A*C;if(A>0&&D>0){const q=Math.sqrt(D);t1=(-B-q)/(2*A);t2=(-B+q)/(2*A)}
+    const at=t=>[a[0]+t*dx,a[1]+t*dy];
+    if(t2<=0||t1>=1){if(!cur)cur=[a];cur.push(b);continue}
+    if(t1>0){if(!cur)cur=[a];cur.push(at(t1))}if(cur&&cur.length>1)out.push(cur);cur=null;
+    if(t2<1)cur=[at(t2),b]}
+  if(cur&&cur.length>1){if(out.length&&Math.hypot(out[0][0][0]-cur[cur.length-1][0],out[0][0][1]-cur[cur.length-1][1])<1e-6)out[0]=cur.concat(out[0].slice(1));else out.push(cur)}
+  return{segs:out,E,r}}
 /* ---------- Render ---------- */
 let LAST=null;
 function perfilAtual(){return perfis.find(p=>p.id===$("perfil").value)||FEDERAL}
 function render(){
   const G=glebaLocal();
-  const opt={instPos:$("instPos").value,central:$("central").checked,fechar:$("fechar").checked,nLong:$("nLong").value==="2p"?1:(+$("nLong").value||1),doisEixos:$("nLong").value==="2p",ajustar:$("ajustar").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,fmax:v("fmax"),minA:v("minA"),minF:v("minF"),fr:v("fr"),pr:v("pr"),qlarg:v("qlarg"),rua:v("pista")+2*v("calc"),qlen:v("qlen"),app:v("app"),pv:v("pv"),pi:v("pi"),appConta:$("appConta").checked};
+  const opt={instPos:$("instPos").value,central:$("central").checked,fechar:$("fechar").checked,condFechado:$("condFechado").checked,nLong:$("nLong").value==="2p"?1:(+$("nLong").value||1),doisEixos:$("nLong").value==="2p",ajustar:$("ajustar").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,fmax:v("fmax"),minA:v("minA"),minF:v("minF"),fr:v("fr"),pr:v("pr"),qlarg:v("qlarg"),rua:v("pista")+2*v("calc"),qlen:v("qlen"),app:v("app"),pv:v("pv"),pi:v("pi"),appConta:$("appConta").checked};
   const VIOL=validar();
   let fi=$("frente").value;const n=G.P.length;
   if(G.frontFixed!==undefined)fi=G.frontFixed;
   else if(fi==="auto"){let bc=-1;const er=modo==="kml"&&usarOsm()&&gleba&&gleba.osm?gleba.osm.ladosEstrada:null;const temEr=er&&er.some(Boolean);for(let i=0;i<n;i++){const a=G.P[i],b=G.P[(i+1)%n];if(Math.hypot(b[0]-a[0],b[1]-a[1])<20)continue;if(temEr&&!er[i])continue;const c=layout(G,opt,i,true);if(c>bc){bc=c;fi=i}}if(fi==="auto")fi=0}
   else fi=parseInt(fi,10);
-  const L=layout(G,opt,fi);L.G=G;L.opt=opt;LAST=L;window.__last=L;
+  const L=layout(G,opt,fi);L.G=G;L.opt=opt;LAST=L;window.__last=L;$("legMuro").hidden=!opt.condFechado;$("legSobra").textContent=opt.condFechado?"Sobras sem lote: área comum do condomínio (jardim)":"Sobras sem lote (miolo e pontas)";
   if(modo==="kml"){const o=$("frente").querySelector('option[value="auto"]');if(o)o.textContent=(gleba&&gleba.osm&&usarOsm()&&gleba.osm.ladosEstrada.some(Boolean)?"Automático (lado com estrada)":"Automático (mais lotes)")+" · usando lado "+(fi+1)}
   updateMap(false);draw(L);saveState();
   const t=L.baseA,custo=v("custo"),pf=perfilAtual(),piNome=pf.piNome||"Institucional";
   const nIrrR=L.lots.filter(l=>l.irr&&l.kind==="lot").length,nAdjR=L.lots.filter(l=>(l.adj||l.fundo||Math.abs(l.w-v("fr"))>0.01||Math.abs(l.h-v("pr"))>0.01)&&!l.irr&&l.kind==="lot").length;const nAbx=L.lots.filter(l=>l.abaixo&&l.kind==="lot").length;$("stats").innerHTML=[[fmt(L.nLots),"lotes vendáveis em "+L.nQuadras+" quadras"+(nAdjR||nIrrR?` (${L.nLots-nAdjR-nIrrR} padrão + ${nAdjR} ajustados`+(nIrrR?` + ${nIrrR} irregulares)`:")"):"")+(nAbx?`; ${nAbx} abaixo do mínimo da lei`:"")],[L.nLots?fmt(L.lotSize)+" m²":"–","lote ("+fmt(L.fe,2)+" × "+fmt(L.p,1)+" m)"],[pct(L.lotA,t),"área vendável"],
     [custo>0?"R$ "+fmt(L.viaA*custo/1e6,2)+" mi":fmt(L.viaLen)+" m",custo>0?"infraestrutura estimada":"de vias novas"]].map(([b,s])=>`<div class="stat"><b>${b}</b><span>${esc(s)}</span></div>`).join("");
   const verdeLotes=L.lots.filter(l=>l.kind==="verde").reduce((a,l)=>a+l.w*l.h,0);
-  const rows=[["Lotes vendáveis ("+L.nLots+")",L.lotA],["Sistema viário",L.viaA],...(L.verdeFixA>0?[["Área verde marcada (reserva)",L.verdeFixA]]:[]),["Área verde (única, no fundo)",L.stripA],["Sobras sem lote (não contam como verde)",L.remA],[piNome+" ("+instUso()+")",L.instA],["APP / não edificável"+(L.appConta?" (conta como verde)":""),L.appA]];
+  const rows=[["Lotes vendáveis ("+L.nLots+")",L.lotA],["Sistema viário",L.viaA],...(L.verdeFixA>0?[["Área verde marcada (reserva)",L.verdeFixA]]:[]),["Área verde (única, no fundo)",L.stripA],[opt.condFechado?"Sobras sem lote: área comum do condomínio (jardim), não contam como verde":"Sobras sem lote (não contam como verde)",L.remA],[piNome+" ("+instUso()+")",L.instA],["APP / não edificável"+(L.appConta?" (conta como verde)":""),L.appA]];
   if(L.fx.length||L.faixaA>0)rows.push(["Faixas não edificáveis (rodovia, ferrovia, servidões)",L.faixaA]);
   const pub=L.viaA+L.verdeA+L.instA;
   {const real=L.lots.filter(l=>l.kind==="lot"),mA=Math.max(v("minA"),1),b0=Math.floor(mA/100)*100;const bins=[];
@@ -1030,8 +1072,13 @@ function render(){
   if(L.verdeFixA>0)add("warn",`Reserva marcada como área verde: ${fmt(L.verdeFixA)} m². Se for Reserva Legal averbada, ela só deixa de existir com o registro do loteamento aprovado (Lei 12.651/12, art. 19). Confirme com a prefeitura se aceita como área verde pública. Se a vegetação for nativa, a supressão fora dela também depende de licença ambiental.`);
   if(L.exclA>0)add("ok",`${L.excl.length} área(s) fora do loteamento, com ${fmt(L.exclA)} m² (ex.: a casa). Ficam como remanescente da matrícula e não entram no cálculo das áreas públicas. A prefeitura pode pedir o desmembramento antes.`);
   const porTipo={};L.fx.forEach(f=>(porTipo[f.tipo]=porTipo[f.tipo]||[]).push(f));
-  if(porTipo.rodovia){const f=porTipo.rodovia[0];add(f.ne>=15?"ok":"warn",`${porTipo.rodovia.map(x=>x.nome||"Rodovia").join(", ")}: ${fmt(f.dom,1)} m de domínio + ${fmt(f.ne,1)} m não edificáveis de cada lado do eixo, sem lotes (Lei 6.766/79, art. 4º, III).${f.ne<15?" Abaixo de 15 m só vale se a lei municipal reduzir.":""} Confirme a largura do domínio com o órgão rodoviário.`);
+  if(porTipo.rodovia){const f=porTipo.rodovia.find(x=>!x.lado)||porTipo.rodovia[0];const nmR=(()=>{const u=[...new Set(porTipo.rodovia.map(x=>x.nome||"Rodovia"))];return u.filter(x=>!u.some(y=>y!==x&&y.toLowerCase().includes(x.toLowerCase()))).join(", ")})();add(f.ne>=15?"ok":"warn",f.lado?`${nmR}: a divisa da gleba é o limite da faixa de domínio, e os ${fmt(f.ne,1)} m seguintes, para dentro, ficam sem lotes (Lei 6.766/79, art. 4º, III).${f.ne<15?" Abaixo de 15 m só vale se a lei municipal reduzir.":""}`:`${nmR}: ${fmt(f.dom,1)} m de domínio + ${fmt(f.ne,1)} m não edificáveis de cada lado do eixo, sem lotes (Lei 6.766/79, art. 4º, III).${f.ne<15?" Abaixo de 15 m só vale se a lei municipal reduzir.":""} Confirme a largura do domínio com o órgão rodoviário.`+(porTipo.rodovia.some(x=>x.lado)?` Onde a divisa confronta com a rodovia, os ${fmt(porTipo.rodovia.find(x=>x.lado).ne,1)} m a partir da divisa também ficam sem lotes.`:""));
     add("warn","Lotes não devem ter acesso direto pela rodovia sem autorização do órgão (DNIT ou AGESUL). Use rua interna ou via marginal para entrar no loteamento.")}
+  {const MU=muroCond(L);if(MU){const P=L.P,n=P.length;const dP=(x,y)=>{let d=Infinity;for(let i=0;i<n;i++)d=Math.min(d,ptSeg(x,y,P[i],P[(i+1)%n]));return d};
+    let pontas=0;L.streets.forEach(c=>{const cs=[[c.x,c.y],[c.x+c.w,c.y],[c.x,c.y+c.h],[c.x+c.w,c.y+c.h]];if(cs.some(q=>!pip(q[0],q[1],P)||dP(q[0],q[1])<1.5)&&!cs.some(q=>Math.hypot(q[0]-MU.E[0],q[1]-MU.E[1])<MU.r+c.w+c.h))pontas++});
+    add("ok",`Condomínio fechado: muro em todo o contorno (${fmt(MU.segs.reduce((t,sg)=>{let l=0;for(let i=0;i+1<sg.length;i++)l+=Math.hypot(sg[i+1][0]-sg[i][0],sg[i+1][1]-sg[i][1]);return t+l},0))} m) e uma entrada só, pela portaria. ${pontas?"As ruas que chegam na divisa terminam no muro, sem saída para estrada, rodovia ou vizinho.":"Nenhuma rua interna chega na divisa fora da portaria."} A LC 132/2026 e a prefeitura podem exigir recuo do muro e baia de acomodação na portaria.`)}}
+  {const ml=modo==="kml"?matLados():null;if(ml){const gs=[];ml.forEach((nm,i)=>{if(!nm)return;const g=gs[gs.length-1];if(g&&g.nm===nm&&g.b===i-1)g.b=i;else gs.push({nm,a:i,b:i})});
+    add("ok",`Confrontações lidas da matrícula: ${gs.map(g=>(g.a===g.b?"lado "+(g.a+1):"lados "+(g.a+1)+" a "+(g.b+1))+": "+g.nm).join("; ")}. Lado com rodovia ou ferrovia recebe a faixa não edificável a partir da divisa. Se algum nome saiu errado, corrija em "Nomes dos lados" (seção 1).`)}}
   {const cf=(L.G&&L.G.consFx)||[];const vistos=new Set();
     cf.forEach(x=>{vistos.add(x.i);const nm=x.tipo==="rodovia"?"rodovia"+(x.nome?" "+x.nome:""):x.tipo==="ferrovia"?"ferrovia":x.tipo==="servidao"?"servidão"+(x.nome?" "+x.nome:""):(FX_NOME[x.tipo]||x.tipo)+(x.nome?" "+x.nome:"");
       const base=x.porLado?`${fmt(x.ne,1)} m não edificáveis a partir da divisa com a ${nm}`:x.tipo==="rodovia"||x.tipo==="ferrovia"?`${fmt(x.dom,1)} m de domínio + ${fmt(x.ne,1)} m não edificáveis a partir do eixo da ${nm}`:`${fmt(x.w,1)} m de cada lado da ${nm}`;
@@ -1041,7 +1088,7 @@ function render(){
     if(cs.length&&L.fx.length){const ok=cs.map((c,i)=>i+1).filter(i=>!vistos.has(i));if(ok.length)add("ok",`Construção(ões) ${ok.join(", ")} fora das faixas não edificáveis e servidões desenhadas.`)}
     const sv=(MAT&&MAT.j&&MAT.j.servidoes)||[];if(cs.length&&sv.length)add("warn",`A matrícula cita ${sv.length} servidão(ões) (${sv.map(x=>x.tipo||"servidão").join(", ")}). Se ela não estiver desenhada em Recortes, a ferramenta não sabe por onde passa: confira se cruza a casa ou os lotes.`);
     else if(cs.length&&!MAT)add("warn","Matrícula não carregada: não dá para conferir servidões sobre a construção. Carregue a matrícula (seção 13).")}
-  if(porTipo.ferrovia){const f=porTipo.ferrovia[0];add("ok",`Ferrovia: ${fmt(f.dom,1)} m de domínio + ${fmt(f.ne,1)} m não edificáveis de cada lado do eixo, sem lotes (art. 4º, III-A). Confirme o domínio com a concessionária.`)}
+  if(porTipo.ferrovia){const f=porTipo.ferrovia.find(x=>!x.lado)||porTipo.ferrovia[0];const nmF=[...new Set(porTipo.ferrovia.map(x=>x.nome||"Ferrovia"))].join(", ");add("ok",f.lado?`${nmF}: a divisa da gleba é o limite da faixa de domínio, e os ${fmt(f.ne,1)} m seguintes, para dentro, ficam sem lotes (Lei 6.766/79, art. 4º, III-A).`:`${nmF}: ${fmt(f.dom,1)} m de domínio + ${fmt(f.ne,1)} m não edificáveis de cada lado do eixo, sem lotes (art. 4º, III-A). Confirme o domínio com a concessionária.`)}
   if(porTipo.lt)add("warn",`Linha de transmissão: faixa de ${porTipo.lt.map(f=>fmt(f.w,1)+" m").join(", ")} de cada lado sem lotes. A largura real depende da tensão: confirme com a concessionária de energia.`);
   if(porTipo.duto)add("warn",`Duto: faixa de ${fmt(porTipo.duto[0].w,1)} m de cada lado sem lotes. Confirme com a operadora.`);
   if(porTipo.servidao)add("ok",`${porTipo.servidao.length} servidão(ões) desenhada(s) mantida(s) livre(s) de lotes.`);
@@ -1135,7 +1182,7 @@ async function readKml(file){
   return{nome:nome.slice(0,120),municipio:mun?mun.textContent.trim().slice(0,60):"",ll:polys[idx[0]],restr,excl,verde,faixasKml,desenhos:[],lines:agua,origin:mkOrigin(polys[idx[0]])}
 }
 let LADOS=null;
-function nomeLado(i){const u=gleba&&gleba.nomesLados&&gleba.nomesLados[i];return u&&u.trim()?u.trim():(LADOS&&LADOS.auto[i])||""}
+function nomeLado(i){return nomeLadoBruto(i)}
 const juntaNome=(t,n)=>{t=String(t||"");n=String(n||"");const s=!n?t:n.toLowerCase().startsWith(t.toLowerCase())?n:t+" "+n;return s.charAt(0).toUpperCase()+s.slice(1)};
 function nomeAutoLado(P,i){if(!gleba||!gleba.osm)return"";const rd=gleba.osm.ladosEstrada&&gleba.osm.ladosEstrada[i];if(rd)return juntaNome(rd,"");const n=P.length,a=P[i],b=P[(i+1)%n];const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];let best="",bd=Infinity;
   const tst=(ll,nome,lim)=>{const R=ll.map(p=>toXY(gleba.origin,p));let d=Infinity;for(let k=0;k<R.length-1;k++)d=Math.min(d,ptSeg(m[0],m[1],R[k],R[k+1]));if(d<lim&&d<bd){bd=d;best=nome}};
@@ -1143,7 +1190,7 @@ function nomeAutoLado(P,i){if(!gleba||!gleba.osm)return"";const rd=gleba.osm.lad
 function fillLados(){if(!LADOS)return;const sel=$("frente"),prev=sel.value;const{edges,az,longest}=LADOS;
   sel.innerHTML=`<option value="auto">Automático (mais lotes)</option>`+edges.map((d,i)=>{const nm=nomeLado(i);return `<option value="${i}">Lado ${i+1} · ${az[i]} · ${fmt(d)} m${i===longest?" (maior)":""}${d<20?" (curto)":""}${nm?" · "+esc(nm):""}</option>`}).join("");if(prev)sel.value=prev}
 function buildNomes(){if(!LADOS)return;const box=$("nomesLados");box.dataset.n=LADOS.edges.length;box.dataset.g=gleba.nome;
-  box.innerHTML=LADOS.edges.map((d,i)=>`<label>Lado ${i+1} · ${LADOS.az[i]} · ${fmt(d)} m<input type="text" data-lado="${i}" maxlength="80" value="${esc((gleba.nomesLados||[])[i]||"")}" placeholder="${esc(LADOS.auto[i]||"ex.: Rodovia MS-450, Fazenda Tal, Córrego…")}"></label>`).join("")}
+  box.innerHTML=LADOS.edges.map((d,i)=>`<label>Lado ${i+1} · ${LADOS.az[i]} · ${fmt(d)} m<input type="text" data-lado="${i}" maxlength="80" value="${esc((gleba.nomesLados||[])[i]||"")}" placeholder="${esc((matLados()||[])[i]||LADOS.auto[i]||"ex.: Rodovia MS-450, Fazenda Tal, Córrego…")}"></label>`).join("")}
 function showGleba(){
   if(!gleba){$("glebaInfo").innerHTML=`<span class="hint">Nenhum arquivo carregado.</span>`;$("frente").innerHTML="";return}
   const P=gleba.ll.map(p=>toXY(gleba.origin,p));const A=Math.abs(areaPoly(P));let per=0;const n=P.length;const edges=[];
@@ -1349,7 +1396,7 @@ function coordsToLL(cs,fuso){const z=fuso||(gleba?Math.floor((gleba.origin.lon0+
     if(lat!=null&&lon!=null&&Math.abs(lat)<=90&&Math.abs(lon)<=180)out.push([lon,lat]);else if(e!=null&&n!=null&&e>100000&&e<900000&&n>1e6&&n<1e7)out.push(utmInv(e,n,z,true))}
   if(out.length>3){const a=out[0],b=out[out.length-1];if(Math.abs(a[0]-b[0])<1e-7&&Math.abs(a[1]-b[1])<1e-7)out.pop()}return out.length>=3?out:null}
 function aplicarMat(j,origem){j=j||{};j.reserva_legal=j.reserva_legal||{};const rl=j.reserva_legal;
-  MAT={j,origem,rlLL:rl.existe?coordsToLL(rl.coordenadas,numOr(rl.fuso_utm)):null,usarRL:true,arquivo:matArquivo||"texto colado",texto:String($("textoMat").value||matTexto||"").slice(0,120000),em:Date.now()};store("lot-mat",MAT);render()}
+  MAT={j,origem,rlLL:rl.existe?coordsToLL(rl.coordenadas,numOr(rl.fuso_utm)):null,usarRL:true,arquivo:matArquivo||"texto colado",texto:String($("textoMat").value||matTexto||"").slice(0,120000),em:Date.now()};store("lot-mat",MAT);try{if(gleba){showGleba();buildNomes()}}catch(e){}render()}
 function rlDentro(){if(!MAT||!MAT.rlLL||!gleba)return null;const o=gleba.origin,R=MAT.rlLL.map(p=>toXY(o,p)),P=gleba.ll.map(p=>toXY(o,p));const A=Math.abs(areaPoly(R));
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;R.forEach(p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});
   const st=Math.max(0.5,Math.sqrt((x1-x0)*(y1-y0)/20000));let a=0,b=0;for(let y=y0+st/2;y<y1;y+=st)for(let x=x0+st/2;x<x1;x+=st){if(!pip(x,y,R))continue;a++;if(pip(x,y,P))b++}return{area:A,dentro:a?A*b/a:0}}
@@ -1376,7 +1423,7 @@ function renderMat(){const o=$("matOut");if(!MAT||!MAT.j){o.innerHTML=`<p class=
   (J.outros_alertas||[]).forEach(t=>add("todo",String(t)));
   o.innerHTML=`<div class="tablewrap"><table>${rows.join("")}</table></div>`+(MAT.rlLL?`<label class="check" style="margin-top:8px"><input type="checkbox" id="usarRL" ${MAT.usarRL?"checked":""}> Usar a reserva da matrícula como área verde no projeto</label>`:"")+`<ul class="checks" style="margin-top:10px">${A.join("")}</ul><p class="hint">Fonte: ${esc(MAT.origem||"")}. Não substitui a certidão de ônus nem a análise do cartório.</p>`;
   const c=$("usarRL");if(c)c.onchange=()=>{MAT.usarRL=c.checked;store("lot-mat",MAT);render()}}
-window.__mat={regexMat,coordsToLL,aplicarMat};
+window.__mat={matLados,confrontMat,regexMat,coordsToLL,aplicarMat};
 
 /* ---------- Exportação ---------- */
 let downloads=null;(async()=>{try{if(window.claude&&claude.use)downloads=await claude.use("downloads")}catch(e){}})();
@@ -1504,7 +1551,8 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
       L.polygon([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]].map(toLLp),{stroke:false,fillColor:"#ff9500",fillOpacity:.28,interactive:false}).addTo(mapG)}
     L.polyline(P.map(toLLp),{color:"#ff9500",weight:2,dashArray:"6 4"}).bindTooltip(FX_NOME[f.tipo]+(f.nome?" "+f.nome:"")+": "+fmt(f.w,1)+" m de cada lado").addTo(mapG)});
   (Lo.G.restr||[]).forEach(Q=>L.polygon(Q.map(toLLp),{color:"#34c759",weight:1.5,fillOpacity:.3}).bindTooltip("Área não edificável").addTo(mapG));
-  if(Lo.instPos!=="fundo"&&Lo.entrada)L.circleMarker(llOf(Lo,Lo.entrada),{radius:8,color:"#ffffff",weight:2,fillColor:"#1c1c1e",fillOpacity:1}).bindTooltip("Portaria (entrada)").addTo(mapG);
+  {const MU=muroCond(Lo);if(MU)MU.segs.forEach(sg=>L.polyline(sg.map(p=>llOf(Lo,p)),{color:"#7A3B12",weight:4,opacity:.95}).bindTooltip("Muro do condomínio: entrada só pela portaria").addTo(mapG))}
+  if((Lo.instPos!=="fundo"||(Lo.opt&&Lo.opt.condFechado))&&Lo.entrada)L.circleMarker(llOf(Lo,Lo.entrada),{radius:8,color:"#ffffff",weight:2,fillColor:"#1c1c1e",fillOpacity:1}).bindTooltip("Portaria (entrada)").addTo(mapG);
   (Lo.G.verde||[]).forEach(Q=>L.polygon(Q.map(toLLp),{color:"#ffffff",weight:2,fillColor:"#34c759",fillOpacity:.45}).bindTooltip("Área verde (reserva)").addTo(mapG));
   (Lo.G.excl||[]).forEach(Q=>L.polygon(Q.map(toLLp),{color:"#ffffff",weight:2,dashArray:"5 4",fillColor:"#8e8e93",fillOpacity:.55}).bindTooltip("Fora do loteamento").addTo(mapG));
   const pg=L.polygon(ring,{color:"#ff3b30",weight:3,fill:false}).addTo(mapG);
@@ -1612,7 +1660,7 @@ $("consBox").addEventListener("toggle",e=>{if(e.target.classList&&e.target.class
 $("consBox").addEventListener("click",e=>{if(e.target.id==="btnConsAdd"){const num=s=>parseFloat(String(s).replace(",","."));const la=num($("cLat").value),lo=num($("cLon").value),W=num($("cW").value)||12,H=num($("cH").value)||12;
     if(!isFinite(la)||!isFinite(lo)){$("cLat").focus();return}const err=addConsCoord(la,lo,W,H);if(err){const s=document.createElement("span");s.className="hint";s.style.color="#b3261e";s.textContent=err;e.target.parentNode.appendChild(s)}}
   const d=e.target.closest("[data-consdel]");if(d&&gleba){gleba.construcoes=(gleba.construcoes||[]).filter(c=>c.id!==d.dataset.consdel);saveState();render();try{drawOsm()}catch(_){}}});$("textoLei").addEventListener("input",()=>{saveState();mostrarCarregados()});$("verLotes").addEventListener("change",()=>updateMap(false));$("verM2").addEventListener("change",e=>{e.stopPropagation();saveState();updateMap(false);draw(LAST)});$("fileMat").addEventListener("change",e=>onMatFile(e.target.files[0]));
-$("btnAnalisar").addEventListener("click",analisar);$("btnEntorno").addEventListener("click",buscarEntorno);$("usarOsm").addEventListener("change",()=>{showGleba();render()});$("btnParar").addEventListener("click",()=>ctl&&ctl.abort());
+$("btnAnalisar").addEventListener("click",analisar);$("btnEntorno").addEventListener("click",buscarEntorno);$("usarOsm").addEventListener("change",()=>{showGleba();render()});$("condFechado").addEventListener("change",()=>{saveState();render()});$("btnParar").addEventListener("click",()=>ctl&&ctl.abort());
 $("btnZip").addEventListener("click",()=>exportZip().catch(e=>$("toast").textContent="Erro ao gerar o .zip: "+(e.message||e)));
 $("btnCsv").addEventListener("click",()=>LAST&&salvar("lotes.csv",makeCsv(LAST)));
 $("copy").addEventListener("click",()=>{const t=window.__resumo||"";try{navigator.clipboard.writeText(t).then(()=>$("toast").textContent="Resumo copiado",()=>$("toast").textContent="Não foi possível copiar")}catch(e){$("toast").textContent="Não foi possível copiar"}});
@@ -1681,7 +1729,7 @@ function projIniciar(){
 /* ---------- Início ---------- */
 fillPerfis();
 const S=store("lot-estado");const g=store("lot-gleba");if(g&&Array.isArray(g.ll))gleba=g;
-if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.verM2===false)$("verM2").checked=false;if(S.fechar===false)$("fechar").checked=false;if(S.fundo===false)$("fundo").checked=false;if(S.redividir)$("redividir").checked=true;if(S.redivMap&&typeof S.redivMap==="object")REDIV=S.redivMap;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
+if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.verM2===false)$("verM2").checked=false;if(S.fechar===false)$("fechar").checked=false;$("condFechado").checked=S.condFechado!==undefined?!!S.condFechado:perfilAtual().tipo==="condominio";if(S.fundo===false)$("fundo").checked=false;if(S.redividir)$("redividir").checked=true;if(S.redivMap&&typeof S.redivMap==="object")REDIV=S.redivMap;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
   showGleba();if(S.frente)$("frente").value=S.frente;setModo(S.modo==="kml"&&gleba?"kml":"rect")}
 else{applyPerfil(true);showGleba();setModo("rect");$("qlarg").value=2*v("pr");store("lot-quadra-v2",1)}
 if(S&&!store("lot-quadra-v2")){if(v("qlarg")>2*v("pr")+0.01)$("qlarg").value=+(2*v("pr")).toFixed(2);if(v("fmax")>v("pr")+5)$("fmax").value=v("pr")+5;store("lot-quadra-v2",1)}
