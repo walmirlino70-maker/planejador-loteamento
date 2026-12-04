@@ -126,6 +126,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .irpara{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.irpara .btn{padding:4px 10px;font-size:13px}
 @keyframes piscar{0%,100%{background:transparent}30%,70%{background:color-mix(in srgb,var(--accent,#e8a33d) 30%,transparent)}}.piscar{animation:piscar 1.1s 2;border-radius:6px}
+.fonte{display:block;margin-top:3px}.fonte.naolei{color:var(--warn,#9a6b00);font-style:italic}.nomes{margin-top:8px}.nomes summary{cursor:pointer;font-weight:600}#nomesLados{display:grid;gap:8px;margin-top:8px}
 </style>
 
 <div class="wrap">
@@ -149,6 +150,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           </label>
           <div class="glebaInfo" id="glebaInfo"></div>
           <label style="margin-top:8px">Lado com acesso (via existente)<select id="frente"></select></label>
+          <details id="nomesWrap" class="nomes"><summary>Nomes dos lados (confrontantes, estradas, rios)</summary><p class="hint">Os nomes achados no mapa (estrada, ferrovia, rio) vêm preenchidos em cinza. Digite o nome do vizinho ou da via de cada lado, como está na matrícula.</p><div id="nomesLados"></div></details>
           <p class="hint">Confirme qual lado tem acesso por estrada. Linhas do arquivo viram rios (com APP), ou faixas quando o nome indica rodovia, ferrovia, linha de transmissão ou duto. Outros polígonos viram áreas não edificáveis; se o nome tiver "reserva" ou "área verde", viram área verde; se tiver "casa", "sede" ou "excluir", ficam fora do loteamento.</p>
         </div>
         <div id="boxRect" class="row2">
@@ -196,14 +198,14 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
 
       <fieldset>
         <legend><b>4</b>Limites da lei</legend>
-        <p class="hint">Vêm do perfil de lei escolhido. Medidas do seu projeto abaixo destes valores são bloqueadas.</p>
+        <p class="hint">Vêm do perfil de lei escolhido, com o artigo embaixo de cada campo. Campo em branco ou marcado "não é da lei" quer dizer que a lei não fixa esse valor. Medidas do seu projeto abaixo destes valores são bloqueadas.</p>
         <div class="row2">
           <label>Área mínima do lote (m²)<input type="number" id="minA" min="0" step="1" value="125"></label>
           <label>Testada mínima (m)<input type="number" id="minF" min="0" step="0.1" value="5"></label>
           <label>Via total mínima (m)<input type="number" id="rua" min="0" step="0.1" value="12"></label>
           <label>Pista mínima (m)<input type="number" id="pistaMin" min="0" step="0.1" placeholder="sem mínimo"></label>
           <label>Calçada mínima (m)<input type="number" id="calcMin" min="0" step="0.1" placeholder="sem mínimo"></label>
-          <label>Quadra máxima (m)<input type="number" id="qmax" min="0" step="5" value="200"></label>
+          <label>Quadra máxima (m)<input type="number" id="qmax" min="0" step="5" placeholder="a lei não fixa"></label>
           <label>Área verde (%)<input type="number" id="pv" min="0" max="60" step="0.5" value="10"></label>
           <label><span id="piLabel">Institucional (%)</span><input type="number" id="pi" min="0" max="60" step="0.5" value="5"></label>
           <label>Onde fica o <span id="piLabel2">institucional</span><select id="instPos"><option value="entrada">Na entrada, junto à portaria</option><option value="fundo">No fundo, junto à área verde</option></select></label>
@@ -404,7 +406,8 @@ async function needZip(){if(!window.JSZip)await loadScript(LIB.jszip);return win
 
 /* ---------- Perfis de lei ---------- */
 const FEDERAL={id:"federal",nome:"Lei 6.766/79 (mínimos federais)",tipo:"loteamento",
-  params:{minA:125,minF:5,rua:12,qmax:200,pv:10,pi:5,app:30,pista:null,calc:null},piNome:"Institucional",appConta:false,
+  params:{minA:125,minF:5,rua:12,qmax:null,pv:10,pi:5,app:30,pista:null,calc:null},piNome:"Institucional",appConta:false,
+  fontes:{minA:"Lei 6.766/79, art. 4º, II",minF:"Lei 6.766/79, art. 4º, II",rua:"não é da lei federal: valor de referência",pistaMin:"a lei federal não fixa",calcMin:"a lei federal não fixa",qmax:"a lei federal não fixa",pv:"não é da lei federal: a lei municipal define (art. 4º, I)",pi:"não é da lei federal: a lei municipal define (art. 4º, I)",app:"Lei 12.651/12, art. 4º"},
   hint:"Mínimos federais (125 m² e 5 m). Via de 12 m, quadra de 200 m e percentuais são suposições comuns: troque pelos da lei do seu município.",
   requisitos:[
     {tema:"Lotes",exigencia:"Área mínima de 125 m² e frente mínima de 5 m, salvo urbanização específica ou interesse social.",artigo:"art. 4º, II",auto:"lote"},
@@ -419,7 +422,8 @@ const FEDERAL={id:"federal",nome:"Lei 6.766/79 (mínimos federais)",tipo:"loteam
     {tema:"Venda",exigencia:"Vender lotes só após o registro do loteamento.",artigo:"art. 37"}
   ]};
 const AQUIDAUANA={id:"aquidauana-lc132",nome:"Aquidauana/MS · LC 132/2026 (ZUT)",tipo:"condominio",qmaxSuposto:true,
-  params:{minA:450,minF:12,rua:10,qmax:200,pv:10,pi:5,app:30,pista:7,calc:1.5},piNome:"Lazer",appConta:false,
+  params:{minA:450,minF:12,rua:10,qmax:null,pv:10,pi:5,app:30,pista:7,calc:1.5},piNome:"Lazer",appConta:false,
+  fontes:{minA:"LC 132/2026, art. 14 e Anexo II",minF:"LC 132/2026, art. 14 e Anexo II",rua:"LC 132/2026, art. 16 (largura total, muro a muro)",pistaMin:"LC 132/2026, art. 16, I",calcMin:"LC 132/2026, art. 16, II (cada lado)",qmax:"a LC 132/2026 não fixa tamanho de quadra",pv:"LC 132/2026, art. 22, I",pi:"LC 132/2026, art. 22, II",app:"Lei 12.651/12, art. 4º; LC 132, art. 21"},
   zonas:[{nome:"ZUT-1 (até 2 km do marco)",minA:300,minF:10},{nome:"ZUT-2 (2 a 4 km)",minA:450,minF:12},{nome:"ZUT-3 (4 a 6 km)",minA:600,minF:12},{nome:"ZUT-4 (6 a 8 km)",minA:800,minF:12},{nome:"ZUT-5 (8 a 16 km)",minA:1000,minF:12}],
   zonaPadrao:1,
   // centros dos círculos das Figuras 1 e 2 do Anexo I (lidos na figura, aproximados)
@@ -454,7 +458,7 @@ function enriquecerPerfil(pf,t){t=t||"";
     if(zs.length>=2)pf.zonas=zs.filter(z=>z.minA>0)}
   const aq=/aquidauana/i.test(pf.nome+" "+t.slice(0,20000))&&(/ZUT/i.test(t)||(pf.zonas||[]).some(z=>/ZUT/i.test(z.nome))||/LC 13[12]|N\.?\s*º?\s*13[12]\/2026/i.test(pf.nome));
   if(aq){pf.nome=String(pf.nome).replace(/LEI COMPLEMENTAR N\.?\s*[º°o]?\s*13[12]\/2026/i,"LC 131 e 132/2026 (ZUT)");pf.zonas=AQUIDAUANA.zonas.map(z=>Object.assign({},z));pf.marcos=AQUIDAUANA.marcos;pf.zonaPadrao=1;pf.qmaxSuposto=true;pf.tipo="condominio";pf.piNome="Lazer";
-    pf.params=Object.assign({},pf.params,{minA:450,minF:12,rua:10,pista:7,calc:1.5,pv:10,pi:5});if(pf.params.qmax==null)pf.params.qmax=200;
+    pf.params=Object.assign({},pf.params,{minA:450,minF:12,rua:10,pista:7,calc:1.5,pv:10,pi:5,qmax:null});pf.fontes=AQUIDAUANA.fontes;
     pf.notas=(pf.notas||[]).filter(n=>!/LC 132\/2026 reconhecida/.test(n));pf.notas.unshift("LC 132/2026 de Aquidauana reconhecida: lote mínimo por ZUT (ZUT-1 300 m² e 10 m; ZUT-2 450 m² e 12 m; ZUT-3 600 m²; ZUT-4 800 m²; ZUT-5 1.000 m²), vias de 10 m (pista 7 m + calçadas 1,50 m), 10% de área verde e 5% de lazer. A lei não fixa tamanho máximo de quadra.")}
   return pf}
 const userPerfis=store("lot-perfis");if(Array.isArray(userPerfis))perfis=perfis.concat(userPerfis.filter(p=>p&&p.id&&p.params).map(p=>enriquecerPerfil(p,"")));
@@ -766,7 +770,7 @@ function render(){
   const okV=L.verdeA>=L.needV-1,okI=L.instA>=L.needI-1;res.verde=okV&&okI?"ok":"warn";
   add(okV?"ok":"warn",`Área verde: ${pct(L.verdeA,t)} da gleba (pedido ${fmt(v("pv"),1)}%).`);
   add(okI?"ok":"warn",`${piNome}: ${pct(L.instA,t)} da gleba (pedido ${fmt(v("pi"),1)}%).`);
-  add(VIOL.some(x=>x.id==="qlen")?"bad":"ok",`Quadras com ${fmt(L.B,1)} m de comprimento${v("qmax")?(perfilAtual().qmaxSuposto?` (a lei não fixa máximo; referência usada: ${fmt(v("qmax"))} m, confirme na prefeitura)`:` (máximo da lei: ${fmt(v("qmax"))} m)`):""}.`);
+  add(VIOL.some(x=>x.id==="qlen")?"bad":"ok",`Quadras com ${fmt(L.B,1)} m de comprimento${v("qmax")?` (máximo: ${fmt(v("qmax"))} m${(perfilAtual().fontes||{}).qmax?", "+perfilAtual().fontes.qmax:""})`:" (a lei não fixa comprimento máximo de quadra; confirme na prefeitura)"}.`);
   {const ql=v("qlarg"),q2=2*v("pr");if(ql>q2+0.01)add("warn",`Quadras com ${fmt(ql,1)} m de largura, maior que 2 × o fundo do lote (${fmt(q2,1)} m). A sobra no meio da quadra faz os lotes ganharem fundo maior. Clique em "Largura ideal da quadra" para voltar a ${fmt(q2,1)} m.`);
     else add("ok",`Quadras com ${fmt(ql,1)} m de largura: duas fileiras de lotes de ${fmt(v("pr"),1)} m de fundo, costas com costas.`)}
   add("ok",`Área verde em um bloco só, no fundo da gleba${L.stripA>0?` (${fmt(L.stripA)} m²)`:""}${L.verdeFixA>0?", somada à reserva marcada":""}. Não há área verde picada entre os lotes.`);
@@ -819,7 +823,7 @@ function renderReq(res){
 function fillPerfis(sel){$("perfil").innerHTML=perfis.map(p=>`<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join("");if(sel)$("perfil").value=sel}
 function applyPerfil(resetZona){
   const pf=perfilAtual();const P=pf.params||{};
-  ["minA","minF","rua","qmax","pv","pi","app"].forEach(k=>{if(P[k]!=null&&isFinite(P[k]))$(k).value=P[k]});
+  ["minA","minF","rua","qmax","pv","pi","app"].forEach(k=>{if(P[k]!=null&&isFinite(P[k]))$(k).value=P[k];else if(k==="qmax")$(k).value=""});
   $("pistaMin").value=P.pista!=null&&isFinite(P.pista)?P.pista:"";$("calcMin").value=P.calc!=null&&isFinite(P.calc)?P.calc:"";
   if(v("pistaMin")&&v("pista")<v("pistaMin"))$("pista").value=v("pistaMin");if(v("calcMin")&&v("calc")<v("calcMin"))$("calc").value=v("calcMin");
   if(v("rua")&&v("pista")+2*v("calc")<v("rua"))$("pista").value=+(v("rua")-2*v("calc")).toFixed(2);
@@ -828,8 +832,14 @@ function applyPerfil(resetZona){
   const piNome=pf.piNome||"Institucional";$("piLabel").textContent=piNome+" (%)";$("piLabel2").textContent=piNome.toLowerCase();$("legInst").textContent=piNome;
   if(pf.zonas&&pf.zonas.length){$("zonaWrap").hidden=false;$("zona").innerHTML=pf.zonas.map((z,i)=>`<option value="${i}">${esc(z.nome)}</option>`).join("");if(resetZona){$("zona").value=String(pf.zonaPadrao||0);applyZona();zonaAuto()}else applyZona()}
   else{$("zonaWrap").hidden=true;$("zonaInfo").hidden=true}
-  $("perfilHint").textContent=pf.hint||"";
+  $("perfilHint").textContent=pf.hint||"";mostrarFontes();
 }
+function reaplicarLimites(){const P=perfilAtual().params||{};[["rua","rua"],["pistaMin","pista"],["calcMin","calc"],["qmax","qmax"],["pv","pv"],["pi","pi"],["minA","minA"],["minF","minF"]].forEach(([k,m])=>{const x=P[m];if(x!=null&&isFinite(x))$(k).value=x;else if(k==="qmax"||k==="pistaMin"||k==="calcMin")$(k).value=""});if(!$("zonaWrap").hidden)applyZona();mostrarFontes()}
+function mostrarFontes(){const pf=perfilAtual();const F=pf.fontes||{};const u=pf.id&&pf.id.startsWith("u-");
+  const z=pf.zonas&&!$("zonaWrap").hidden?pf.zonas[parseInt($("zona").value,10)]:null;
+  ["minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","app"].forEach(k=>{const lb=$(k).closest("label");if(!lb)return;let sp=lb.querySelector(".fonte");if(!sp){sp=document.createElement("span");sp.className="hint fonte";lb.appendChild(sp)}
+    let t=F[k]||(u?($(k).value===""?"não encontrado na lei enviada":"lido da lei enviada: confira o artigo"):"");if(z&&(k==="minA"||k==="minF"))t+=(t?" · ":"")+z.nome.replace(/\s*\(.*/,"");
+    sp.textContent=t;sp.classList.toggle("naolei",/não fixa|não é da lei|não encontrado/.test(t))})}
 function zonaAuto(silencioso){const pf=perfilAtual();if(!gleba||!pf.zonas||!pf.zonas.length)return null;
   const ehZUT=pf.zonas.some(z=>/ZUT/i.test(z.nome));const marcos=pf.marcos||(ehZUT&&(/aquidauana/i.test(pf.nome+" "+(gleba.municipio||"")))?AQUIDAUANA.marcos:null);if(!marcos)return null;
   const km=(a,b)=>{const kx=Math.cos(a[1]*Math.PI/180)*111.32;return Math.hypot((a[0]-b.lon)*kx,(a[1]-b.lat)*110.574)};
@@ -842,7 +852,7 @@ function zonaAuto(silencioso){const pf=perfilAtual();if(!gleba||!pf.zonas||!pf.z
     :`A gleba fica a ${fmt(best.dmin,1)} km do marco de ${best.m.nome}, fora das ZUTs (mais de 16 km).`;
   if(idx>=0){$("zona").value=String(idx);applyZona()}
   $("zonaInfo").textContent=txt;$("zonaInfo").hidden=false;return k}
-function applyZona(){const pf=perfilAtual();const z=pf.zonas&&pf.zonas[parseInt($("zona").value,10)];if(!z)return;$("minA").value=z.minA;$("minF").value=z.minF;
+function applyZona(){const pf=perfilAtual();const z=pf.zonas&&pf.zonas[parseInt($("zona").value,10)];if(!z)return;$("minA").value=z.minA;$("minF").value=z.minF;setTimeout(mostrarFontes,0);
   // ajusta o lote padrão para caber no mínimo
   if(v("fr")<z.minF)$("fr").value=z.minF;if(v("fr")*v("pr")<z.minA)$("pr").value=Math.ceil(z.minA/Math.max(v("fr"),1));if(v("qlarg")<2*v("pr"))$("qlarg").value=2*v("pr")}
 
@@ -869,6 +879,16 @@ async function readKml(file){
   const mun=[...doc.getElementsByTagNameNS("*","Data")].find(d=>/munic/i.test(d.getAttribute("name")||""));
   return{nome:nome.slice(0,120),municipio:mun?mun.textContent.trim().slice(0,60):"",ll:polys[idx[0]],restr,excl,verde,faixasKml,desenhos:[],lines:agua,origin:mkOrigin(polys[idx[0]])}
 }
+let LADOS=null;
+function nomeLado(i){const u=gleba&&gleba.nomesLados&&gleba.nomesLados[i];return u&&u.trim()?u.trim():(LADOS&&LADOS.auto[i])||""}
+const juntaNome=(t,n)=>{t=String(t||"");n=String(n||"");const s=!n?t:n.toLowerCase().startsWith(t.toLowerCase())?n:t+" "+n;return s.charAt(0).toUpperCase()+s.slice(1)};
+function nomeAutoLado(P,i){if(!gleba||!gleba.osm)return"";const rd=gleba.osm.ladosEstrada&&gleba.osm.ladosEstrada[i];if(rd)return juntaNome(rd,"");const n=P.length,a=P[i],b=P[(i+1)%n];const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];let best="",bd=Infinity;
+  const tst=(ll,nome,lim)=>{const R=ll.map(p=>toXY(gleba.origin,p));let d=Infinity;for(let k=0;k<R.length-1;k++)d=Math.min(d,ptSeg(m[0],m[1],R[k],R[k+1]));if(d<lim&&d<bd){bd=d;best=nome}};
+  (gleba.osm.faixas||[]).forEach(f=>f.ll&&tst(f.ll,juntaNome(FX_NOME[f.tipo]||f.tipo,f.nome),80));(gleba.osm.aguas||[]).forEach(w=>w&&w.ll&&tst(w.ll,juntaNome(w.tipo||"Rio",w.nome),60));return best}
+function fillLados(){if(!LADOS)return;const sel=$("frente"),prev=sel.value;const{edges,az,longest}=LADOS;
+  sel.innerHTML=`<option value="auto">Automático (mais lotes)</option>`+edges.map((d,i)=>{const nm=nomeLado(i);return `<option value="${i}">Lado ${i+1} · ${az[i]} · ${fmt(d)} m${i===longest?" (maior)":""}${d<20?" (curto)":""}${nm?" · "+esc(nm):""}</option>`}).join("");if(prev)sel.value=prev}
+function buildNomes(){if(!LADOS)return;const box=$("nomesLados");box.dataset.n=LADOS.edges.length;box.dataset.g=gleba.nome;
+  box.innerHTML=LADOS.edges.map((d,i)=>`<label>Lado ${i+1} · ${LADOS.az[i]} · ${fmt(d)} m<input type="text" data-lado="${i}" maxlength="80" value="${esc((gleba.nomesLados||[])[i]||"")}" placeholder="${esc(LADOS.auto[i]||"ex.: Rodovia MS-450, Fazenda Tal, Córrego…")}"></label>`).join("")}
 function showGleba(){
   if(!gleba){$("glebaInfo").innerHTML=`<span class="hint">Nenhum arquivo carregado.</span>`;$("frente").innerHTML="";return}
   const P=gleba.ll.map(p=>toXY(gleba.origin,p));const A=Math.abs(areaPoly(P));let per=0;const n=P.length;const edges=[];
@@ -876,8 +896,9 @@ function showGleba(){
   const az=i=>{const a=P[i],b=P[(i+1)%n];const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];const c=P.reduce((s,p)=>[s[0]+p[0]/n,s[1]+p[1]/n],[0,0]);const ang=Math.atan2(m[0]-c[0],m[1]-c[1])*180/Math.PI;return["N","NE","L","SE","S","SO","O","NO"][Math.round(((ang+360)%360)/45)%8]};
   $("glebaInfo").innerHTML=`<b>${esc(gleba.nome)}</b><span>${gleba.municipio?esc(gleba.municipio)+" · ":""}${fmt(A/10000,2)} ha · perímetro ${fmt(per)} m · ${n} vértices</span><span>${gleba.lines.length} curso(s) d'água · ${gleba.restr.length} área(s) não edificável(is)${(gleba.excl||[]).length?" · "+gleba.excl.length+" área(s) fora do loteamento":""}${(gleba.faixasKml||[]).length?" · "+gleba.faixasKml.length+" faixa(s)":""}</span>`;listDraw();
   const prev=$("frente").value;const longest=edges.indexOf(Math.max(...edges));
-  $("frente").innerHTML=`<option value="auto">Automático (mais lotes)</option>`+edges.map((d,i)=>({d,i})).filter(e=>e.d>=5).map(e=>{const rd=gleba.osm&&gleba.osm.ladosEstrada[e.i];return `<option value="${e.i}">Lado ${e.i+1} · ${az(e.i)} · ${fmt(e.d)} m${e.i===longest?" (maior)":""}${rd?" · estrada: "+esc(rd):""}</option>`}).join("");
-  $("frente").value=prev==="auto"||!prev?"auto":(edges[prev]>=5?prev:"auto");
+  LADOS={edges,az:edges.map((d,i)=>az(i)),longest,auto:edges.map((d,i)=>nomeAutoLado(P,i))};fillLados();
+  if(!$("nomesLados").dataset.n||+$("nomesLados").dataset.n!==n||$("nomesLados").dataset.g!==gleba.nome)buildNomes();
+  $("frente").value=prev==="auto"||!prev?"auto":(edges[prev]!=null?prev:"auto");
 }
 async function onKmlFile(file){if(!file)return;$("glebaInfo").innerHTML=`<span class="hint">Lendo ${esc(file.name)}…</span>`;
   try{gleba=await readKml(file);$("frente").value="";showGleba();setModo("kml");initMap(true);buscarEntorno();
@@ -1185,7 +1206,7 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
   (Lo.G.verde||[]).forEach(Q=>L.polygon(Q.map(toLLp),{color:"#ffffff",weight:2,fillColor:"#34c759",fillOpacity:.45}).bindTooltip("Área verde (reserva)").addTo(mapG));
   (Lo.G.excl||[]).forEach(Q=>L.polygon(Q.map(toLLp),{color:"#ffffff",weight:2,dashArray:"5 4",fillColor:"#8e8e93",fillOpacity:.55}).bindTooltip("Fora do loteamento").addTo(mapG));
   const pg=L.polygon(ring,{color:"#ff3b30",weight:3,fill:false}).addTo(mapG);
-  const nE=ring.length;for(let i=0;i<nE;i++){const e=L.polyline([ring[i],ring[(i+1)%nE]],{color:"#ffffff",opacity:0.01,weight:18}).bindTooltip("Lado "+(i+1)+": clique para usar como acesso",{sticky:true}).addTo(mapG);
+  const nE=ring.length;for(let i=0;i<nE;i++){const e=L.polyline([ring[i],ring[(i+1)%nE]],{color:"#ffffff",opacity:0.01,weight:18}).bindTooltip("Lado "+(i+1)+(nomeLado(i)?" · "+nomeLado(i):"")+": clique para usar como acesso",{sticky:true}).addTo(mapG);
     e.on("mouseover",()=>e.setStyle({opacity:.55}));e.on("mouseout",()=>e.setStyle({opacity:.01}));
     e.on("click",()=>{if(DRAW.tipo)return;const sel=$("frente");if(![...sel.options].some(o=>o.value===String(i)))return;sel.value=String(i);render();mapMsg("");const t=$("toast");if(t)t.textContent="Acesso definido no lado "+(i+1)})}
   const A=llOf(Lo,Lo.eA),B=llOf(Lo,Lo.eB);L.polyline([A,B],{color:"#ffcc00",weight:7,opacity:.9}).bindTooltip("Lado de acesso usado no traçado").addTo(mapG);
@@ -1264,6 +1285,8 @@ async function comparar(){if(!LAST||!LAST.opt)return;const G=LAST.G,fi=LAST.fi,b
   out.innerHTML=`<table><thead><tr><th>Lote padrão</th><th>Área</th><th>Lotes</th><th>Padrão + ajustados</th><th>Área vendável</th><th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr${r.n===mx?' style="font-weight:700"':''}><td>${fmt(r.T,1)} × ${fmt(r.D,1)} m</td><td>${fmt(r.a)} m²</td><td>${fmt(r.n)}</td><td>${fmt(r.n-r.adj)} + ${fmt(r.adj)}</td><td>${fmt(r.pct,1)}%</td><td><button type="button" class="btn" data-usar="${i}">Usar</button></td></tr>`).join("")}</tbody></table><p class="hint">Em negrito, o tamanho com mais lotes. Lotes ajustados são os menores (até o mínimo da lei) ou com fundo maior, nos cantos da gleba.</p>`;
   out.querySelectorAll("[data-usar]").forEach(b=>b.addEventListener("click",()=>{const r=rows[+b.dataset.usar];$("fr").value=r.T;$("pr").value=r.D;$("qlarg").value=2*r.D;$("fmax").value=r.D+5;render();$("stats").scrollIntoView({behavior:"smooth",block:"center"})}))}
 $("btnComparar").addEventListener("click",comparar);
+$("nomesLados").addEventListener("input",e=>{const t=e.target.closest("[data-lado]");if(!t||!gleba)return;gleba.nomesLados=gleba.nomesLados||[];gleba.nomesLados[+t.dataset.lado]=t.value;e.stopPropagation()});
+$("nomesLados").addEventListener("change",e=>{if(!e.target.closest("[data-lado]"))return;e.stopPropagation();fillLados();saveState();render()});
 $("checks").addEventListener("click",e=>{const b=e.target.closest("[data-ir]");if(!b)return;const el=$(b.dataset.ir);if(!el)return;if(el.type==="checkbox"&&!el.checked){el.checked=true;render()}const lb=el.closest("label")||el;lb.scrollIntoView({behavior:"smooth",block:"center"});lb.classList.add("piscar");setTimeout(()=>lb.classList.remove("piscar"),2200);if(el.focus)el.focus({preventScroll:true})});
 $("btnLargIdeal").addEventListener("click",()=>{$("qlarg").value=+(2*v("pr")).toFixed(2);render()});
 $("btnMat").addEventListener("click",lerMatricula);$("verLotes").addEventListener("change",()=>updateMap(false));$("fileMat").addEventListener("change",e=>onMatFile(e.target.files[0]));
@@ -1276,7 +1299,7 @@ const _render=render;render=function(){_render();try{renderMat()}catch(e){}const
 /* ---------- Início ---------- */
 fillPerfis();
 const S=store("lot-estado");const g=store("lot-gleba");if(g&&Array.isArray(g.ll))gleba=g;
-if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.fundo===false)$("fundo").checked=false;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
+if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.fundo===false)$("fundo").checked=false;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
   showGleba();if(S.frente)$("frente").value=S.frente;setModo(S.modo==="kml"&&gleba?"kml":"rect")}
 else{applyPerfil(true);showGleba();setModo("rect");$("qlarg").value=2*v("pr")}
 if(S&&!store("lot-quadra-v2")){if(v("qlarg")>2*v("pr")+0.01)$("qlarg").value=+(2*v("pr")).toFixed(2);if(v("fmax")>v("pr")+5)$("fmax").value=v("pr")+5;store("lot-quadra-v2",1)}
