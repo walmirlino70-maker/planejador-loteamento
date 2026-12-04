@@ -72,7 +72,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-vis
 .plan svg{display:block;width:100%;height:auto;max-height:78vh}
 .legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:10px}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:5px;vertical-align:-2px;border:1px solid var(--line)}
-h2{font-family:var(--display);font-weight:600;font-size:20px;margin:0 0 10px}
+h2{font-family:var(--display);font-weight:600;font-size:20px;margin:0 0 10px}h2 .num{font-family:var(--mono);color:var(--accent);margin-right:8px;font-size:15px}
 h3{font-family:var(--display);font-weight:600;font-size:15px;margin:14px 0 6px;color:var(--muted);letter-spacing:.04em;text-transform:uppercase}
 .tablewrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-size:14px}
@@ -254,7 +254,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
       </fieldset>
 
       <fieldset>
-        <legend>Custo (opcional)</legend>
+        <legend><b>6</b>Custo (opcional)</legend>
         <label>Infraestrutura por m² de via (R$)<input type="number" id="custo" min="0" step="1" placeholder="ex.: 180"></label>
       </fieldset>
     </form>
@@ -263,7 +263,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
       <div class="bloqueio" id="bloqueio" role="alert" hidden></div>
       <div class="stats" id="stats"></div>
       <div class="panel mapbox" id="mapPanel" hidden>
-        <div class="actions" style="justify-content:space-between"><h2 style="margin:0">Gleba no mapa</h2>
+        <div class="actions" style="justify-content:space-between"><h2 style="margin:0"><b class="num">7</b>Gleba no mapa</h2>
           <div class="actions"><button type="button" class="btn" id="btnEntorno">Buscar estradas e rios</button></div></div>
         <div id="map" role="region" aria-label="Mapa de satélite com a gleba"></div>
         <div class="mapmsg" id="mapMsg" hidden></div>
@@ -275,7 +275,8 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <label class="check"><input type="checkbox" id="usarOsm" checked> Usar rios do mapa como APP e estradas para escolher o lado de acesso</label>
       </div>
       <div class="panel" id="drawPanel" hidden>
-        <h2 style="margin:0 0 6px">Recortes: casa, áreas não edificáveis e servidões</h2>
+        <h2 style="margin:0 0 6px"><b class="num">8</b>Recortes: casa, áreas não edificáveis e servidões</h2>
+        <p class="hint" style="margin:0 0 8px">Tem a coordenada da casa? Use <a href="#consAdd" onclick="const d=document.getElementById('consAdd');if(d){d.open=true;d.scrollIntoView({behavior:'smooth',block:'center'})}return false">🏠 Casa ou construção existente</a>, logo abaixo do mapa (seção 7).</p>
         <p class="hint" style="margin-bottom:8px">Escolha o tipo e clique os pontos no mapa ou na planta abaixo. Para terminar, clique em Concluir ou dê dois cliques no último ponto.</p>
         <div class="drawbar" id="drawbar">
           <button type="button" class="btn" data-d="excl" aria-pressed="false">Área fora do loteamento (ex.: casa)</button>
@@ -308,7 +309,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
       </div>
       <div class="cols">
         <div class="panel">
-          <h2>Quadro de áreas</h2>
+          <h2><b class="num">9</b>Quadro de áreas</h2>
           <div class="tablewrap"><table id="areas"></table></div>
           <h3 style="margin-top:18px">Lotes por faixa de metragem</h3>
           <div class="tablewrap"><table id="faixasLotes"></table></div>
@@ -325,7 +326,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           <span class="toast" id="toast" aria-live="polite"></span>
         </div>
         <div class="panel">
-          <h2>Conferência</h2>
+          <h2><b class="num">10</b>Conferência</h2>
           <ul class="checks" id="checks"></ul>
         </div>
       </div>
@@ -335,7 +336,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
   <section class="panel" aria-labelledby="hLei">
     <div class="lawgrid">
       <div>
-        <h2 id="hLei">Ler a lei do município</h2>
+        <h2 id="hLei"><b class="num">11</b>Ler a lei do município</h2>
         <p class="hint" style="margin-bottom:12px">Envie o PDF ou cole o texto da lei de parcelamento, Plano Diretor ou lei de uso do solo. Claude lê a lei e preenche os parâmetros. O uso conta na sua própria conta Claude, sem custo extra. Sem Claude disponível, a página faz uma leitura automática mais simples.</p>
         <label class="drop" id="dropLei">PDF ou .txt da lei
           <input type="file" id="fileLei" accept=".pdf,.txt,application/pdf,text/plain">
@@ -349,7 +350,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <p class="status" id="leiStatus" aria-live="polite"></p>
       </div>
       <div>
-        <h2>Exigências da lei: <span id="reqTitulo" style="color:var(--accent)"></span></h2>
+        <h2><b class="num">12</b>Exigências da lei: <span id="reqTitulo" style="color:var(--accent)"></span></h2>
         <div id="reqNotas"></div>
         <div id="reqList"></div>
       </div>
@@ -359,7 +360,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
   <section class="panel" aria-labelledby="hMat">
     <div class="lawgrid">
       <div>
-        <h2 id="hMat">Matrícula do imóvel</h2>
+        <h2 id="hMat"><b class="num">13</b>Matrícula do imóvel</h2>
         <p class="hint" style="margin-bottom:12px">Envie a certidão da matrícula (PDF, mesmo escaneado, ou foto) ou cole o texto. A ferramenta procura reserva legal, servidões, ônus (hipoteca, alienação), CCIR, CAR e a área registrada. Se a reserva legal tiver coordenadas, ela é marcada no projeto como área verde.</p>
         <label class="drop" id="dropMat">PDF, foto ou .txt da matrícula
           <input type="file" id="fileMat" accept=".pdf,.txt,image/*,application/pdf,text/plain">
@@ -370,7 +371,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <p class="status" id="matStatus" aria-live="polite"></p>
       </div>
       <div>
-        <h2>O que a matrícula diz</h2>
+        <h2><b class="num">14</b>O que a matrícula diz</h2>
         <div id="matOut"><p class="hint">Nenhuma matrícula lida.</p></div>
       </div>
     </div>
@@ -378,14 +379,14 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
 
   <div class="cols">
     <div class="panel">
-      <h2>Infraestrutura</h2>
+      <h2><b class="num">15</b>Infraestrutura</h2>
       <p class="hint" style="margin-bottom:10px" id="infraHint"></p>
       <ul class="plain" id="infra"></ul>
       <h3>Quantidades estimadas</h3>
       <div class="tablewrap"><table id="quant"></table></div>
     </div>
     <div class="panel">
-      <h2>Etapas de aprovação (Lei 6.766/79)</h2>
+      <h2><b class="num">16</b>Etapas de aprovação (Lei 6.766/79)</h2>
       <ol class="steps">
         <li><b>Consulta prévia e diretrizes.</b> Pedir à prefeitura as diretrizes de uso do solo, traçado das vias e áreas públicas. Em alguns municípios se chama GDU ou certidão de diretrizes. <span class="law">arts. 6º e 7º</span></li>
         <li><b>Levantamento e estudos.</b> Topografia planialtimétrica georreferenciada, matrícula atualizada, sondagem e licenciamento ambiental. Pode haver EIV.</li>
@@ -400,7 +401,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
   </div>
 
   <section class="panel" aria-labelledby="hFaixas">
-    <h2 id="hFaixas">Faixas, servidões e áreas não edificáveis (leis federais)</h2>
+    <h2 id="hFaixas"><b class="num">17</b>Faixas, servidões e áreas não edificáveis (leis federais)</h2>
     <ul class="plain leis">
       <li><b>Rodovias.</b> Faixa não edificável de 15 m de cada lado, contada a partir da faixa de domínio. Lei municipal pode reduzir até 5 m. A largura do domínio é do DNIT (rodovia federal) ou do órgão estadual (em MS, a AGESUL). Acesso de lotes direto pela rodovia depende de autorização desse órgão; o usual é entrar por rua interna ou via marginal. <span class="law">Lei 6.766/79, art. 4º, III (redação da Lei 13.913/19)</span></li>
       <li><b>Ferrovias.</b> Faixa não edificável obrigatória de 15 m de cada lado da faixa de domínio, mesmo em linha sem trem. O domínio é informado pela concessionária ou pela ANTT/DNIT. <span class="law">Lei 6.766/79, art. 4º, III-A</span></li>
@@ -539,7 +540,7 @@ function glebaLocal(){
       restr:gleba.restr.concat(D.filter(d=>d.tipo==="restr").map(d=>d.ll)).map(R=>R.map(X)),
       verde:(gleba.verde||[]).concat(D.filter(d=>d.tipo==="verde").map(d=>d.ll),MAT&&MAT.rlLL&&MAT.usarRL?[MAT.rlLL]:[]).map(R=>R.map(X)),
       excl:(gleba.excl||[]).concat(D.filter(d=>d.tipo==="excl").map(d=>d.ll)).map(R=>R.map(X)).concat(consExcl(X)),
-      faixas:faixasAtivas().map(f=>({pts:f.ll.map(X),w:f.w,tipo:f.tipo,nome:f.nome,dom:f.dom,ne:f.ne})),origin:o,nome:gleba.nome}}
+      faixas:faixasAtivas().map(f=>({pts:f.ll.map(X),w:f.w,tipo:f.tipo,nome:f.nome,dom:f.dom,ne:f.ne})),consFx:consNasFaixas(X,P),origin:o,nome:gleba.nome}}
   const W=Math.max(v("W"),10),D=Math.max(v("D"),10);
   return{P:[[0,0],[W,0],[W,D],[0,D]],lines:v("app")>0?[[[-1,D],[W+1,D]]]:[],restr:[],excl:[],verde:[],faixas:[],origin:null,nome:"Retângulo "+fmt(W)+" × "+fmt(D)+" m",frontFixed:0}
 }
@@ -610,8 +611,13 @@ function layout(G,opt,fiArg,quick){
   let spineX=null;
   if(axial&&opt.doisEixos){spineX=0;
     // 2 ruas principais: divide a largura da gleba em 3 faixas de quadras iguais (sem passar do comprimento de quadra)
-    const Bc=Math.max(2*fr,Math.min(qmax,(Wb-2*s)/3));const xm=(minU+maxU)/2;
-    const jc=Math.max(1,Math.ceil((xm-Bc/2-minU)/(Bc+s)-1e-9));const x0=xm-Bc/2-jc*(Bc+s);cands.push([Bc,minU-x0,jc,0,[jc,jc+1]])}
+    const Bc=Math.max(2*fr,Math.min(qmax,(Wb-2*s)/3));
+    /* as duas ruas não podem passar por cima de casa ou área marcada fora do loteamento: desloca o par para o lado até ficar livre */
+    const ruaLivre=xs=>{for(let yy=0;yy<maxV;yy+=2)for(const xx of[xs+0.5,xs+s/2,xs+s-0.5])if(ptKind(xx,yy)===1)return false;return true};
+    for(const d of[0,6,-6,12,-12,18,-18,24,-24,32,-32,40,-40,50,-50,60,-60]){const xm=(minU+maxU)/2+d;
+      const jc=Math.max(1,Math.ceil((xm-Bc/2-minU)/(Bc+s)-1e-9));const x0=xm-Bc/2-jc*(Bc+s);const xs1=x0+jc*(Bc+s)-s,xs2=x0+(jc+1)*(Bc+s)-s;
+      if(excl.length&&!(ruaLivre(xs1)&&ruaLivre(xs2)))continue;cands.push([Bc,minU-x0,jc,0,[jc,jc+1]]);break}
+    if(!cands.length){const xm=(minU+maxU)/2;const jc=Math.max(1,Math.ceil((xm-Bc/2-minU)/(Bc+s)-1e-9));const x0=xm-Bc/2-jc*(Bc+s);cands.push([Bc,minU-x0,jc,0,[jc,jc+1]])}}
   else if(axial){spineX=0;for(const Bc of[Bq]){const jc=Math.max(1,Math.ceil((s/2-minU)/(Bc+s)-1e-9));const x0=s/2-jc*(Bc+s);cands.push([Bc,minU-x0,jc,0])}}
   else for(let k=0;k<6;k++)cands.push([Bq,k*(Bq+s)/6]);
   let best=null;const xm=(eA[0]+eB[0])/2;
@@ -790,9 +796,18 @@ function layout(G,opt,fiArg,quick){
   let order=opt.instPos==="fundo"?best.lots.slice().sort((a,b)=>(b.y+b.h)-(a.y+a.h)||a.x-b.x)
     :best.lots.slice().sort((a,b)=>Math.hypot(a.x+a.w/2-entX,a.y+a.h/2)-Math.hypot(b.x+b.w/2-entX,b.y+b.h/2));
   /* uma área só: escolhe a quadra mais perto (da entrada ou do fundo) que comporta a área toda, e pega os lotes dela */
-  {const qk=l=>l.blk+":"+Math.floor(l.row/2);const tot=new Map(),pos=new Map();order.forEach((l,i)=>{if(l.kind!=="lot")return;const k=qk(l);tot.set(k,(tot.get(k)||0)+lotArea(l));if(!pos.has(k))pos.set(k,i)});
+  {const qk=l=>l.lado?"lado:"+Math.round(l.x)+":"+Math.round(l.y):l.blk+":"+Math.floor(l.row/2);const tot=new Map(),pos=new Map();order.forEach((l,i)=>{if(l.kind!=="lot")return;const k=qk(l);tot.set(k,(tot.get(k)||0)+lotArea(l));if(!pos.has(k))pos.set(k,i)});
     const ks=[...pos.keys()].sort((a,b)=>pos.get(a)-pos.get(b));const k1=ks.find(k=>tot.get(k)>=needI-1)||null;
-    if(k1){const rank=new Map(ks.map((k,i)=>[k,k===k1?-1:i]));order=order.slice().sort((a,b)=>(rank.get(qk(a))??1e9)-(rank.get(qk(b))??1e9)||order.indexOf(a)-order.indexOf(b))}}
+    let pri=k1?[k1]:null;
+    /* nenhuma quadra comporta tudo: junta quadras vizinhas da mesma coluna, e o trecho de rua entre elas vira parte do lazer (fica uma área só) */
+    if(!pri)for(const k of ks){const[bj,q]=k.split(":").map(Number);if(!isFinite(q))continue;let lo=q,hi=q,sum=tot.get(k);
+      while(sum<needI-1){const tu=tot.get(bj+":"+(hi+1))||0,td=tot.get(bj+":"+(lo-1))||0;if(!tu&&!td)break;if(tu>=td){hi++;sum+=tu}else{lo--;sum+=td}}
+      if(sum>=needI-1){pri=[k];for(let qq=lo;qq<=hi;qq++)if(qq!==q)pri.push(bj+":"+qq);
+        for(let qq=lo;qq<hi;qq++){const sb=stBand.find(b=>b.st===qq);if(!sb)continue;const xb=best.x0+bj*(best.B+s);
+          const i=streets.findIndex(c=>!c.v&&Math.abs(c.x-xb)<0.05&&Math.abs(c.y-sb.y0)<0.05);if(i<0)continue;const c=streets[i];streets.splice(i,1);viaA-=c.w*c.h*(c.frac||0);
+          const Q=clipRect(P,c);if(Q.length<3)continue;const A=Math.abs(areaPoly(Q));best.lots.push({x:c.x,y:c.y,w:c.w,h:c.h,row:-9,blk:bj,q:-1,kind:"inst",ruaLazer:true,poly:Q,A});instA+=A}
+        break}}
+    if(pri){const rank=new Map(ks.map((k,i)=>[k,pri.includes(k)?-1:i]));order=order.slice().sort((a,b)=>(rank.get(qk(a))??1e9)-(rank.get(qk(b))??1e9)||order.indexOf(a)-order.indexOf(b))}}
   for(const L of order){if(instA>=needI-1e-6)break;const a=lotArea(L),falta=needI-instA;
     if(a>falta+1&&!L.poly&&falta>1){const wNew=falta/L.h;const rest=Object.assign({},L,{adj:true});const esq=Math.abs(L.x-entX)<Math.abs(L.x+L.w-entX);
       if(esq){rest.x=L.x+wNew;rest.w=L.w-wNew;L.w=wNew}else{rest.w=L.w-wNew;L.x=L.x+rest.w;L.w=wNew}best.lots.push(rest)}
@@ -878,7 +893,7 @@ function draw(L){
     h+=`<text x="${X(c[0]).toFixed(1)}" y="${Y(c[1]).toFixed(1)}" font-size="${fz.toFixed(2)}" text-anchor="middle" fill="${l.abaixo?"#1c1c1e":"var(--fg)"}" font-family="IBM Plex Mono, monospace" pointer-events="none">${t1?`<tspan x="${X(c[0]).toFixed(1)}" dy="-0.2em">${t1}</tspan><tspan x="${X(c[0]).toFixed(1)}" dy="1.15em">${fmt(lotArea(l))}</tspan>`:`<tspan dominant-baseline="middle">${fmt(lotArea(l))}</tspan>`}</text>`});
   if(L.verdeLbl){const ax=L.verdeLbl[0],ay=L.verdeLbl[1],pc=L.baseA?L.verdeA/L.baseA*100:0;
     h+=`<text x="${X(ax).toFixed(1)}" y="${Y(ay).toFixed(1)}" font-size="${(fs*.5).toFixed(2)}" text-anchor="middle" fill="var(--fg)" stroke="var(--panel)" stroke-width="${(fs*.12).toFixed(2)}" paint-order="stroke" font-family="IBM Plex Mono, monospace" font-weight="700"><tspan x="${X(ax).toFixed(1)}" dy="-0.2em">ÁREA VERDE</tspan><tspan x="${X(ax).toFixed(1)}" dy="1.2em">${fmt(L.verdeA)} m² (${fmt(pc,1)}%)</tspan></text>`}
-  (L.instGrupos||[]).forEach(g=>{const nm=instUso().toUpperCase();const ax=g.c[0],ay=g.c[1];
+  (L.instGrupos&&L.instGrupos.length?[L.instGrupos.reduce((m,g)=>g.A>m.A?g:m)].map(g=>Object.assign({},g,{A:L.instGrupos.reduce((t,x)=>t+x.A,0)})):[]).forEach(g=>{const nm=instUso().toUpperCase();const ax=g.c[0],ay=g.c[1];
     h+=`<text x="${X(ax).toFixed(1)}" y="${Y(ay).toFixed(1)}" font-size="${(fs*.5).toFixed(2)}" text-anchor="middle" fill="var(--fg)" stroke="var(--panel)" stroke-width="${(fs*.12).toFixed(2)}" paint-order="stroke" font-family="IBM Plex Mono, monospace" font-weight="700"><tspan x="${X(ax).toFixed(1)}" dy="-0.2em">${esc(nm)}</tspan><tspan x="${X(ax).toFixed(1)}" dy="1.15em">${fmt(g.A)} m²</tspan></text>`});
   h+=`<polygon points="${pts(L.P)}" fill="none" stroke="var(--fg)" stroke-width="${sw*2.2}"/>`;
   // acesso existente
@@ -927,6 +942,23 @@ function validar(){
   out.forEach(x=>{if(x.id!=="fx")x.msg=x.msg+" ("+lei+")"});
   return out}
 
+/* construções existentes x faixas não edificáveis e servidões: quanto de cada construção cai dentro.
+   Conta a faixa medida do eixo (domínio + não edificável) e, para rodovia, também a medida a partir da divisa
+   da gleba que encosta nela (caso comum: a divisa é o fim da faixa de domínio). Vale para qualquer gleba. */
+function consNasFaixas(X,P){const cs=(gleba&&gleba.construcoes)||[];if(!cs.length)return[];const fxs=faixasAtivas();const out=[];
+  const er=gleba.osm&&gleba.osm.ladosEstrada||[];const n=P.length;
+  const dPl=(x,y,Q)=>{let d=Infinity;for(let i=0;i+1<Q.length;i++)d=Math.min(d,ptSeg(x,y,Q[i],Q[i+1]));return d};
+  cs.forEach((c,ci)=>{const R=c.ll.map(X);let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;R.forEach(p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});
+    const pts=[];const N=24;for(let i=0;i<N;i++)for(let j=0;j<N;j++){const x=x0+(i+.5)*(x1-x0)/N,y=y0+(j+.5)*(y1-y0)/N;if(pip(x,y,R))pts.push([x,y])}
+    if(!pts.length)return;const aC=Math.abs(areaPoly(R));
+    fxs.forEach(f=>{const L=f.ll.map(X);const lados=[];
+      if(f.tipo==="rodovia"&&f.nome)for(let i=0;i<n;i++)if(er[i]&&er[i].indexOf(f.nome)>=0)lados.push([P[i],P[(i+1)%n]]);
+      const dEixo=p=>dPl(p[0],p[1],L),dLado=p=>lados.length?Math.min(...lados.map(s=>ptSeg(p[0],p[1],s[0],s[1]))):Infinity;
+      const ne=f.ne!=null?f.ne:f.w;const dentro=p=>dEixo(p)<f.w||dLado(p)<ne;const nIn=pts.filter(dentro).length;if(!nIn)return;
+      const mE=Math.min(...R.map(dEixo)),mL=Math.min(...R.map(dLado));const porLado=lados.length&&ne-mL>f.w-mE;
+      const prof=porLado?ne-mL:f.w-mE,perto=porLado?mL:mE,longe=porLado?Math.max(...R.map(dLado)):Math.max(...R.map(dEixo));
+      out.push({i:ci+1,c,tipo:f.tipo,nome:f.nome||"",w:porLado?ne:f.w,dom:f.dom,ne,porLado,perto,longe,prof:Math.min(prof,longe-perto),aIn:aC*nIn/pts.length,a:aC,dom0:!porLado&&f.dom>0&&mE<f.dom})})});
+  return out}
 /* ---------- Render ---------- */
 let LAST=null;
 function perfilAtual(){return perfis.find(p=>p.id===$("perfil").value)||FEDERAL}
@@ -1000,6 +1032,15 @@ function render(){
   const porTipo={};L.fx.forEach(f=>(porTipo[f.tipo]=porTipo[f.tipo]||[]).push(f));
   if(porTipo.rodovia){const f=porTipo.rodovia[0];add(f.ne>=15?"ok":"warn",`${porTipo.rodovia.map(x=>x.nome||"Rodovia").join(", ")}: ${fmt(f.dom,1)} m de domínio + ${fmt(f.ne,1)} m não edificáveis de cada lado do eixo, sem lotes (Lei 6.766/79, art. 4º, III).${f.ne<15?" Abaixo de 15 m só vale se a lei municipal reduzir.":""} Confirme a largura do domínio com o órgão rodoviário.`);
     add("warn","Lotes não devem ter acesso direto pela rodovia sem autorização do órgão (DNIT ou AGESUL). Use rua interna ou via marginal para entrar no loteamento.")}
+  {const cf=(L.G&&L.G.consFx)||[];const vistos=new Set();
+    cf.forEach(x=>{vistos.add(x.i);const nm=x.tipo==="rodovia"?"rodovia"+(x.nome?" "+x.nome:""):x.tipo==="ferrovia"?"ferrovia":x.tipo==="servidao"?"servidão"+(x.nome?" "+x.nome:""):(FX_NOME[x.tipo]||x.tipo)+(x.nome?" "+x.nome:"");
+      const base=x.porLado?`${fmt(x.ne,1)} m não edificáveis a partir da divisa com a ${nm}`:x.tipo==="rodovia"||x.tipo==="ferrovia"?`${fmt(x.dom,1)} m de domínio + ${fmt(x.ne,1)} m não edificáveis a partir do eixo da ${nm}`:`${fmt(x.w,1)} m de cada lado da ${nm}`;
+      const lei=x.tipo==="rodovia"?" Lei 6.766/79, art. 4º, III. Se a construção é anterior a 26/11/2019, o § 5º do mesmo artigo a dispensa da faixa, salvo ato fundamentado da prefeitura. Confirme com a prefeitura e o órgão da rodovia.":x.tipo==="ferrovia"?" Lei 6.766/79, art. 4º, III-A.":" Confirme a largura com o titular da servidão.";
+      add("warn",`Construção ${x.i} (${x.c.tipo||"construção"}, ${fmt(x.a)} m²) está dentro da faixa não edificável: fica de ${fmt(x.perto,1)} a ${fmt(x.longe,1)} m ${x.porLado?"da divisa":"do eixo"}, e a faixa vai até ${fmt(x.w,1)} m (${base}). Entram ${fmt(x.prof,1)} m de profundidade, cerca de ${fmt(x.aIn)} m² da construção.${x.dom0?" Parte dela está até na faixa de domínio.":""}${lei}`)});
+    const cs=(gleba&&modo==="kml"&&gleba.construcoes)||[];
+    if(cs.length&&L.fx.length){const ok=cs.map((c,i)=>i+1).filter(i=>!vistos.has(i));if(ok.length)add("ok",`Construção(ões) ${ok.join(", ")} fora das faixas não edificáveis e servidões desenhadas.`)}
+    const sv=(MAT&&MAT.j&&MAT.j.servidoes)||[];if(cs.length&&sv.length)add("warn",`A matrícula cita ${sv.length} servidão(ões) (${sv.map(x=>x.tipo||"servidão").join(", ")}). Se ela não estiver desenhada em Recortes, a ferramenta não sabe por onde passa: confira se cruza a casa ou os lotes.`);
+    else if(cs.length&&!MAT)add("warn","Matrícula não carregada: não dá para conferir servidões sobre a construção. Carregue a matrícula (seção 13).")}
   if(porTipo.ferrovia){const f=porTipo.ferrovia[0];add("ok",`Ferrovia: ${fmt(f.dom,1)} m de domínio + ${fmt(f.ne,1)} m não edificáveis de cada lado do eixo, sem lotes (art. 4º, III-A). Confirme o domínio com a concessionária.`)}
   if(porTipo.lt)add("warn",`Linha de transmissão: faixa de ${porTipo.lt.map(f=>fmt(f.w,1)+" m").join(", ")} de cada lado sem lotes. A largura real depende da tensão: confirme com a concessionária de energia.`);
   if(porTipo.duto)add("warn",`Duto: faixa de ${fmt(porTipo.duto[0].w,1)} m de cada lado sem lotes. Confirme com a operadora.`);
@@ -1431,7 +1472,7 @@ function consExcl(X){/* construção marcada "fora do loteamento": o contorno de
     const ca=Math.cos(a),sa=Math.sin(a);R.forEach(p=>{const u=(p[0]-cx)*ca+(p[1]-cy)*sa,v2=-(p[0]-cx)*sa+(p[1]-cy)*ca;x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v2);y1=Math.max(y1,v2)});
     return[[x0-m,y0-m],[x1+m,y0-m],[x1+m,y1+m],[x0-m,y1+m]].map(([u,v2])=>[cx+u*ca-v2*sa,cy+u*sa+v2*ca])})}
 function renderCons(){const b=$("consBox");if(!b)return;if(!gleba||modo!=="kml"){b.innerHTML="";return}const cs=gleba.construcoes||[];
-  const add=`<details class="consAdd" style="margin-top:6px"${renderCons.aberto?" open":""}><summary>Marcar construção pelas coordenadas (Google Earth)</summary><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:6px">
+  const semOsm=!cs.some(c=>!c.manual);const aberto=renderCons.aberto!=null?renderCons.aberto:semOsm;const add=`<details class="consAdd" id="consAdd" style="margin-top:8px;padding:10px 12px;border:2px solid var(--accent);border-radius:8px"${aberto?" open":""}><summary style="font-weight:700;color:var(--accent);cursor:pointer">🏠 Casa ou construção existente: marcar pelas coordenadas (Google Earth)</summary><div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-top:6px">
     <label style="margin:0">Latitude<input type="text" id="cLat" placeholder="-20.474368" style="width:130px"></label><label style="margin:0">Longitude<input type="text" id="cLon" placeholder="-55.656157" style="width:130px"></label>
     <label style="margin:0">Largura (m)<input type="number" id="cW" value="12" min="1" style="width:80px"></label><label style="margin:0">Comprimento (m)<input type="number" id="cH" value="12" min="1" style="width:80px"></label>
     <button type="button" class="btn" id="btnConsAdd">Marcar</button></div><span class="hint">Use o centro do telhado. A construção fica alinhada com o lado da gleba mais perto dela.</span></details>`;
@@ -1450,7 +1491,7 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
   if(Lo.verdeLbl)L.marker(llOf(Lo,Lo.verdeLbl),{interactive:false,keyboard:false,icon:L.divIcon({className:"m2big",html:`<div class="m2r inst" style="transform:translate(-50%,-50%)">Área verde<br>${fmt(Lo.verdeA)} m² (${fmt(Lo.baseA?Lo.verdeA/Lo.baseA*100:0,1)}%)</div>`,iconSize:[0,0]})}).addTo(mapG);
   if($("verLotes").checked){const rem=cv("--rem");const SR=sobrasRects(Lo);SR.forEach(r=>{const Q=clipRect(Lo.P,r);if(Q.length>=3)L.polygon(Q.map(p=>llOf(Lo,p)),{stroke:false,fillColor:rem,fillOpacity:.75}).bindTooltip("Sobra sem lote: pedaço pequeno demais para lote (menos que o mínimo da lei). Não é rua nem área verde.",{sticky:true}).addTo(mapG)});
     if($("verM2").checked)SR.comps.filter(c=>c.A>=30).forEach(c=>L.marker(llOf(Lo,c.c),{interactive:false,keyboard:false,icon:L.divIcon({className:"m2lbl",html:`<div class="m2r sob" style="transform:translate(-50%,-50%)">sobra ${fmt(c.A)} m²</div>`,iconSize:[0,0],iconAnchor:[0,0]})}).addTo(mapG))}
-  if($("verLotes").checked)(Lo.instGrupos||[]).forEach(g=>L.marker(llOf(Lo,g.c),{interactive:false,keyboard:false,icon:L.divIcon({className:"m2big",html:`<div class="m2r inst" style="transform:translate(-50%,-50%)">${esc(instNome())}<br>${fmt(g.A)} m²</div>`,iconSize:[0,0],iconAnchor:[0,0]})}).addTo(mapG));
+  if($("verLotes").checked)(Lo.instGrupos&&Lo.instGrupos.length?[Lo.instGrupos.reduce((m,g)=>g.A>m.A?g:m)].map(g=>Object.assign({},g,{A:Lo.instGrupos.reduce((t,x)=>t+x.A,0)})):[]).forEach(g=>L.marker(llOf(Lo,g.c),{interactive:false,keyboard:false,icon:L.divIcon({className:"m2big",html:`<div class="m2r inst" style="transform:translate(-50%,-50%)">${esc(instNome())}<br>${fmt(g.A)} m²</div>`,iconSize:[0,0],iconAnchor:[0,0]})}).addTo(mapG));
   if($("verLotes").checked)Lo.streets.forEach(c=>{const Q=clipRect(Lo.P,c);if(Q.length>=3)L.polygon(Q.map(p=>llOf(Lo,p)),{stroke:false,fillColor:c.spine?"#8E9798":"#B5BCBD",fillOpacity:.9,interactive:!!c.spine}).addTo(mapG)});
   if($("verLotes").checked)Lo.streets.filter(c=>c.spine).forEach(sp=>{const xm=sp.x+sp.w/2;L.polyline([[xm,0],[xm,sp.h]].map(p=>llOf(Lo,p)),{color:"#fff",weight:1.5,dashArray:"8 6",interactive:false}).addTo(mapG)});
   if($("verLotes").checked&&$("verM2").checked){/* texto ao longo do fundo do lote, para caber; ângulo na tela calculado uma vez */
