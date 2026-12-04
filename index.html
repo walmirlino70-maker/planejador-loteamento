@@ -248,8 +248,8 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <legend><b>5</b>Faixas e servidões</legend>
         <p class="hint">Medidas a partir do eixo, de cada lado. A faixa de domínio é do órgão (DNIT, AGESUL, ANTT ou concessionária). A faixa não edificável vem logo depois dela. Confirme as larguras com cada órgão.</p>
         <div class="row2">
-          <label>Rodovia: domínio do eixo (m)<input type="number" id="fxRod" min="0" step="0.5" value="15"></label>
-          <label>Rodovia: não edificável (m)<input type="number" id="fxRodNe" min="0" step="0.5" value="15"></label>
+          <label>Rodovia: domínio (servidão), do eixo até (m)<input type="number" id="fxRod" min="0" step="0.5" value="20"></label>
+          <label>Rodovia: não edificável, depois do domínio (m)<input type="number" id="fxRodNe" min="0" step="0.5" value="15"></label>
           <label>Ferrovia: domínio do eixo (m)<input type="number" id="fxFer" min="0" step="0.5" value="15"></label>
           <label>Ferrovia: não edificável (m)<input type="number" id="fxFerNe" min="0" step="0.5" value="15"></label>
           <label>Linha de transmissão (m)<input type="number" id="fxLt" min="0" step="0.5" value="15"></label>
@@ -598,8 +598,16 @@ function matLados(){if(!MAT||!MAT.texto||!gleba||!gleba.ll)return null;const k=M
 function nomeLadoBruto(i){const u=gleba&&gleba.nomesLados&&gleba.nomesLados[i];if(u&&u.trim())return u.trim();const cm=matLados();if(cm&&cm[i])return cm[i];return(LADOS&&LADOS.auto[i])||(gleba&&gleba.osm&&gleba.osm.ladosEstrada&&gleba.osm.ladosEstrada[i])||""}
 function tipoLado(n){n=String(n||"");if(/ferro|ferrovi|f[ée]rre/i.test(n))return"ferrovia";if(/municipal|vicinal/i.test(n))return"";if(/rodovia|\b(?:BR|MS|MT|GO|SP|PR|MG|BA|RS|SC|TO|RO|PA|AM)[- ]?\d{2,3}\b/i.test(n))return"rodovia";return""}
 /* lado da gleba que confronta com rodovia ou ferrovia: a divisa é o fim da faixa de domínio, e a faixa não edificável vai dela para dentro */
-function faixasDosLados(){if(!gleba)return[];const n=gleba.ll.length,out=[];for(let i=0;i<n;i++){const nm=nomeLadoBruto(i),tp=tipoLado(nm);if(!tp)continue;
-  const ne=tp==="rodovia"?v("fxRodNe"):v("fxFerNe");if(!(ne>0))continue;out.push({tipo:tp,nome:nm,ll:[gleba.ll[i],gleba.ll[(i+1)%n]],w:ne,dom:0,ne,lado:true,i})}return out}
+function faixasDosLados(){if(!gleba)return[];const n=gleba.ll.length,out=[];const o=gleba.origin;
+  /* eixo conhecido (mapa ou KMZ): a faixa é medida do eixo, sem supor que a divisa é o fim do domínio */
+  const eixos=[].concat(gleba.faixasKml||[],usarOsm()&&gleba.osm&&gleba.osm.faixas?gleba.osm.faixas.filter(f=>f.on!==false):[]);
+  for(let i=0;i<n;i++){const nm=nomeLadoBruto(i),tp=tipoLado(nm);if(!tp)continue;
+  const dom=tp==="rodovia"?v("fxRod"):v("fxFer"),ne=tp==="rodovia"?v("fxRodNe"):v("fxFerNe");if(!(ne>0))continue;
+  const a=toXY(o,gleba.ll[i]),b=toXY(o,gleba.ll[(i+1)%n]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+  const temEixo=eixos.some(f=>f.tipo===tp&&f.ll&&f.ll.length>1&&(()=>{const R=f.ll.map(q=>toXY(o,q));let d=Infinity;for(let k=0;k+1<R.length;k++)d=Math.min(d,ptSeg(m[0],m[1],R[k],R[k+1]));return d<dom+ne+60})());
+  if(temEixo)continue;
+  /* sem eixo: estima o eixo a "domínio" metros para fora da divisa (a matrícula diz que a divisa confronta com a rodovia) */
+  out.push({tipo:tp,nome:nm,ll:[gleba.ll[i],gleba.ll[(i+1)%n]],w:ne,dom,ne,lado:true,estimado:true,i})}return out}
 function faixasAtivas(){const out=[];if(!gleba)return out;const push=f=>{const l=larguraFaixa(f);if(l.w>0)out.push(Object.assign({ll:f.ll,tipo:f.tipo,nome:f.nome||""},l))};
   (gleba.faixasKml||[]).forEach(push);
   if(usarOsm()&&gleba.osm&&gleba.osm.faixas)gleba.osm.faixas.forEach(f=>{if(f.on!==false)push(f)});
@@ -1018,10 +1026,10 @@ function consNasFaixas(X,P){const cs=(gleba&&gleba.construcoes)||[];if(!cs.lengt
     const pts=[];const N=24;for(let i=0;i<N;i++)for(let j=0;j<N;j++){const x=x0+(i+.5)*(x1-x0)/N,y=y0+(j+.5)*(y1-y0)/N;if(pip(x,y,R))pts.push([x,y])}
     if(!pts.length)return;const aC=Math.abs(areaPoly(R));
     fxs.forEach(f=>{const L=f.ll.map(X);const lados=[];
-      if(f.tipo==="rodovia"&&f.nome)for(let i=0;i<n;i++)if(er[i]&&er[i].indexOf(f.nome)>=0)lados.push([P[i],P[(i+1)%n]]);
+      /* a faixa é medida do eixo; não se supõe que a divisa é o fim do domínio */
       const dEixo=p=>dPl(p[0],p[1],L),dLado=p=>lados.length?Math.min(...lados.map(s=>ptSeg(p[0],p[1],s[0],s[1]))):Infinity;
       const ne=f.ne!=null?f.ne:f.w;const dentro=p=>dEixo(p)<f.w||dLado(p)<ne;const nIn=pts.filter(dentro).length;if(!nIn)return;
-      const mE=Math.min(...R.map(dEixo)),mL=Math.min(...R.map(dLado));if(f.lado){out.push({i:ci+1,c,tipo:f.tipo,nome:f.nome||"",w:ne,dom:0,ne,porLado:true,perto:mE,longe:Math.max(...R.map(dEixo)),prof:Math.min(ne-mE,Math.max(...R.map(dEixo))-mE),aIn:aC*nIn/pts.length,a:aC,dom0:false});return}
+      const mE=Math.min(...R.map(dEixo)),mL=Math.min(...R.map(dLado));if(f.lado){out.push({i:ci+1,c,tipo:f.tipo,nome:f.nome||"",w:ne,dom:f.dom||0,ne,porLado:true,perto:mE,longe:Math.max(...R.map(dEixo)),prof:Math.min(ne-mE,Math.max(...R.map(dEixo))-mE),aIn:aC*nIn/pts.length,a:aC,dom0:false});return}
       const porLado=lados.length&&ne-mL>f.w-mE;
       const prof=porLado?ne-mL:f.w-mE,perto=porLado?mL:mE,longe=porLado?Math.max(...R.map(dLado)):Math.max(...R.map(dEixo));
       out.push({i:ci+1,c,tipo:f.tipo,nome:f.nome||"",w:porLado?ne:f.w,dom:f.dom,ne,porLado,perto,longe,prof:Math.min(prof,longe-perto),aIn:aC*nIn/pts.length,a:aC,dom0:!porLado&&f.dom>0&&mE<f.dom})})});
@@ -1120,7 +1128,7 @@ function render(){
   if(L.verdeFixA>0)add("warn",`Reserva marcada como área verde: ${fmt(L.verdeFixA)} m². Se for Reserva Legal averbada, ela só deixa de existir com o registro do loteamento aprovado (Lei 12.651/12, art. 19). Confirme com a prefeitura se aceita como área verde pública. Se a vegetação for nativa, a supressão fora dela também depende de licença ambiental.`);
   if(L.exclA>0)add("ok",`${L.excl.length} área(s) fora do loteamento, com ${fmt(L.exclA)} m² (ex.: a casa). Ficam como remanescente da matrícula e não entram no cálculo das áreas públicas. A prefeitura pode pedir o desmembramento antes.`);
   const porTipo={};L.fx.forEach(f=>(porTipo[f.tipo]=porTipo[f.tipo]||[]).push(f));
-  if(porTipo.rodovia){const f=porTipo.rodovia.find(x=>!x.lado)||porTipo.rodovia[0];const nmR=(()=>{const u=[...new Set(porTipo.rodovia.map(x=>x.nome||"Rodovia"))];return u.filter(x=>!u.some(y=>y!==x&&y.toLowerCase().includes(x.toLowerCase()))).join(", ")})();add(f.ne>=15?"ok":"warn",f.lado?`${nmR}: a divisa da gleba é o limite da faixa de domínio, e os ${fmt(f.ne,1)} m seguintes, para dentro, ficam sem lotes (Lei 6.766/79, art. 4º, III).${f.ne<15?" Abaixo de 15 m só vale se a lei municipal reduzir.":""}`:`${nmR}: ${fmt(f.dom,1)} m de domínio + ${fmt(f.ne,1)} m não edificáveis de cada lado do eixo, sem lotes (Lei 6.766/79, art. 4º, III).${f.ne<15?" Abaixo de 15 m só vale se a lei municipal reduzir.":""} Confirme a largura do domínio com o órgão rodoviário.`+(porTipo.rodovia.some(x=>x.lado)?` Onde a divisa confronta com a rodovia, os ${fmt(porTipo.rodovia.find(x=>x.lado).ne,1)} m a partir da divisa também ficam sem lotes.`:""));
+  if(porTipo.rodovia){const f=porTipo.rodovia.find(x=>!x.lado)||porTipo.rodovia[0];const nmR=(()=>{const u=[...new Set(porTipo.rodovia.map(x=>x.nome||"Rodovia"))];return u.filter(x=>!u.some(y=>y!==x&&y.toLowerCase().includes(x.toLowerCase()))).join(", ")})();add(f.ne>=15?"ok":"warn",f.lado?`${nmR}: eixo da rodovia não encontrado no mapa. Pela matrícula, a divisa confronta com a rodovia; a ferramenta estima o eixo a ${fmt(f.dom,1)} m para fora da divisa (fim do domínio) e deixa sem lotes os ${fmt(f.ne,1)} m seguintes, até ${fmt(f.dom+f.ne,1)} m do eixo (Lei 6.766/79, art. 4º, III). Se a rodovia aparecer no mapa, a faixa passa a ser medida do eixo real.${f.ne<15?" Abaixo de 15 m só vale se a lei municipal reduzir.":""}`:`${nmR}: domínio (servidão) até ${fmt(f.dom,1)} m do eixo e não edificável de ${fmt(f.dom,1)} a ${fmt(f.dom+f.ne,1)} m do eixo, dos dois lados, sem lotes (Lei 6.766/79, art. 4º, III). Medido a partir do eixo do mapa.${f.ne<15?" Abaixo de 15 m só vale se a lei municipal reduzir.":""} Confirme a largura do domínio com o órgão rodoviário (seção 5).`);
     add("warn","Lotes não devem ter acesso direto pela rodovia sem autorização do órgão (DNIT ou AGESUL). Use rua interna ou via marginal para entrar no loteamento.")}
   {const MU=muroCond(L);if(MU){const P=L.P,n=P.length;const dP=(x,y)=>{let d=Infinity;for(let i=0;i<n;i++)d=Math.min(d,ptSeg(x,y,P[i],P[(i+1)%n]));return d};
     let pontas=0;L.streets.forEach(c=>{const cs=[[c.x,c.y],[c.x+c.w,c.y],[c.x,c.y+c.h],[c.x+c.w,c.y+c.h]];if(cs.some(q=>!pip(q[0],q[1],P)||dP(q[0],q[1])<1.5)&&!cs.some(q=>Math.hypot(q[0]-MU.E[0],q[1]-MU.E[1])<MU.r+c.w+c.h))pontas++});
@@ -1128,8 +1136,8 @@ function render(){
   {const ml=modo==="kml"?matLados():null;if(ml){const gs=[];ml.forEach((nm,i)=>{if(!nm)return;const g=gs[gs.length-1];if(g&&g.nm===nm&&g.b===i-1)g.b=i;else gs.push({nm,a:i,b:i})});
     add("ok",`Confrontações lidas da matrícula: ${gs.map(g=>(g.a===g.b?"lado "+(g.a+1):"lados "+(g.a+1)+" a "+(g.b+1))+": "+g.nm).join("; ")}. Lado com rodovia ou ferrovia recebe a faixa não edificável a partir da divisa. Se algum nome saiu errado, corrija em "Nomes dos lados" (seção 1).`)}}
   {const cf=(L.G&&L.G.consFx)||[];const vistos=new Set();
-    cf.forEach(x=>{vistos.add(x.i);const nm=x.tipo==="rodovia"?"rodovia"+(x.nome?" "+x.nome:""):x.tipo==="ferrovia"?"ferrovia":x.tipo==="servidao"?"servidão"+(x.nome?" "+x.nome:""):(FX_NOME[x.tipo]||x.tipo)+(x.nome?" "+x.nome:"");
-      const base=x.porLado?`${fmt(x.ne,1)} m não edificáveis a partir da divisa com a ${nm}`:x.tipo==="rodovia"||x.tipo==="ferrovia"?`${fmt(x.dom,1)} m de domínio + ${fmt(x.ne,1)} m não edificáveis a partir do eixo da ${nm}`:`${fmt(x.w,1)} m de cada lado da ${nm}`;
+    cf.forEach(x=>{vistos.add(x.i);const nm=x.tipo==="rodovia"?(/^rodovia/i.test(x.nome)?x.nome:"rodovia"+(x.nome?" "+x.nome:"")):x.tipo==="ferrovia"?"ferrovia":x.tipo==="servidao"?"servidão"+(x.nome?" "+x.nome:""):(FX_NOME[x.tipo]||x.tipo)+(x.nome?" "+x.nome:"");
+      const base=x.porLado?`${fmt(x.ne,1)} m não edificáveis a partir da divisa com a ${nm}, eixo estimado a ${fmt(x.dom,1)} m para fora`:x.tipo==="rodovia"||x.tipo==="ferrovia"?`domínio até ${fmt(x.dom,1)} m do eixo da ${nm} e não edificável até ${fmt(x.dom+x.ne,1)} m`:`${fmt(x.w,1)} m de cada lado da ${nm}`;
       const lei=x.tipo==="rodovia"?" Lei 6.766/79, art. 4º, III. Se a construção é anterior a 26/11/2019, o § 5º do mesmo artigo a dispensa da faixa, salvo ato fundamentado da prefeitura. Confirme com a prefeitura e o órgão da rodovia.":x.tipo==="ferrovia"?" Lei 6.766/79, art. 4º, III-A.":" Confirme a largura com o titular da servidão.";
       add("warn",`Construção ${x.i} (${x.c.tipo||"construção"}, ${fmt(x.a)} m²) está dentro da faixa não edificável: fica de ${fmt(x.perto,1)} a ${fmt(x.longe,1)} m ${x.porLado?"da divisa":"do eixo"}, e a faixa vai até ${fmt(x.w,1)} m (${base}). Entram ${fmt(x.prof,1)} m de profundidade, cerca de ${fmt(x.aIn)} m² da construção.${x.dom0?" Parte dela está até na faixa de domínio.":""}${lei}`)});
     const cs=(gleba&&modo==="kml"&&gleba.construcoes)||[];
@@ -1873,6 +1881,7 @@ const S=store("lot-estado");const g=store("lot-gleba");if(g&&Array.isArray(g.ll)
 if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.verM2===false)$("verM2").checked=false;if(S.fechar===false)$("fechar").checked=false;if(S.juntaInst===false)$("juntaInst").checked=false;$("condFechado").checked=S.condFechado!==undefined?!!S.condFechado:perfilAtual().tipo==="condominio";if(S.fundo===false)$("fundo").checked=false;if(S.redividir)$("redividir").checked=true;if(S.redivMap&&typeof S.redivMap==="object")REDIV=S.redivMap;if(S.corFaixa&&typeof S.corFaixa==="object")CORF=S.corFaixa;if(Array.isArray(S.juntas))JUNT=S.juntas;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
   showGleba();if(S.frente)$("frente").value=S.frente;setModo(S.modo==="kml"&&gleba?"kml":"rect")}
 else{applyPerfil(true);showGleba();setModo("rect");$("qlarg").value=2*v("pr");store("lot-quadra-v2",1)}
+if(!store("lot-fx-v3")){if(v("fxRod")===15)$("fxRod").value=20;store("lot-fx-v3",1)}
 if(S&&!store("lot-quadra-v2")){if(v("qlarg")>2*v("pr")+0.01)$("qlarg").value=+(2*v("pr")).toFixed(2);if(v("fmax")>v("pr")+5)$("fmax").value=v("pr")+5;store("lot-quadra-v2",1)}
 if(gleba&&!store("lot-zona-auto-v2")){zonaAuto();store("lot-zona-auto-v2",1)}else if(gleba&&!$("zonaWrap").hidden)zonaAuto();
 aplicarInst();setTipo(tipo,false);
