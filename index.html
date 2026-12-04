@@ -186,6 +186,8 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           <label>Largura da quadra (m)<input type="number" id="qlarg" min="2" step="0.1" value="60"><span class="hint">Mínimo: 2 × a profundidade do lote. Se for maior, a sobra fica no meio da quadra (miolo).</span><span class="err" id="e_qlarg"></span></label>
         </div>
         <label class="check"><input type="checkbox" id="central" checked> Rua principal reta, da entrada até o fundo, e os lotes distribuídos dos dois lados</label>
+        <label>Ruas compridas (no sentido da rua principal)<select id="nLong"><option value="1">Só a rua principal</option><option value="2">Principal + 1 rua paralela</option><option value="3">Principal + 2 ruas paralelas</option><option value="4">Principal + 3 ruas paralelas</option><option value="5">Principal + 4 ruas paralelas</option></select><span class="hint">Mais ruas paralelas deixam as quadras mais curtas. As ruas transversais (entre uma quadra e outra) saem a cada largura de quadra.</span></label>
+        <label class="check"><input type="checkbox" id="fechar" checked> <span><b>Fechar quadras sem sobra:</b> se a largura da quadra for maior que 2 × o fundo, o fundo dos lotes cresce para fechar a quadra (até o fundo máximo); se passar do fundo máximo, a quadra fica com 2 × o fundo</span></label>
         <label class="check"><input type="checkbox" id="ajustar" checked> <span><b>Ajuste de lotes:</b> onde o lote padrão não couber, encaixar lotes menores até o mínimo da lei</span></label>
         <label class="check"><input type="checkbox" id="fundo" checked> <span><b>Fundo variável:</b> aumentar o fundo dos lotes para ocupar o miolo e as sobras (área não simétrica)</span></label>
         <div class="row2">
@@ -468,8 +470,8 @@ const userPerfis=store("lot-perfis");if(Array.isArray(userPerfis))perfis=perfis.
 
 /* ---------- Estado ---------- */
 let modo="rect", tipo="res", gleba=null; // gleba = {nome, ll:[[lon,lat]..], lines:[[[lon,lat]..]], restr:[[[lon,lat]..]], origin}
-const ids=["instUso","instUsoOutro","instCor","fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","qlarg","fmax","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
-function saveState(){const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,ajustar:$("ajustar").checked,central:$("central").checked,fundo:$("fundo").checked,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
+const ids=["nLong","instUso","instUsoOutro","instCor","fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","qlarg","fmax","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
+function saveState(){const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,fundo:$("fundo").checked,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
 
 /* ---------- Geometria ---------- */
 function areaPoly(P){let a=0;for(let i=0,n=P.length;i<n;i++){const p=P[i],q=P[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return a/2}
@@ -537,10 +539,13 @@ function layout(G,opt,fiArg,quick){
   const rot=p=>R(p,th);const P=G.P.map(rot),lines=G.lines.map(L=>L.map(rot)),restr=G.restr.map(Q=>Q.map(rot)),excl=(G.excl||[]).map(Q=>Q.map(rot)),verdeP=(G.verde||[]).map(Q=>Q.map(rot)),fx=(G.faixas||[]).map(f=>Object.assign({},f,{pts:f.pts.map(rot)}));
   const eA=rot(A),eB=rot(B);const eMin=Math.min(eA[0],eB[0]),eMax=Math.max(eA[0],eB[0]);
   let minU=Infinity,maxU=-Infinity,maxV=-Infinity,minV0=0;P.forEach(p=>{minU=Math.min(minU,p[0]);maxU=Math.max(maxU,p[0]);maxV=Math.max(maxV,p[1]);minV0=Math.min(minV0,p[1])});
-  const fr=Math.max(opt.fr,1),p=Math.max(opt.pr,1),s=Math.max(opt.rua,1),qmax=Math.max(opt.qlen,fr),app=Math.max(opt.app,0);
+  const fr=Math.max(opt.fr,1);let p=Math.max(opt.pr,1);const s=Math.max(opt.rua,1),qmax=Math.max(opt.qlen,fr),app=Math.max(opt.app,0);
   const polyA=Math.abs(areaPoly(P));
   // faixas: lote, lote, via...
-  const g=Math.max(0,(opt.qlarg||0)-2*p);// miolo entre as duas fileiras
+  // fechar quadras sem sobra: o fundo cresce até metade da largura (se couber no fundo máximo); senão a quadra fica com 2 × o fundo
+  let qlEff=Math.max(opt.qlarg||0,2*p),fechou="";
+  if(opt.fechar&&qlEff>2*p+0.01){const half=qlEff/2;if(half<=Math.max(opt.fmax||0,p)+1e-6){p=half;fechou="fundo"}else{qlEff=2*p;fechou="largura"}}
+  const g=Math.max(0,qlEff-2*p);// miolo entre as duas fileiras
   const bands=[];let y=0,r=0,st=0;if(axial){y=minV0;bands.push({y0:y,y1:y+s,st:-1});y+=s}while(y<maxV){bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;y+=g;if(y>=maxV)break;bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;bands.push({y0:y,y1:y+s,st:st++});y+=s}
   const rowBand=bands.filter(b=>b.row!==undefined),stBand=bands.filter(b=>b.st!==undefined);
   const blocked=rc=>{for(const Q of excl)if(rectTouchesPoly(rc,Q))return true;for(const Q of verdeP)if(rectTouchesPoly(rc,Q))return true;for(const Q of restr)if(rectTouchesPoly(rc,Q))return true;if(app>0)for(const L of lines)if(rectLineDist(rc,L)<app)return true;for(const f of fx)if(rectLineDist(rc,f.pts)<f.w)return true;return false};
@@ -563,7 +568,7 @@ function layout(G,opt,fiArg,quick){
     return{B,shift,m,per,fe,x0,lots,keep}
   }
   const cands=[];
-  const Bq=Math.max(fr,qmax);/* quadra com o comprimento que o usuário digitou; a testada se ajusta para dividir certo */
+  let Bq=Math.max(fr,qmax);const nL=Math.max(1,Math.min(5,opt.nLong||1));if(nL>1){const Bn=(Wb-nL*s)/(nL+1);if(Bn<Bq)Bq=Math.max(2*fr,Bn)}/* quadra com o comprimento que o usuário digitou; a testada se ajusta para dividir certo */
   // rua principal reta: no eixo x=0 (ponto de entrada), quadras dos dois lados
   let spineX=null;
   if(axial){spineX=0;for(const Bc of[Bq]){const jc=Math.max(1,Math.ceil((s/2-minU)/(Bc+s)-1e-9));const x0=s/2-jc*(Bc+s);cands.push([Bc,minU-x0,jc,0])}}
@@ -653,7 +658,7 @@ function layout(G,opt,fiArg,quick){
   const real=best.lots.filter(l=>l.kind==="lot");const qmap=new Map();let qn=0;
   real.slice().sort((a,b)=>Math.floor(a.row/2)-Math.floor(b.row/2)||a.blk-b.blk||a.row-b.row||a.x-b.x).forEach(l=>{const k=Math.floor(l.row/2)+":"+l.blk;if(!qmap.has(k))qmap.set(k,{n:++qn,c:0});const Q=qmap.get(k);l.quadra=Q.n;l.lote=++Q.c});
   const viaLen=streets.reduce((t,c)=>t+(c.frac||0)*Math.max(c.w,c.h)*((c.w===s&&c.h===s)?0.5:1),0);
-  return{spineX:spine?spine.x+s/2:null,entrada,instPos:opt.instPos,stripPoly,stripA,Vcut,P,lines,restr,excl,verdeP,verdeFixA,fx,faixaA,exclA,baseA:polyA-exclA,th,pivot:piv,axial,fi,eA,eB,minU,maxU,maxV,bminY,fr,p,s,app,B:best.B,fe:best.fe,lots:best.lots,streets,polyA,appA,viaA,remA,verdeA,instA,needV,needI,lotA:real.reduce((a,l)=>a+lotArea(l),0),nIrr,nLots:real.length,lotSize:best.fe*p,nAdj,viaLen,nQuadras:qn,appConta:opt.appConta}
+  return{qlEff,fechou,nLong:opt.nLong||1,spineX:spine?spine.x+s/2:null,entrada,instPos:opt.instPos,stripPoly,stripA,Vcut,P,lines,restr,excl,verdeP,verdeFixA,fx,faixaA,exclA,baseA:polyA-exclA,th,pivot:piv,axial,fi,eA,eB,minU,maxU,maxV,bminY,fr,p,s,app,B:best.B,fe:best.fe,lots:best.lots,streets,polyA,appA,viaA,remA,verdeA,instA,needV,needI,lotA:real.reduce((a,l)=>a+lotArea(l),0),nIrr,nLots:real.length,lotSize:best.fe*p,nAdj,viaLen,nQuadras:qn,appConta:opt.appConta}
 }
 function rotL(L,p){const x=p[0]-L.pivot[0],y=p[1]-L.pivot[1],c=Math.cos(L.th),s=Math.sin(L.th);return[x*c-y*s,x*s+y*c]}
 function unrot(L,pt){const c=Math.cos(-L.th),s=Math.sin(-L.th);return[pt[0]*c-pt[1]*s+L.pivot[0],pt[0]*s+pt[1]*c+L.pivot[1]]}
@@ -734,7 +739,7 @@ let LAST=null;
 function perfilAtual(){return perfis.find(p=>p.id===$("perfil").value)||FEDERAL}
 function render(){
   const G=glebaLocal();
-  const opt={instPos:$("instPos").value,central:$("central").checked,ajustar:$("ajustar").checked,fundo:$("fundo").checked,fmax:v("fmax"),minA:v("minA"),minF:v("minF"),fr:v("fr"),pr:v("pr"),qlarg:v("qlarg"),rua:v("pista")+2*v("calc"),qlen:v("qlen"),app:v("app"),pv:v("pv"),pi:v("pi"),appConta:$("appConta").checked};
+  const opt={instPos:$("instPos").value,central:$("central").checked,fechar:$("fechar").checked,nLong:+$("nLong").value||1,ajustar:$("ajustar").checked,fundo:$("fundo").checked,fmax:v("fmax"),minA:v("minA"),minF:v("minF"),fr:v("fr"),pr:v("pr"),qlarg:v("qlarg"),rua:v("pista")+2*v("calc"),qlen:v("qlen"),app:v("app"),pv:v("pv"),pi:v("pi"),appConta:$("appConta").checked};
   const VIOL=validar();
   let fi=$("frente").value;const n=G.P.length;
   if(G.frontFixed!==undefined)fi=G.frontFixed;
@@ -776,8 +781,11 @@ function render(){
   add(okV?"ok":"warn",`Área verde: ${pct(L.verdeA,t)} da gleba (pedido ${fmt(v("pv"),1)}%).`);
   add(okI?"ok":"warn",`${piNome}: ${pct(L.instA,t)} da gleba (pedido ${fmt(v("pi"),1)}%).`);
   add(VIOL.some(x=>x.id==="qlen")?"bad":"ok",`Quadras com ${fmt(L.B,1)} m de comprimento${v("qmax")?` (máximo: ${fmt(v("qmax"))} m${(perfilAtual().fontes||{}).qmax?", "+perfilAtual().fontes.qmax:""})`:" (a lei não fixa comprimento máximo de quadra; confirme na prefeitura)"}.`);
-  {const ql=v("qlarg"),q2=2*v("pr");if(ql>q2+0.01)add("warn",`Quadras com ${fmt(ql,1)} m de largura, maior que 2 × o fundo do lote (${fmt(q2,1)} m). A sobra no meio da quadra faz os lotes ganharem fundo maior. Clique em "Largura ideal da quadra" para voltar a ${fmt(q2,1)} m.`);
+  if(L.fechou==="fundo")add("ok",`Quadras fechadas sem sobra: largura de ${fmt(L.qlEff,1)} m com lotes de ${fmt(L.p,1)} m de fundo (você pediu ${fmt(v("pr"),1)} m; o fundo cresceu para fechar a quadra).`);
+  else if(L.fechou==="largura")add("ok",`Quadras fechadas sem sobra: ${fmt(v("qlarg"),1)} m de largura passaria do fundo máximo (${fmt(v("fmax"),1)} m por lote), então a quadra ficou com ${fmt(L.qlEff,1)} m (2 × ${fmt(L.p,1)} m).`);
+  else {const ql=v("qlarg"),q2=2*v("pr");if(ql>q2+0.01)add("warn",`Quadras com ${fmt(ql,1)} m de largura, maior que 2 × o fundo do lote (${fmt(q2,1)} m). A sobra no meio da quadra faz os lotes ganharem fundo maior. Clique em "Largura ideal da quadra" para voltar a ${fmt(q2,1)} m.`);
     else add("ok",`Quadras com ${fmt(ql,1)} m de largura: duas fileiras de lotes de ${fmt(v("pr"),1)} m de fundo, costas com costas.`)}
+  if((L.nLong||1)>1)add("ok",`${L.nLong-1} rua(s) paralela(s) à rua principal: quadras de ${fmt(L.B,1)} m de comprimento.`);
   add("ok",`Área verde em um bloco só, no fundo da gleba${L.stripA>0?` (${fmt(L.stripA)} m²)`:""}${L.verdeFixA>0?", somada à reserva marcada":""}. Não há área verde picada entre os lotes.`);
   if(L.verdeFixA>0&&L.stripPoly){const enc=L.verdeP.some(Q=>Q.some(q=>q[1]>=L.Vcut-3));add(enc?"ok":"warn",enc?"A área verde do loteamento fica encostada na reserva marcada, formando um bloco só.":"A reserva marcada fica longe do bloco de área verde. Se quiser juntar, troque o lado de acesso ou desenhe a reserva de novo.")}
   if(L.instPos!=="fundo"&&L.instA>0)add("warn",`${piNome} na entrada, junto à portaria (${fmt(L.instA)} m²). A faixa não edificável da rodovia não pode ter construção, nem a portaria: use-a para acesso, estacionamento ou paisagismo, e construa a portaria logo depois dela.`);
@@ -1323,7 +1331,7 @@ const _render=render;render=function(){_render();try{renderMat()}catch(e){}const
 /* ---------- Início ---------- */
 fillPerfis();
 const S=store("lot-estado");const g=store("lot-gleba");if(g&&Array.isArray(g.ll))gleba=g;
-if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.fundo===false)$("fundo").checked=false;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
+if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.fechar===false)$("fechar").checked=false;if(S.fundo===false)$("fundo").checked=false;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
   showGleba();if(S.frente)$("frente").value=S.frente;setModo(S.modo==="kml"&&gleba?"kml":"rect")}
 else{applyPerfil(true);showGleba();setModo("rect");$("qlarg").value=2*v("pr")}
 if(S&&!store("lot-quadra-v2")){if(v("qlarg")>2*v("pr")+0.01)$("qlarg").value=+(2*v("pr")).toFixed(2);if(v("fmax")>v("pr")+5)$("fmax").value=v("pr")+5;store("lot-quadra-v2",1)}
