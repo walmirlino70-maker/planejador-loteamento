@@ -924,7 +924,7 @@ function showGleba(){
   $("frente").value=prev==="auto"||!prev?"auto":(edges[prev]!=null?prev:"auto");
 }
 async function onKmlFile(file){if(!file)return;$("glebaInfo").innerHTML=`<span class="hint">Lendo ${esc(file.name)}…</span>`;
-  try{gleba=await readKml(file);$("frente").value="";showGleba();setModo("kml");initMap(true);buscarEntorno();
+  try{gleba=await readKml(file);recuperarGleba();$("frente").value="";showGleba();setModo("kml");initMap(true);buscarEntorno();
     if(gleba.municipio&&/aquidauana/i.test(gleba.municipio)&&$("perfil").value==="federal"){$("perfil").value=AQUIDAUANA.id;applyPerfil(true)}
     else zonaAuto();
     render()}
@@ -1253,6 +1253,11 @@ function drawOsm(){if(!map||!gleba)return;mapOsm.clearLayers();const o=gleba.osm
   o.aguas.forEach(w=>L.polyline(w.ll.map(p=>[p[1],p[0]]),{color:"#32ade6",weight:3}).bindTooltip((w.nome||w.tipo)+(o.aguasPerto.includes(w)?" (APP aplicada)":"")).addTo(mapOsm));
   (o.faixas||[]).forEach(f=>L.polyline(f.ll.map(p=>[p[1],p[0]]),{color:f.tipo==="ferrovia"?"#1c1c1e":f.tipo==="lt"?"#ffd60a":f.tipo==="duto"?"#bf5af2":"#ff9500",weight:f.tipo==="ferrovia"?4:3,dashArray:f.tipo==="ferrovia"?"8 6":null}).bindTooltip(FX_NOME[f.tipo]+(f.nome?" "+f.nome:"")).addTo(mapOsm))}
 const TIPO_VIA={motorway:"rodovia",trunk:"rodovia",primary:"rodovia",secondary:"estrada",tertiary:"estrada",unclassified:"estrada vicinal",residential:"rua",track:"estrada de terra",service:"acesso",path:"trilha"};
+/* memória por gleba (mesmo KMZ aberto de novo): nomes dos lados e última busca no mapa */
+function glebaKey(){if(!gleba||!gleba.ll)return"";return gleba.ll.length+":"+gleba.ll.slice(0,3).map(p=>p[0].toFixed(5)+","+p[1].toFixed(5)).join(";")}
+function lembrarGleba(){const k=glebaKey();if(!k)return;const m=store("lot-glebas-mem")||{};m[k]=Object.assign(m[k]||{},{nomes:gleba.nomesLados||[],osm:gleba.osm||(m[k]||{}).osm||null,t:Date.now()});
+  const ks=Object.keys(m).sort((a,b)=>(m[b].t||0)-(m[a].t||0));ks.slice(6).forEach(x=>delete m[x]);store("lot-glebas-mem",m)}
+function recuperarGleba(){const k=glebaKey();const m=(store("lot-glebas-mem")||{})[k];if(!m)return;if(m.nomes&&m.nomes.some(Boolean)&&!(gleba.nomesLados||[]).some(Boolean))gleba.nomesLados=m.nomes;if(m.osm&&!gleba.osm)gleba.osm=m.osm}
 async function buscarEntorno(){
   if(!gleba)return;const box=$("entorno");box.innerHTML=`<span class="hint">Buscando estradas e rios no OpenStreetMap…</span>`;
   const lo=gleba.ll.map(p=>p[0]),la=gleba.ll.map(p=>p[1]);const d=0.006;const bb=[Math.min(...la)-d,Math.min(...lo)-d,Math.max(...la)+d,Math.max(...lo)+d].map(x=>x.toFixed(6)).join(",");
@@ -1261,7 +1266,9 @@ async function buscarEntorno(){
   try{for(const[i,u]of SERVERS.entries()){if(i)box.innerHTML=`<span class="hint">Servidor ocupado, tentando outro (${i+1} de ${SERVERS.length})…</span>`;
       try{const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)});if(!r.ok)throw new Error("HTTP "+r.status);j=await r.json();break}catch(e){lastErr=e.message||String(e);if(INCLAUDE)break}}
     if(!j)throw new Error(lastErr)}
-  catch(e){box.innerHTML=`<span class="hint">${INCLAUDE?"Dentro do Claude a busca de estradas e rios é bloqueada. Na versão com mapa ela funciona.":"Não consegui consultar o OpenStreetMap agora ("+esc(e.message||e)+"). Tente de novo em alguns minutos."}</span>`;return}
+  catch(e){const mem=(store("lot-glebas-mem")||{})[glebaKey()];if(mem&&mem.osm){gleba.osm=mem.osm;saveState();
+      box.innerHTML=`<span class="hint">${INCLAUDE?"Dentro do Claude a busca é bloqueada.":"O OpenStreetMap não respondeu agora ("+esc(e.message||e)+")."} Usei a última busca salva desta gleba: ${esc((mem.osm.ladosEstrada||[]).map((x,i)=>x?"lado "+(i+1)+" ("+x+")":"").filter(Boolean).join(", ")||"sem estrada encostada")}.</span>`;showGleba();drawOsm();render();return}
+    box.innerHTML=`<span class="hint">${INCLAUDE?"Dentro do Claude a busca de estradas e rios é bloqueada. Na versão com mapa ela funciona.":"Não consegui consultar o OpenStreetMap agora ("+esc(e.message||e)+"). Tente de novo em alguns minutos."}</span>`;return}
   const o=gleba.origin;const P=gleba.ll.map(p=>toXY(o,p));const n=P.length;
   const distPoly=Lx=>{let m=Infinity;for(const p of Lx){if(pip(p[0],p[1],P))return 0;for(let i=0;i<n;i++)m=Math.min(m,ptSeg(p[0],p[1],P[i],P[(i+1)%n]))}for(let k=0;k<Lx.length-1;k++)for(let i=0;i<n;i++){if(segInter(Lx[k],Lx[k+1],P[i],P[(i+1)%n]))return 0;m=Math.min(m,ptSeg(P[i][0],P[i][1],Lx[k],Lx[k+1]))}return m};
   const estradas=[],aguas=[],faixas=[];
@@ -1282,7 +1289,7 @@ async function buscarEntorno(){
   const fxU=[];faixas.forEach(f=>{const k=f.tipo+"|"+f.nome;const g=fxU.find(x=>x.k===k);if(g){g.partes.push(f.ll);g.dist=Math.min(g.dist,f.dist)}else fxU.push({k,tipo:f.tipo,nome:f.nome,kv:f.kv,dist:f.dist,partes:[f.ll],on:true})});
   const fxList=[];fxU.forEach(g=>g.partes.forEach(ll=>fxList.push({tipo:g.tipo,nome:g.nome,kv:g.kv,ll,dist:g.dist,grupo:g.k,on:true})));
   const prevOn=gleba.osm&&gleba.osm.faixas?new Map(gleba.osm.faixas.map(f=>[f.grupo,f.on])):new Map();fxList.forEach(f=>{if(prevOn.has(f.grupo))f.on=prevOn.get(f.grupo)});
-  gleba.osm={estradas,aguas,aguasPerto,ladosEstrada,faixas:fxList,grupos:fxU.map(g=>({k:g.k,tipo:g.tipo,nome:g.nome,dist:g.dist}))};saveState();
+  gleba.osm={estradas,aguas,aguasPerto,ladosEstrada,faixas:fxList,grupos:fxU.map(g=>({k:g.k,tipo:g.tipo,nome:g.nome,dist:g.dist}))};saveState();lembrarGleba();
   const lin=[];const le=ladosEstrada.map((x,i)=>x?`lado ${i+1} (${x})`:"").filter(Boolean);
   lin.push(le.length?`<span><b>Estrada encontrada</b> junto ao ${esc(le.join(", "))}. O traçado usa esse lado como acesso.</span>`:`<span><b>Nenhuma estrada mapeada</b> encostada na gleba. Escolha o lado de acesso à mão.</span>`);
   lin.push(aguasPerto.length?`<span><b>Curso d'água a menos de 120 m:</b> ${esc(aguasPerto.map(w=>(w.nome?w.tipo+" "+w.nome:w.tipo)+" a "+fmt(w.dist)+" m").join("; "))}. APP de ${fmt(v("app"))} m aplicada.</span>`:`<span><b>Nenhum rio ou córrego mapeado</b> perto da gleba.${aguas.length?" Há "+aguas.length+" no entorno, mais longe.":""}</span>`);
@@ -1324,7 +1331,7 @@ async function comparar(){if(!LAST||!LAST.opt)return;const G=LAST.G,fi=LAST.fi,b
 $("btnComparar").addEventListener("click",comparar);
 ["instUso","instCor","instUsoOutro"].forEach(id=>$(id).addEventListener("input",()=>{aplicarInst();saveState()}));
 $("nomesLados").addEventListener("input",e=>{const t=e.target.closest("[data-lado]");if(!t||!gleba)return;gleba.nomesLados=gleba.nomesLados||[];gleba.nomesLados[+t.dataset.lado]=t.value;e.stopPropagation()});
-$("nomesLados").addEventListener("change",e=>{if(!e.target.closest("[data-lado]"))return;e.stopPropagation();fillLados();saveState();render()});
+$("nomesLados").addEventListener("change",e=>{if(!e.target.closest("[data-lado]"))return;e.stopPropagation();fillLados();saveState();lembrarGleba();render()});
 $("checks").addEventListener("click",e=>{const b=e.target.closest("[data-ir]");if(!b)return;const el=$(b.dataset.ir);if(!el)return;if(el.type==="checkbox"&&!el.checked){el.checked=true;render()}const lb=el.closest("label")||el;lb.scrollIntoView({behavior:"smooth",block:"center"});lb.classList.add("piscar");setTimeout(()=>lb.classList.remove("piscar"),2200);if(el.focus)el.focus({preventScroll:true})});
 $("btnLargIdeal").addEventListener("click",()=>{$("qlarg").value=+(2*v("pr")).toFixed(2);render()});
 $("btnMat").addEventListener("click",lerMatricula);$("verLotes").addEventListener("change",()=>updateMap(false));$("fileMat").addEventListener("change",e=>onMatFile(e.target.files[0]));
