@@ -503,7 +503,7 @@ function ptSeg(px,py,a,b){const dx=b[0]-a[0],dy=b[1]-a[1],L=dx*dx+dy*dy;let t=L?
 function clipRect(P,r){let out=P;const ed=[[q=>q[0]>=r.x,(a,b)=>[r.x,a[1]+(r.x-a[0])*(b[1]-a[1])/(b[0]-a[0])]],[q=>q[0]<=r.x+r.w,(a,b)=>{const X=r.x+r.w;return[X,a[1]+(X-a[0])*(b[1]-a[1])/(b[0]-a[0])]}],[q=>q[1]>=r.y,(a,b)=>[a[0]+(r.y-a[1])*(b[0]-a[0])/(b[1]-a[1]),r.y]],[q=>q[1]<=r.y+r.h,(a,b)=>{const Y=r.y+r.h;return[a[0]+(Y-a[1])*(b[0]-a[0])/(b[1]-a[1]),Y]}]];
   for(const[ins,cut]of ed){const inp=out;out=[];for(let i=0;i<inp.length;i++){const a=inp[i],b=inp[(i+1)%inp.length],ia=ins(a),ib=ins(b);if(ia)out.push(a);if(ia!==ib)out.push(cut(a,b))}if(!out.length)break}return out}
 const dimTxt=x=>fmt(x,Math.abs(x-Math.round(x))<0.05?0:1);
-function lotRot(l,ang){const t=(l.abaixo?"⚠ ":"")+l.kind==="inst"?esc(instUso()):l.irr?"irreg. "+dimTxt(l.front||l.w)+"×"+dimTxt(l.h):dimTxt(l.w)+"×"+dimTxt(l.h);return `<div class="m2r" style="transform:translate(-50%,-50%) rotate(${ang.toFixed(1)}deg)">${t} · ${fmt(lotArea(l))} m²</div>`}
+function lotRot(l,ang){const t=(l.abaixo?"⚠ ":"")+(l.kind==="inst"?esc(instUso()):l.irr?"irreg. "+dimTxt(l.front||l.w)+"×"+dimTxt(l.h):l.lado?dimTxt(l.h)+"×"+dimTxt(l.w):dimTxt(l.w)+"×"+dimTxt(l.h));return `<div class="m2r" style="transform:translate(-50%,-50%) rotate(${ang.toFixed(1)}deg)">${t} · ${fmt(lotArea(l))} m²</div>`}
 function lotArea(l){return l.A!=null?l.A:l.w*l.h}
 function lotPts(l){return l.poly||rectCorners(l)}
 function ctr(pts){let x=0,y=0;pts.forEach(p=>{x+=p[0];y+=p[1]});return[x/pts.length,y/pts.length]}
@@ -573,7 +573,11 @@ function layout(G,opt,fiArg,quick){
   const g=Math.max(0,qlEff-2*p);// miolo entre as duas fileiras
   const bands=[];let y=0,r=0,st=0;if(axial){y=minV0;bands.push({y0:y,y1:y+s,st:-1});y+=s}while(y<maxV){bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;y+=g;if(y>=maxV)break;bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;bands.push({y0:y,y1:y+s,st:st++});y+=s}
   const rowBand=bands.filter(b=>b.row!==undefined),stBand=bands.filter(b=>b.st!==undefined);
-  const blocked=rc=>{for(const Q of excl)if(rectTouchesPoly(rc,Q))return true;for(const Q of verdeP)if(rectTouchesPoly(rc,Q))return true;for(const Q of restr)if(rectTouchesPoly(rc,Q))return true;if(app>0)for(const L of lines)if(rectLineDist(rc,L)<app)return true;for(const f of fx)if(rectLineDist(rc,f.pts)<f.w)return true;return false};
+  const blocked=rc=>{for(const Q of excl)if(rectTouchesPoly(rc,Q))return true;for(const Q of verdeP)if(rectTouchesPoly(rc,Q))return true;for(const Q of restr)if(rectTouchesPoly(rc,Q))return true;if(app>0)for(const L of lines)if(rectLineDist(rc,L)<app)return true;for(const f of fx)if(rectLineDist(rc,f.pts)<f.w)return true;return false};const bOutros=rc=>{for(const Q of excl)if(rectTouchesPoly(rc,Q))return true;for(const Q of verdeP)if(rectTouchesPoly(rc,Q))return true;for(const Q of restr)if(rectTouchesPoly(rc,Q))return true;if(app>0)for(const L of lines)if(rectLineDist(rc,L)<app)return true;return false};
+    /* tira a faixa não edificável (rodovia, ferrovia...) do lote */
+    const semFaixa=(Q,rc,top)=>{for(const f of fx)for(let k=0;k+1<f.pts.length&&Q.length>=3;k++){const s0=f.pts[k],s1=f.pts[k+1];if(rectLineDist(rc,[s0,s1])>=f.w)continue;const dx=s1[0]-s0[0],dy=s1[1]-s0[1],ln=Math.hypot(dx,dy)||1;
+              const sd=q=>(dx*(q[1]-s0[1])-dy*(q[0]-s0[0]))/ln;if(Q.every(q=>ptSeg(q[0],q[1],s0,s1)>=f.w-0.01))continue;const ref=[rc.x+rc.w/2,top];const sg=sd(ref)>=0?1:-1;const out=[];
+              for(let t=0;t<Q.length;t++){const a1=Q[t],a2=Q[(t+1)%Q.length],d1=sg*sd(a1)-f.w,d2=sg*sd(a2)-f.w;if(d1>=0)out.push(a1);if((d1>=0)!==(d2>=0)){const u=d1/(d1-d2);out.push([a1[0]+u*(a2[0]-a1[0]),a1[1]+u*(a2[1]-a1[1])])}}Q=out}return Q};
   const nearLine=(x,y,L,w)=>{for(let i=0;i<L.length-1;i++)if(ptSeg(x,y,L[i],L[i+1])<w)return true;return false};
   // 0 livre, 1 fora do loteamento, 2 APP/não edificável, 3 faixa, 4 área verde marcada
   const ptKind=(x,y)=>{for(const Q of excl)if(pip(x,y,Q))return 1;for(const Q of restr)if(pip(x,y,Q))return 2;if(app>0)for(const L of lines)if(nearLine(x,y,L,app))return 2;for(const Q of verdeP)if(pip(x,y,Q))return 4;for(const Q of restr)if(pip(x,y,Q))return 2;if(app>0)for(const L of lines)if(nearLine(x,y,L,app))return 2;for(const f of fx)if(nearLine(x,y,f.pts,f.w))return 3;return 0};
@@ -645,6 +649,24 @@ function layout(G,opt,fiArg,quick){
             const mx=(f0+f1)/2;let ok;if(b.row===0&&!axial)ok=mx>=eMin&&mx<=eMax;else{const yy=b.row%2===1?b.y1+s/2:b.y0-s/2;ok=pip(mx,yy,P)&&!ptBlocked(mx,yy)}if(!ok)continue;
             put={rc,Q,A,front:f1-f0};break}
           if(put){best.lots.push({x:put.rc.x,y:put.rc.y,w:put.rc.w,h:p,row:b.row,blk:j,q:-1,kind:"lot",irr:true,poly:put.Q,A:put.A,front:put.front});best.keep.add(b.row+":"+j);nIrr++;x+=put.rc.w}else x+=Math.max(0.5,fe/4)}}}}
+  // primeira fileira no modo eixo: o lado de acesso é torto, então o lote pode ter a frente na própria estrada de acesso (lote irregular)
+  if(axial&&opt.ajustar&&best.per){const b0=rowBand.find(b=>b.row===0);
+    let bminY0=Infinity;P.forEach(q=>bminY0=Math.min(bminY0,q[1]));
+    if(b0){const naFrente=Q=>{let fa=0;for(let i=0;i<Q.length;i++){const a=Q[i],c=Q[(i+1)%Q.length];if(ptSeg(a[0],a[1],eA,eB)<0.1&&ptSeg(c[0],c[1],eA,eB)<0.1){const mx=(a[0]+c[0])/2,my=(a[1]+c[1])/2;if(!ptBlocked(mx,my))fa+=Math.hypot(c[0]-a[0],c[1]-a[1])}}return fa};
+      for(let j=0;j<best.m;j++){const bx=best.x0+j*(best.B+s),ex=bx+best.B;
+        const row=best.lots.filter(l=>l.row===0&&l.blk===j).sort((a,c)=>a.x-c.x);const gaps=[];let a=bx;for(const l of row){if(l.x-a>0.3)gaps.push([a,l.x]);a=Math.max(a,l.x+l.w)}if(ex-a>0.3)gaps.push([a,ex]);
+        for(const[g0,g1]of gaps){const n=Math.max(1,Math.floor((g1-g0)/fr+1e-6)),w=(g1-g0)/n;
+          for(let i=0;i<n;i++){const x=g0+i*w;let top=b0.y0+p;best.lots.forEach(o=>{if(o.x<x+w-0.01&&o.x+o.w>x+0.01&&o.y+o.h>b0.y0+0.01&&o.y<top)top=Math.max(b0.y0,o.y)});
+            const rc={x,y:bminY0,w,h:top-bminY0};if(top-b0.y0<5||bOutros(rc))continue;let Q=clipRect(P,rc);
+            Q=semFaixa(Q,rc,top);
+            if(Q.length<3)continue;const A=Math.abs(areaPoly(Q));if(A<30)continue;
+            const front=naFrente(Q);if(front<2)continue;
+            let qy0=Infinity;Q.forEach(q=>qy0=Math.min(qy0,q[1]));const L2={x:rc.x,y:qy0,w:rc.w,h:top-qy0,row:0,blk:j,q:-1,kind:"lot",adj:true,fa:true,irr:true,poly:Q,A,front};
+            best.lots.push(L2);best.keep.add("0:"+j)}}}
+      /* lotes da primeira fileira sem rua na frente (a rua da frente cairia fora da gleba): o lote desce até a estrada de acesso */
+      for(const l of best.lots){if(l.row!==0||l.kind!=="lot"||l.fa)continue;const xm=l.x+l.w/2;if(pip(xm,b0.y0-s/2,P))continue;
+        const top=l.y+l.h,rc={x:l.x,y:bminY0,w:l.w,h:top-bminY0};if(bOutros(rc))continue;let Q=semFaixa(clipRect(P,rc),rc,top);if(Q.length<3)continue;const A=Math.abs(areaPoly(Q));const front=naFrente(Q);if(front<2)continue;
+        let qy0=Infinity;Q.forEach(q=>qy0=Math.min(qy0,q[1]));Object.assign(l,{y:qy0,h:top-qy0,irr:true,poly:Q,A,front,fa:true,adj:true})}}}
   // fileiras cortadas por APP/reserva/faixa: lotes com fundo menor (até onde a área livre deixa), em vez de deixar a fileira vazia
   if(opt.ajustar&&best.per){const dMin=Math.max(10,p*0.3);
     for(const b of rowBand)for(let j=0;j<best.m;j++){const bx=best.x0+j*(best.B+s),ex=bx+best.B;const par=b.row%2===0;
@@ -679,6 +701,9 @@ function layout(G,opt,fiArg,quick){
   rowBand.forEach(b=>{for(let j=1;j<best.m;j++){if(best.keep.has(b.row+":"+(j-1))||best.keep.has(b.row+":"+j))streets.push({x:best.x0+j*(best.B+s)-s,y:b.y0,w:s,h:p,v:true,row:b.row,j})}});
   const vk=new Set(streets.filter(c=>c.v).map(c=>c.row+":"+c.j));
   stBand.forEach(b=>{for(let j=1;j<best.m;j++){if(vk.has((2*b.st+1)+":"+j)||vk.has((2*b.st+2)+":"+j)||(hk.has(b.st+":"+(j-1))&&hk.has(b.st+":"+j)))streets.push({x:best.x0+j*(best.B+s)-s,y:b.y0,w:s,h:s})}});
+  // a rua da frente não passa por cima dos lotes com frente direto na estrada de acesso
+  {const fa=best.lots.filter(l=>l.fa);if(fa.length)for(let i=streets.length-1;i>=0;i--){const c=streets[i];if(c.v)continue;const cut=fa.filter(l=>l.x<c.x+c.w-0.01&&l.x+l.w>c.x+0.01&&l.y<c.y+c.h-0.01&&l.y+l.h>c.y+0.01).map(l=>[l.x,l.x+l.w]).sort((a,b)=>a[0]-b[0]);if(!cut.length)continue;
+    const parts=[];let a=c.x;for(const[u0,u1]of cut){if(u0-a>0.5)parts.push([a,u0]);a=Math.max(a,u1)}if(c.x+c.w-a>0.5)parts.push([a,c.x+c.w]);streets.splice(i,1,...parts.map(([u0,u1])=>Object.assign({},c,{x:u0,w:u1-u0})))}}
   // a via transversal atravessa também o miolo da quadra (sem dente na rua)
   if(g>0.01)for(let k=0;k+1<rowBand.length;k++){const a=rowBand[k],b=rowBand[k+1];if(a.row%2!==0||b.row!==a.row+1)continue;for(let j=1;j<best.m;j++)if(vk.has(a.row+":"+j)&&vk.has(b.row+":"+j))streets.push({x:best.x0+j*(best.B+s)-s,y:a.y1,w:s,h:b.y0-a.y1,v:true,j})}
   let spine=null;const spines=[];
@@ -716,15 +741,38 @@ function layout(G,opt,fiArg,quick){
             for(let i=0;i<n;i++){const l={x:c.x+i*w,y:Vcut,w,h:pM,row:ref.row,blk,q:i,kind:"lot"};let lo2=0,hi2=pM;const ok=d=>{const r=ajusta(l,Vcut,Vcut+d,false);return r&&(!r.irr||(r.front>=2&&r.A>=0.35*w*d))};
               if(ok(pM))lo2=pM;else{for(let it=0;it<25;it++){const m=(lo2+hi2)/2;if(ok(m))lo2=m;else hi2=m}}if(lo2>=Math.min(10,p*0.5))base.push({l,dm:lo2})}});
           mk=d=>base.map(o=>{const dd=Math.min(d,o.dm);return dd>=Math.min(10,p*0.5)?ajusta(o.l,Vcut,Vcut+dd,false):null}).filter(Boolean).map(n=>{if(Math.abs(n.h-p)<0.01&&!n.irr&&Math.abs(n.w-fr)<0.01)n.adj=false;else if(n.h>p+0.01)n.fundo=true;return n})}
-        else{const base=best.lots.filter(l=>Math.abs(l.y+l.h-Vcut)<g/2+0.6&&l.row%2===0);const old=new Map(base.map(l=>[l,l.y+l.h]));
-          mk=d=>base.map(l=>{const n=ajusta(l,l.y,Vcut+d,true);if(n)n._de=l;return n}).filter(Boolean)}
-        const soma=ls=>ls.reduce((a,n)=>a+lotArea(n)-(n._de?lotArea(n._de):0),0);
+        else if(streets.some(c=>c.v&&Math.abs(c.w-s)<0.01&&c.y+c.h>=Vcut-g-p-0.6)){/* corte no meio da quadra: a rua principal continua e ganha lotes padrão dos dois lados (frente para a rua), sem lote de fundo dobrado */
+          const vias=[];streets.filter(c=>c.v&&Math.abs(c.w-s)<0.01&&c.y+c.h>=Vcut-g-p-0.6).sort((a,b)=>(b.spine?1:0)-(a.spine?1:0)).forEach(c=>{if(!vias.some(o=>Math.abs(o.x-c.x)<0.1))vias.push(c)});
+          let resto=E,add=0,yTop=Vcut,k=0;const rowN=1+Math.max(0,...best.lots.map(l=>l.row||0));
+          while(true){const y=Vcut+k*fr;const novos=[];
+            for(const sp of vias){const jc=Math.max(1,Math.round((sp.x+s-best.x0)/(best.B+s)));
+              for(const[lx,bk]of[[sp.x-p,jc-1],[sp.x+s,jc]]){const rc={x:lx,y,w:p,h:fr};if(blocked(rc))continue;if(best.lots.some(o=>o.x<rc.x+rc.w-0.01&&o.x+o.w>rc.x+0.01&&o.y<rc.y+rc.h-0.01&&o.y+o.h>rc.y+0.01))continue;
+                const Q=clipRect(P,rc);if(Q.length<3||Math.abs(areaPoly(Q))<rc.w*rc.h*0.98)continue;novos.push({x:lx,y,w:p,h:fr,row:rowN,blk:bk,q:k,kind:"lot",lado:true,sp})}}
+            if(!novos.length)break;const usados=new Set(novos.map(n=>n.sp));const A=novos.length*p*fr+usados.size*s*fr;if(A>resto+1e-6)break;
+            novos.forEach(n=>{usados.forEach(()=>{});delete n.sp;best.lots.push(n)});usados.forEach(sp=>{if(sp.y+sp.h<y-0.01)streets.push({x:sp.x,y:sp.y+sp.h,w:s,h:y-sp.y-sp.h,v:true});streets.push({x:sp.x,y,w:s,h:fr,v:true})});resto-=A;add+=A;k++;yTop=y+fr}
+          if(add>0){stripA-=add;verdeTop=yTop;verdeDev=add}mk=null}
+        if(mk){const soma=ls=>ls.reduce((a,n)=>a+lotArea(n)-(n._de?lotArea(n._de):0),0);
         const hiD=ruaEmV?Math.max(p,opt.fundo?(opt.fmax||p):p):p;let lo=0,hi=hiD;if(soma(mk(hi))<=E){lo=hi}else{for(let it=0;it<40;it++){const m=(lo+hi)/2;if(soma(mk(m))<=E)lo=m;else hi=m}}
         const dMin=ruaEmV?Math.min(10,p*0.5):0.5;
         if(lo>=dMin){const novos=mk(lo);const add=soma(novos);
           novos.forEach(n=>{if(n._de){const i=best.lots.indexOf(n._de);delete n._de;if(i>=0)best.lots[i]=n}else best.lots.push(n)});
-          stripA-=add;verdeTop=Vcut+lo;verdeDev=add;if(ruaEmV)novos.forEach(n=>best.keep.add(n.row+":"+n.blk))}}}}
+          stripA-=add;verdeTop=Vcut+lo;verdeDev=add;if(ruaEmV)novos.forEach(n=>best.keep.add(n.row+":"+n.blk))}}}}}
   verdeA+=stripA;
+  // terra que sobrou ao lado das ruas no sentido do eixo (pontas e fundos tortos): lotes de frente para essa rua, com o tamanho padrão quando cabe
+  let nLado=0;if(opt.ajustar){const yMax=verdeTop!=null?verdeTop:(Vcut!=null?Vcut:Infinity);const rowN=1+Math.max(0,...best.lots.map(l=>l.row||0));
+    const ocupa=rc=>best.lots.some(o=>o.x<rc.x+rc.w-0.05&&o.x+o.w>rc.x+0.05&&o.y<rc.y+rc.h-0.05&&o.y+o.h>rc.y+0.05)||streets.some(c=>c.x<rc.x+rc.w-0.05&&c.x+c.w>rc.x+0.05&&c.y<rc.y+rc.h-0.05&&c.y+c.h>rc.y+0.05);
+    const vs=streets.filter(c=>c.v&&Math.abs(c.w-s)<0.01&&c.h>=fr*0.5);
+    /* rua no sentido do eixo que termina antes da divisa e tem terra livre embaixo: continua até a divisa (depois só fica o trecho que dá acesso a lote) */
+    const ext=[];for(const c of vs.slice()){if(c.y<=bminY+1)continue;const xm=c.x+s/2;let y0=c.y;while(y0-1>bminY&&pip(xm,y0-1,P)&&!ptBlocked(xm,y0-1)&&!ocupa({x:c.x,y:y0-1,w:s,h:0.9}))y0-=1;if(c.y-y0>=fr*0.5){const e={x:c.x,y:y0,w:s,h:c.y-y0,v:true,ext:true};streets.push(e);vs.push(e);ext.push(e)}}
+    for(const c of vs)for(const esq of[true,false]){const xL=esq?c.x-p:c.x+s,xF=esq?c.x:c.x+s;const yB=Math.max(c.y,bminY);let yt=Math.min(c.y+c.h,yMax);
+      while(yt-2>=yB){if(ocupa({x:xL,y:yt-1,w:p,h:1})||bOutros({x:xL,y:yt-1,w:p,h:1})){yt-=1;continue}
+        let h0=Math.min(fr,yt-yB);while(h0>2&&(ocupa({x:xL,y:yt-h0,w:p,h:h0})||bOutros({x:xL,y:yt-h0,w:p,h:h0})))h0-=1;const rc={x:xL,y:yt-h0,w:p,h:h0};
+        const Q=semFaixa(clipRect(P,rc),rc,yt);const A=Q.length>=3?Math.abs(areaPoly(Q)):0;
+        let f0=Infinity,f1=-Infinity;Q.forEach(q=>{if(Math.abs(q[0]-xF)<0.02){f0=Math.min(f0,q[1]);f1=Math.max(f1,q[1])}});const front=f1>f0?f1-f0:0;
+        if(A<Math.max(30,0.3*rc.w*rc.h)||front<2){yt-=1;continue}
+        const L2={x:rc.x,y:rc.y,w:rc.w,h:rc.h,row:rowN,blk:Math.max(0,Math.round((rc.x-best.x0)/(best.B+s))),q:-1,kind:"lot",lado:true};
+        if(Math.abs(A-rc.w*rc.h)>0.05*rc.w)Object.assign(L2,{irr:true,poly:Q,A,front});if(h0<fr-0.01)L2.adj=true;best.lots.push(L2);nLado++;yt-=h0}}
+    for(const e of ext){const ad=best.lots.filter(l=>l.lado&&(Math.abs(l.x+l.w-e.x)<0.05||Math.abs(l.x-e.x-s)<0.05)&&l.y<e.y+e.h-0.05&&l.y+l.h>e.y+0.05);if(!ad.length){streets.splice(streets.indexOf(e),1);continue}const y0=Math.min(...ad.map(l=>l.y));e.h=e.y+e.h-y0;e.y=y0}}
   let viaA=0;const st2=Math.max(0.5,step/2);
   streets.forEach(c=>{let k=0,t=0;for(let yy=c.y+st2/2;yy<c.y+c.h;yy+=st2)for(let xx=c.x+st2/2;xx<c.x+c.w;xx+=st2){t++;if(pip(xx,yy,P)&&!ptBlocked(xx,yy))k++}c.frac=t?k/t:0;viaA+=c.w*c.h*(t?k/t:0)});
   const lotAll=best.lots.reduce((a,l)=>a+lotArea(l),0);
@@ -734,14 +782,23 @@ function layout(G,opt,fiArg,quick){
   // entrada: rua que sai do lado de acesso mais perto do meio dele; sem rua, o meio do lado
   const eMid=(eA[0]+eB[0])/2;let entX=eMid;const vs=spine?[spine]:streets.filter(c=>c.v&&c.row===0);if(vs.length){vs.sort((a,b)=>Math.abs(a.x+a.w/2-eMid)-Math.abs(b.x+b.w/2-eMid));entX=vs[0].x+vs[0].w/2}
   const entrada=[entX,0];
-  const order=opt.instPos==="fundo"?best.lots.slice().sort((a,b)=>(b.y+b.h)-(a.y+a.h)||a.x-b.x)
+  let order=opt.instPos==="fundo"?best.lots.slice().sort((a,b)=>(b.y+b.h)-(a.y+a.h)||a.x-b.x)
     :best.lots.slice().sort((a,b)=>Math.hypot(a.x+a.w/2-entX,a.y+a.h/2)-Math.hypot(b.x+b.w/2-entX,b.y+b.h/2));
+  /* uma área só: escolhe a quadra mais perto (da entrada ou do fundo) que comporta a área toda, e pega os lotes dela */
+  {const qk=l=>l.blk+":"+Math.floor(l.row/2);const tot=new Map(),pos=new Map();order.forEach((l,i)=>{if(l.kind!=="lot")return;const k=qk(l);tot.set(k,(tot.get(k)||0)+lotArea(l));if(!pos.has(k))pos.set(k,i)});
+    const ks=[...pos.keys()].sort((a,b)=>pos.get(a)-pos.get(b));const k1=ks.find(k=>tot.get(k)>=needI-1)||null;
+    if(k1){const rank=new Map(ks.map((k,i)=>[k,k===k1?-1:i]));order=order.slice().sort((a,b)=>(rank.get(qk(a))??1e9)-(rank.get(qk(b))??1e9)||order.indexOf(a)-order.indexOf(b))}}
   for(const L of order){if(instA>=needI-1e-6)break;const a=lotArea(L),falta=needI-instA;
     if(a>falta+1&&!L.poly&&falta>1){const wNew=falta/L.h;const rest=Object.assign({},L,{adj:true});const esq=Math.abs(L.x-entX)<Math.abs(L.x+L.w-entX);
       if(esq){rest.x=L.x+wNew;rest.w=L.w-wNew;L.w=wNew}else{rest.w=L.w-wNew;L.x=L.x+rest.w;L.w=wNew}best.lots.push(rest)}
     L.kind="inst";instA+=lotArea(L)}
+  // regra geral: nenhum lote passa do fundo máximo (o que passar fica fora do lote)
+  let nCortFundo=0;{const fM=Math.max(p,opt.fmax||p)+0.01;best.lots.forEach(l=>{if(l.kind!=="lot"&&l.kind!=="inst")return;const fd=l.lado?l.w:l.poly?Math.min(l.h,lotArea(l)/Math.max(l.w,0.1)):l.h;if(fd<=fM)return;nCortFundo++;
+      if(l.lado){/* lote de lado na rua principal: corta longe da rua */return}
+      const par=l.row%2===0,n2=fM-0.01;const rc=par?{x:l.x,y:l.y,w:l.w,h:n2}:{x:l.x,y:l.y+l.h-n2,w:l.w,h:n2};const Q=l.poly?clipRect(l.poly,rc):clipRect(P,rc);if(Q.length<3)return;
+      l.y=rc.y;l.h=rc.h;const A=Math.abs(areaPoly(Q));if(l.poly||Math.abs(A-rc.w*rc.h)>0.05*rc.w){l.poly=Q;l.A=A;l.irr=true;if(l.front==null)l.front=l.w}else{delete l.poly;delete l.A}l.fundo=true})}
   // abaixo do mínimo: marca todos os lotes vendáveis que não atendem a lei
-  {const mA=Math.max(opt.minA||0,0),mF=Math.max(opt.minF||0,0);best.lots.forEach(l=>{if(l.kind!=="lot")return;const fr2=l.irr?(l.front||l.w):l.w;l.abaixo=lotArea(l)<mA-0.5||fr2<mF-0.01})}
+  {const mA=Math.max(opt.minA||0,0),mF=Math.max(opt.minF||0,0);best.lots.forEach(l=>{if(l.kind!=="lot")return;const fr2=l.irr?(l.front||l.w):l.lado?l.h:l.w;l.abaixo=lotArea(l)<mA-0.5||fr2<mF-0.01})}
   // juntar lote abaixo do mínimo com o vizinho e redividir em 2 (ou 1 só, se não der 2 dentro da lei)
   let nRedv=0,nJunt=0,nSemJ=0;
   {const RD=opt.redivMap||{},mA=Math.max(opt.minA||0,0),mF=Math.max(opt.minF||0,0);const used=new Set();
@@ -783,7 +840,7 @@ function layout(G,opt,fiArg,quick){
   const real=best.lots.filter(l=>l.kind==="lot");const qmap=new Map();let qn=0;
   real.slice().sort((a,b)=>Math.floor(a.row/2)-Math.floor(b.row/2)||a.blk-b.blk||a.row-b.row||a.x-b.x).forEach(l=>{const k=Math.floor(l.row/2)+":"+l.blk;if(!qmap.has(k))qmap.set(k,{n:++qn,c:0});const Q=qmap.get(k);l.quadra=Q.n;l.lote=++Q.c});
   const viaLen=streets.reduce((t,c)=>t+(c.frac||0)*Math.max(c.w,c.h)*((c.w===s&&c.h===s)?0.5:1),0);
-  return{nRedv,nJunt,nSemJ,verdeLbl,verdeDev,verdeTop,instGrupos,qlEff,fechou,nLong:opt.nLong||1,doisEixos:spines.length>1,spinesX:spines.map(c=>c.x+s/2),spineX:spine?spine.x+s/2:null,entrada,instPos:opt.instPos,stripPoly,stripA,Vcut,P,lines,restr,excl,verdeP,verdeFixA,fx,faixaA,exclA,baseA:polyA-exclA,th,pivot:piv,axial,fi,eA,eB,minU,maxU,maxV,bminY,fr,p,s,app,B:best.B,fe:best.fe,lots:best.lots,streets,polyA,appA,viaA,remA,verdeA,instA,needV,needI,lotA:real.reduce((a,l)=>a+lotArea(l),0),nIrr,nLots:real.length,lotSize:best.fe*p,nAdj,viaLen,nQuadras:qn,appConta:opt.appConta}
+  return{nLado,nCortFundo,nRedv,nJunt,nSemJ,verdeLbl,verdeDev,verdeTop,instGrupos,qlEff,fechou,nLong:opt.nLong||1,doisEixos:spines.length>1,spinesX:spines.map(c=>c.x+s/2),spineX:spine?spine.x+s/2:null,entrada,instPos:opt.instPos,stripPoly,stripA,Vcut,P,lines,restr,excl,verdeP,verdeFixA,fx,faixaA,exclA,baseA:polyA-exclA,th,pivot:piv,axial,fi,eA,eB,minU,maxU,maxV,bminY,fr,p,s,app,B:best.B,fe:best.fe,lots:best.lots,streets,polyA,appA,viaA,remA,verdeA,instA,needV,needI,lotA:real.reduce((a,l)=>a+lotArea(l),0),nIrr,nLots:real.length,lotSize:best.fe*p,nAdj,viaLen,nQuadras:qn,appConta:opt.appConta}
 }
 function rotL(L,p){const x=p[0]-L.pivot[0],y=p[1]-L.pivot[1],c=Math.cos(L.th),s=Math.sin(L.th);return[x*c-y*s,x*s+y*c]}
 function unrot(L,pt){const c=Math.cos(-L.th),s=Math.sin(-L.th);return[pt[0]*c-pt[1]*s+L.pivot[0],pt[0]*s+pt[1]*c+L.pivot[1]]}
@@ -808,11 +865,11 @@ function draw(L){
   L.excl.forEach(Q=>{let cx=0,cy=0;Q.forEach(p=>{cx+=p[0];cy+=p[1]});cx/=Q.length;cy/=Q.length;if(pip(cx,cy,L.P))h+=`<text x="${X(cx).toFixed(1)}" y="${Y(cy).toFixed(1)}" font-size="${fs*.6}" text-anchor="middle" dominant-baseline="middle" fill="var(--fg)" font-family="IBM Plex Mono, monospace">FORA</text>`});
   L.lines.forEach(l=>h+=`<polyline points="${pts(l)}" fill="none" stroke="var(--water)" stroke-width="${sw*3}"/>`);
   L.lots.forEach((l,i)=>{const f=l.kind==="verde"?"var(--green)":l.kind==="inst"?"var(--inst)":l.abaixo?"#ffffff":l.adj||l.fundo||l.irr?"var(--lotadj)":((l.row+l.q)%2?"var(--lot)":"var(--lot2)");
-    const t=l.kind==="lot"?(l.irr?`Quadra ${l.quadra}, lote ${l.lote} (irregular, acompanha a divisa): testada ${fmt(l.front,2)} m, ${fmt(lotArea(l),1)} m²`:`Quadra ${l.quadra}, lote ${l.lote}: ${fmt(l.w,2)} × ${fmt(l.h,2)} m = ${fmt(l.w*l.h,1)} m²`):l.kind==="verde"?"Área verde":instNome()+` · ${fmt(lotArea(l),1)} m²`;
+    const t=l.kind==="lot"?(l.irr?`Quadra ${l.quadra}, lote ${l.lote} (irregular, acompanha a divisa): testada ${fmt(l.front,2)} m, ${fmt(lotArea(l),1)} m²`:`Quadra ${l.quadra}, lote ${l.lote}: ${fmt(l.lado?l.h:l.w,2)} × ${fmt(l.lado?l.w:l.h,2)} m = ${fmt(l.w*l.h,1)} m²`):l.kind==="verde"?"Área verde":instNome()+` · ${fmt(lotArea(l),1)} m²`;
     const stk=l.kind==="inst"?`stroke="${f}" stroke-width="${sw*0.6}"`:l.abaixo?`stroke="#b3261e" stroke-width="${sw*1.2}"`:`stroke="var(--lotline)" stroke-width="${sw*0.7}"`;
     const dk=(l.abaixo||l.rk)&&l.kind==="lot"?` data-lk="${i}" style="cursor:pointer"`:"";
     h+=l.poly?`<polygon points="${pts(l.poly)}" fill="${f}" ${stk}${dk}><title>${esc(t)}</title></polygon>`:`<rect x="${X(l.x).toFixed(2)}" y="${Y(l.y+l.h).toFixed(2)}" width="${l.w.toFixed(2)}" height="${l.h.toFixed(2)}" fill="${f}" ${stk}${dk}><title>${esc(t)}</title></rect>`});
-  if($("verM2").checked)L.lots.forEach(l=>{if(l.kind==="verde"||l.kind==="inst")return;const c=ctr(lotPts(l));const fz=Math.min(l.w*0.2,l.h*0.16,fs*0.35);const t1=l.kind==="inst"?"":(l.irr?"irreg.":dimTxt(l.w)+"×"+dimTxt(l.h));
+  if($("verM2").checked)L.lots.forEach(l=>{if(l.kind==="verde"||l.kind==="inst")return;const c=ctr(lotPts(l));const fz=Math.min(l.w*0.2,l.h*0.16,fs*0.35);const t1=l.kind==="inst"?"":(l.irr?"irreg.":l.lado?dimTxt(l.h)+"×"+dimTxt(l.w):dimTxt(l.w)+"×"+dimTxt(l.h));
     h+=`<text x="${X(c[0]).toFixed(1)}" y="${Y(c[1]).toFixed(1)}" font-size="${fz.toFixed(2)}" text-anchor="middle" fill="${l.abaixo?"#1c1c1e":"var(--fg)"}" font-family="IBM Plex Mono, monospace" pointer-events="none">${t1?`<tspan x="${X(c[0]).toFixed(1)}" dy="-0.2em">${t1}</tspan><tspan x="${X(c[0]).toFixed(1)}" dy="1.15em">${fmt(lotArea(l))}</tspan>`:`<tspan dominant-baseline="middle">${fmt(lotArea(l))}</tspan>`}</text>`});
   if(L.verdeLbl){const ax=L.verdeLbl[0],ay=L.verdeLbl[1],pc=L.baseA?L.verdeA/L.baseA*100:0;
     h+=`<text x="${X(ax).toFixed(1)}" y="${Y(ay).toFixed(1)}" font-size="${(fs*.5).toFixed(2)}" text-anchor="middle" fill="var(--fg)" stroke="var(--panel)" stroke-width="${(fs*.12).toFixed(2)}" paint-order="stroke" font-family="IBM Plex Mono, monospace" font-weight="700"><tspan x="${X(ax).toFixed(1)}" dy="-0.2em">ÁREA VERDE</tspan><tspan x="${X(ax).toFixed(1)}" dy="1.2em">${fmt(L.verdeA)} m² (${fmt(pc,1)}%)</tspan></text>`}
