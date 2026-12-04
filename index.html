@@ -190,6 +190,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <label>Ruas compridas (no sentido da rua principal)<select id="nLong"><option value="1">Só a rua principal (no meio)</option><option value="2p">2 ruas principais (sem rua no meio)</option><option value="2">Principal no meio + 1 rua paralela</option><option value="3">Principal + 2 ruas paralelas</option><option value="4">Principal + 3 ruas paralelas</option><option value="5">Principal + 4 ruas paralelas</option></select><span class="hint">Mais ruas paralelas deixam as quadras mais curtas. As ruas transversais (entre uma quadra e outra) saem a cada largura de quadra.</span></label>
         <label class="check"><input type="checkbox" id="fechar" checked> <span><b>Fechar quadras sem sobra:</b> o lote fica com o tamanho que você digitou e a quadra fica com 2 × o fundo, sem miolo no meio</span></label>
         <label class="check"><input type="checkbox" id="ajustar" checked> <span><b>Ajuste de lotes:</b> onde o lote padrão não couber, encaixar lotes menores até o mínimo da lei</span></label>
+        <label class="check"><input type="checkbox" id="redividir"> <span><b>Juntar com o vizinho e redividir em 2:</b> cada lote abaixo do mínimo (branco) junta com o lote do lado e a soma é dividida em 2 lotes de mesma área. Se a soma não der 2 lotes dentro da lei, vira 1 lote só. Também dá para fazer lote a lote: clique no lote branco no mapa ou na planta (clique de novo para desfazer).</span></label>
         <label class="check"><input type="checkbox" id="fundo" checked> <span><b>Fundo variável:</b> aumentar o fundo dos lotes para ocupar o miolo e as sobras (área não simétrica)</span></label>
         <div class="row2">
           <label>Fundo máximo do lote (m)<input type="number" id="fmax" min="1" step="0.5" value="45"><span class="hint">O lote nunca passa deste fundo.</span></label>
@@ -472,9 +473,10 @@ function enriquecerPerfil(pf,t){t=t||"";
 const userPerfis=store("lot-perfis");if(Array.isArray(userPerfis))perfis=perfis.concat(userPerfis.filter(p=>p&&p.id&&p.params).map(p=>enriquecerPerfil(p,"")));
 
 /* ---------- Estado ---------- */
+let REDIV={};/* lote a lote: chave do lote branco → true (juntar e redividir) / false (desfeito) */
 let modo="rect", tipo="res", gleba=null; // gleba = {nome, ll:[[lon,lat]..], lines:[[[lon,lat]..]], restr:[[[lon,lat]..]], origin}
 const ids=["nLong","instUso","instUsoOutro","instCor","fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","qlarg","fmax","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
-function saveState(){const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,verM2:$("verM2").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,fundo:$("fundo").checked,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
+function saveState(){const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,verM2:$("verM2").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
 
 /* ---------- Geometria ---------- */
 function areaPoly(P){let a=0;for(let i=0,n=P.length;i<n;i++){const p=P[i],q=P[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return a/2}
@@ -488,6 +490,7 @@ function lotRot(l,ang){const t=(l.abaixo?"⚠ ":"")+l.kind==="inst"?esc(instUso(
 function lotArea(l){return l.A!=null?l.A:l.w*l.h}
 function lotPts(l){return l.poly||rectCorners(l)}
 function ctr(pts){let x=0,y=0;pts.forEach(p=>{x+=p[0];y+=p[1]});return[x/pts.length,y/pts.length]}
+function lotKey(l){return l.row+":"+l.x.toFixed(1)+":"+l.y.toFixed(1)}
 function rectCorners(r){return[[r.x,r.y],[r.x+r.w,r.y],[r.x+r.w,r.y+r.h],[r.x,r.y+r.h]]}
 function inRect(p,r){return p[0]>r.x&&p[0]<r.x+r.w&&p[1]>r.y&&p[1]<r.y+r.h}
 function rectEdgesCross(r,P){const C=rectCorners(r);for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];for(let k=0;k<4;k++)if(segInter(a,b,C[k],C[(k+1)%4]))return true}return false}
@@ -722,6 +725,34 @@ function layout(G,opt,fiArg,quick){
     L.kind="inst";instA+=lotArea(L)}
   // abaixo do mínimo: marca todos os lotes vendáveis que não atendem a lei
   {const mA=Math.max(opt.minA||0,0),mF=Math.max(opt.minF||0,0);best.lots.forEach(l=>{if(l.kind!=="lot")return;const fr2=l.irr?(l.front||l.w):l.w;l.abaixo=lotArea(l)<mA-0.5||fr2<mF-0.01})}
+  // juntar lote abaixo do mínimo com o vizinho e redividir em 2 (ou 1 só, se não der 2 dentro da lei)
+  let nRedv=0,nJunt=0,nSemJ=0;
+  {const RD=opt.redivMap||{},mA=Math.max(opt.minA||0,0),mF=Math.max(opt.minF||0,0);const used=new Set();
+    const cand=best.lots.filter(l=>l.kind==="lot"&&l.abaixo).sort((a,b)=>lotArea(a)-lotArea(b));
+    for(const a of cand){if(used.has(a))continue;const k=lotKey(a);const on=RD[k]!==undefined?!!RD[k]:!!opt.redividir;if(!on)continue;
+      const viz=best.lots.filter(n=>n!==a&&n.kind==="lot"&&!used.has(n)&&n.row===a.row&&(Math.abs(n.x+n.w-a.x)<0.15||Math.abs(a.x+a.w-n.x)<0.15));
+      const par=a.row%2===0;
+      const ccw=Q=>areaPoly(Q)<0?Q.slice().reverse():Q;
+      const meia=(Q,xa,xb)=>{const R=clipRect(Q,{x:xa,y:-1e7,w:xb-xa,h:2e7});return R.length>=3?ccw(R):null};
+      const uniao=(A,B,xb)=>{if(!A)return B;if(!B)return A;const on=(Q)=>Q.map((q,i)=>[q,i]).filter(([q])=>Math.abs(q[0]-xb)<0.05);
+        const oa=on(A),ob=on(B);if(oa.length<2||ob.length<2)return null;
+        const ta=oa.reduce((m,c)=>c[0][1]>m[0][1]?c:m)[1],ba=oa.reduce((m,c)=>c[0][1]<m[0][1]?c:m)[1],tb=ob.reduce((m,c)=>c[0][1]>m[0][1]?c:m)[1],bb=ob.reduce((m,c)=>c[0][1]<m[0][1]?c:m)[1];
+        const out=[];for(let k=ta;;k=(k+1)%A.length){out.push(A[k]);if(k===ba)break}for(let k=bb;;k=(k+1)%B.length){out.push(B[k]);if(k===tb)break}return out};
+      const fazer=(Q,n)=>{if(!Q||Q.length<3)return null;const A=Math.abs(areaPoly(Q));let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;Q.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
+        const yE=par?Math.min(a.y,n.y):Math.max(a.y+a.h,n.y+n.h);let f0=Infinity,f1=-Infinity;Q.forEach(q=>{if(Math.abs(q[1]-yE)<0.05){f0=Math.min(f0,q[0]);f1=Math.max(f1,q[0])}});const front=f1>f0?f1-f0:0;
+        const o={x:x0,y:y0,w:x1-x0,h:y1-y0,row:a.row,blk:a.blk!=null?a.blk:n.blk,q:-1,kind:"lot",adj:true,rk:k};
+        if(Math.abs(A-o.w*o.h)>0.05*o.w){o.irr=true;o.poly=Q;o.A=A;o.front=front}
+        o.abaixo=A<mA-0.5||(o.irr?front:o.w)<mF-0.01;return o};
+      let esc=null;
+      for(const n of viz){const E=a.x<n.x?a:n,D=E===a?n:a,xb=E.x+E.w,x0=E.x,x1=D.x+D.w;const PE=ccw(lotPts(E)),PD=ccw(lotPts(D));
+        const pedaco=(xa,xc)=>uniao(xa<xb?meia(PE,xa,Math.min(xc,xb)):null,xc>xb?meia(PD,Math.max(xa,xb),xc):null,xb);
+        const Al=xs=>{let s2=0;const q1=meia(PE,x0,Math.min(xs,xb)),q2=xs>xb?meia(PD,xb,xs):null;if(q1)s2+=Math.abs(areaPoly(q1));if(q2)s2+=Math.abs(areaPoly(q2));return s2};
+        const At=lotArea(E)+lotArea(D);let lo=x0,hi=x1;for(let it=0;it<40;it++){const m=(lo+hi)/2;if(Al(m)<At/2)lo=m;else hi=m}const xs=(lo+hi)/2;
+        const L1=fazer(pedaco(x0,xs),n),L2=fazer(pedaco(xs,x1),n);
+        if(L1&&L2&&!L1.abaixo&&!L2.abaixo){const sc=3+Math.min(lotArea(L1),lotArea(L2))/1e6;if(!esc||sc>esc.sc)esc={sc,n,novos:[L1,L2],tipo:2};continue}
+        const U=fazer(pedaco(x0,x1),n);if(U&&!U.abaixo){const sc=1+(n.abaixo?1:0)+1/(1+At);if(!esc||sc>esc.sc)esc={sc,n,novos:[U],tipo:1}}}
+      if(!esc){nSemJ++;a.semJ=true;continue}
+      used.add(a);used.add(esc.n);best.lots=best.lots.filter(l=>l!==a&&l!==esc.n);esc.novos.forEach(o=>{if(esc.tipo===1)o.junt=true;else o.redv=true;best.lots.push(o)});if(esc.tipo===2)nRedv++;else nJunt++}}
   // área institucional/lazer: grupos contínuos (uma área só, sem divisão em lotes)
   const instGrupos=[];{const il=best.lots.filter(l=>l.kind==="inst");const tocam=(a,b)=>a.x<=b.x+b.w+0.1&&b.x<=a.x+a.w+0.1&&a.y<=b.y+b.h+0.1&&b.y<=a.y+a.h+0.1;const g=il.map((_,i)=>i);const f=i=>g[i]===i?i:(g[i]=f(g[i]));
     for(let i=0;i<il.length;i++)for(let k=i+1;k<il.length;k++)if(tocam(il[i],il[k]))g[f(i)]=f(k);const m=new Map();il.forEach((l,i)=>{const r=f(i);if(!m.has(r))m.set(r,[]);m.get(r).push(l)});
@@ -735,7 +766,7 @@ function layout(G,opt,fiArg,quick){
   const real=best.lots.filter(l=>l.kind==="lot");const qmap=new Map();let qn=0;
   real.slice().sort((a,b)=>Math.floor(a.row/2)-Math.floor(b.row/2)||a.blk-b.blk||a.row-b.row||a.x-b.x).forEach(l=>{const k=Math.floor(l.row/2)+":"+l.blk;if(!qmap.has(k))qmap.set(k,{n:++qn,c:0});const Q=qmap.get(k);l.quadra=Q.n;l.lote=++Q.c});
   const viaLen=streets.reduce((t,c)=>t+(c.frac||0)*Math.max(c.w,c.h)*((c.w===s&&c.h===s)?0.5:1),0);
-  return{verdeLbl,verdeDev,verdeTop,instGrupos,qlEff,fechou,nLong:opt.nLong||1,doisEixos:spines.length>1,spinesX:spines.map(c=>c.x+s/2),spineX:spine?spine.x+s/2:null,entrada,instPos:opt.instPos,stripPoly,stripA,Vcut,P,lines,restr,excl,verdeP,verdeFixA,fx,faixaA,exclA,baseA:polyA-exclA,th,pivot:piv,axial,fi,eA,eB,minU,maxU,maxV,bminY,fr,p,s,app,B:best.B,fe:best.fe,lots:best.lots,streets,polyA,appA,viaA,remA,verdeA,instA,needV,needI,lotA:real.reduce((a,l)=>a+lotArea(l),0),nIrr,nLots:real.length,lotSize:best.fe*p,nAdj,viaLen,nQuadras:qn,appConta:opt.appConta}
+  return{nRedv,nJunt,nSemJ,verdeLbl,verdeDev,verdeTop,instGrupos,qlEff,fechou,nLong:opt.nLong||1,doisEixos:spines.length>1,spinesX:spines.map(c=>c.x+s/2),spineX:spine?spine.x+s/2:null,entrada,instPos:opt.instPos,stripPoly,stripA,Vcut,P,lines,restr,excl,verdeP,verdeFixA,fx,faixaA,exclA,baseA:polyA-exclA,th,pivot:piv,axial,fi,eA,eB,minU,maxU,maxV,bminY,fr,p,s,app,B:best.B,fe:best.fe,lots:best.lots,streets,polyA,appA,viaA,remA,verdeA,instA,needV,needI,lotA:real.reduce((a,l)=>a+lotArea(l),0),nIrr,nLots:real.length,lotSize:best.fe*p,nAdj,viaLen,nQuadras:qn,appConta:opt.appConta}
 }
 function rotL(L,p){const x=p[0]-L.pivot[0],y=p[1]-L.pivot[1],c=Math.cos(L.th),s=Math.sin(L.th);return[x*c-y*s,x*s+y*c]}
 function unrot(L,pt){const c=Math.cos(-L.th),s=Math.sin(-L.th);return[pt[0]*c-pt[1]*s+L.pivot[0],pt[0]*s+pt[1]*c+L.pivot[1]]}
@@ -762,7 +793,8 @@ function draw(L){
   L.lots.forEach((l,i)=>{const f=l.kind==="verde"?"var(--green)":l.kind==="inst"?"var(--inst)":l.abaixo?"#ffffff":l.adj||l.fundo||l.irr?"var(--lotadj)":((l.row+l.q)%2?"var(--lot)":"var(--lot2)");
     const t=l.kind==="lot"?(l.irr?`Quadra ${l.quadra}, lote ${l.lote} (irregular, acompanha a divisa): testada ${fmt(l.front,2)} m, ${fmt(lotArea(l),1)} m²`:`Quadra ${l.quadra}, lote ${l.lote}: ${fmt(l.w,2)} × ${fmt(l.h,2)} m = ${fmt(l.w*l.h,1)} m²`):l.kind==="verde"?"Área verde":instNome()+` · ${fmt(lotArea(l),1)} m²`;
     const stk=l.kind==="inst"?`stroke="${f}" stroke-width="${sw*0.6}"`:l.abaixo?`stroke="#b3261e" stroke-width="${sw*1.2}"`:`stroke="var(--lotline)" stroke-width="${sw*0.7}"`;
-    h+=l.poly?`<polygon points="${pts(l.poly)}" fill="${f}" ${stk}><title>${esc(t)}</title></polygon>`:`<rect x="${X(l.x).toFixed(2)}" y="${Y(l.y+l.h).toFixed(2)}" width="${l.w.toFixed(2)}" height="${l.h.toFixed(2)}" fill="${f}" ${stk}><title>${esc(t)}</title></rect>`});
+    const dk=(l.abaixo||l.rk)&&l.kind==="lot"?` data-lk="${i}" style="cursor:pointer"`:"";
+    h+=l.poly?`<polygon points="${pts(l.poly)}" fill="${f}" ${stk}${dk}><title>${esc(t)}</title></polygon>`:`<rect x="${X(l.x).toFixed(2)}" y="${Y(l.y+l.h).toFixed(2)}" width="${l.w.toFixed(2)}" height="${l.h.toFixed(2)}" fill="${f}" ${stk}${dk}><title>${esc(t)}</title></rect>`});
   if($("verM2").checked)L.lots.forEach(l=>{if(l.kind==="verde"||l.kind==="inst")return;const c=ctr(lotPts(l));const fz=Math.min(l.w*0.2,l.h*0.16,fs*0.35);const t1=l.kind==="inst"?"":(l.irr?"irreg.":dimTxt(l.w)+"×"+dimTxt(l.h));
     h+=`<text x="${X(c[0]).toFixed(1)}" y="${Y(c[1]).toFixed(1)}" font-size="${fz.toFixed(2)}" text-anchor="middle" fill="${l.abaixo?"#1c1c1e":"var(--fg)"}" font-family="IBM Plex Mono, monospace" pointer-events="none">${t1?`<tspan x="${X(c[0]).toFixed(1)}" dy="-0.2em">${t1}</tspan><tspan x="${X(c[0]).toFixed(1)}" dy="1.15em">${fmt(lotArea(l))}</tspan>`:`<tspan dominant-baseline="middle">${fmt(lotArea(l))}</tspan>`}</text>`});
   if(L.verdeLbl){const ax=L.verdeLbl[0],ay=L.verdeLbl[1],pc=L.baseA?L.verdeA/L.baseA*100:0;
@@ -821,7 +853,7 @@ let LAST=null;
 function perfilAtual(){return perfis.find(p=>p.id===$("perfil").value)||FEDERAL}
 function render(){
   const G=glebaLocal();
-  const opt={instPos:$("instPos").value,central:$("central").checked,fechar:$("fechar").checked,nLong:$("nLong").value==="2p"?1:(+$("nLong").value||1),doisEixos:$("nLong").value==="2p",ajustar:$("ajustar").checked,fundo:$("fundo").checked,fmax:v("fmax"),minA:v("minA"),minF:v("minF"),fr:v("fr"),pr:v("pr"),qlarg:v("qlarg"),rua:v("pista")+2*v("calc"),qlen:v("qlen"),app:v("app"),pv:v("pv"),pi:v("pi"),appConta:$("appConta").checked};
+  const opt={instPos:$("instPos").value,central:$("central").checked,fechar:$("fechar").checked,nLong:$("nLong").value==="2p"?1:(+$("nLong").value||1),doisEixos:$("nLong").value==="2p",ajustar:$("ajustar").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,fmax:v("fmax"),minA:v("minA"),minF:v("minF"),fr:v("fr"),pr:v("pr"),qlarg:v("qlarg"),rua:v("pista")+2*v("calc"),qlen:v("qlen"),app:v("app"),pv:v("pv"),pi:v("pi"),appConta:$("appConta").checked};
   const VIOL=validar();
   let fi=$("frente").value;const n=G.P.length;
   if(G.frontFixed!==undefined)fi=G.frontFixed;
@@ -862,6 +894,7 @@ function render(){
   add(res.via,`Vias de ${fmt(via,1)} m: pista de ${fmt(v("pista"),1)} m e calçadas de ${fmt(v("calc"),2)} m${v("rua")?` (mínimo da lei: ${fmt(v("rua"),1)} m)`:""}.`);
   const okV=L.verdeA>=L.needV-1,okI=L.instA>=L.needI-1;res.verde=okV&&okI?"ok":"warn";
   add(okV?"ok":"warn",`Área verde: ${pct(L.verdeA,t)} da gleba (pedido ${fmt(v("pv"),1)}%).`);
+  if(L.nRedv||L.nJunt||L.nSemJ)add(L.nSemJ?"warn":"ok",`Juntar com o vizinho: ${L.nRedv} ${L.nRedv===1?"par virou":"pares viraram"} 2 lotes dentro da lei e ${L.nJunt} ${L.nJunt===1?"virou":"viraram"} 1 lote só (a soma não dava 2).`+(L.nSemJ?` ${L.nSemJ} ${L.nSemJ===1?"lote branco não melhora":"lotes brancos não melhoram"} juntando com o vizinho (lote do lado com fundo diferente, ou a soma ainda fica abaixo da lei).`:""));
   {const sob=L.verdeA-L.needV;if(L.stripPoly&&sob>Math.max(50,L.needV*0.005))add("warn",`A área verde ficou ${fmt(sob)} m² acima do mínimo da lei. ${L.verdeDev>0?`Já voltaram ${fmt(L.verdeDev)} m² para lotes; o`:"O"} restante fica atrás da APP ou da divisa, sem rua que chegue, e não dá lote.`);else if(L.stripPoly)add("ok",`Área verde no tamanho da lei: ${fmt(L.verdeA)} m²${L.verdeDev>0?`, e ${fmt(L.verdeDev)} m² que passavam do exigido viraram lotes`:""}.`)}
   add(okI?"ok":"warn",`${piNome}: ${pct(L.instA,t)} da gleba (pedido ${fmt(v("pi"),1)}%).`);
   add(VIOL.some(x=>x.id==="qlen")?"bad":"ok",`Quadras com ${fmt(L.B,1)} m de comprimento${v("qmax")?` (máximo: ${fmt(v("qmax"))} m${(perfilAtual().fontes||{}).qmax?", "+perfilAtual().fontes.qmax:""})`:" (a lei não fixa comprimento máximo de quadra; confirme na prefeitura)"}.`);
@@ -1325,7 +1358,7 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
     const q0=llOf(Lo,[0,0]),q1=llOf(Lo,[0,100]);let ang=Math.atan2(-(q1[0]-q0[0]),(q1[1]-q0[1])*Math.cos(q0[0]*Math.PI/180))*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
     Lo.lots.forEach(l=>{if(l.kind==="verde"||l.kind==="inst")return;const c=llOf(Lo,ctr(lotPts(l)));L.marker(c,{interactive:false,keyboard:false,icon:L.divIcon({className:"m2lbl",html:lotRot(l,ang),iconSize:[0,0],iconAnchor:[0,0]})}).addTo(mapG)})}
   if(map&&!map.__m2z){map.__m2z=1;const zf=()=>{const z=map.getZoom(),c=map.getContainer().classList;c.toggle("zlow",z<18)};map.on("zoomend",zf);zf()}
-  if($("verLotes").checked)Lo.lots.forEach(l=>{const f=l.kind==="verde"?cv("--green"):l.kind==="inst"?cv("--inst"):l.abaixo?"#ffffff":l.adj||l.fundo||l.irr?"#F0C98A":"#F2E3BF";L.polygon(lotPts(l).map(p=>llOf(Lo,p)),l.kind==="inst"?{color:f,weight:1,opacity:.9,fillColor:f,fillOpacity:.75}:{color:l.abaixo?"#b3261e":"#5c4a24",weight:l.abaixo?1.6:.6,fillColor:f,fillOpacity:.75}).bindTooltip(l.kind==="lot"?`Q${l.quadra} L${l.lote} · ${fmt(lotArea(l),1)} m²`:l.kind==="verde"?"Área verde":instNome()).addTo(mapG)});
+  if($("verLotes").checked)Lo.lots.forEach(l=>{const f=l.kind==="verde"?cv("--green"):l.kind==="inst"?cv("--inst"):l.abaixo?"#ffffff":l.adj||l.fundo||l.irr?"#F0C98A":"#F2E3BF";L.polygon(lotPts(l).map(p=>llOf(Lo,p)),l.kind==="inst"?{color:f,weight:1,opacity:.9,fillColor:f,fillOpacity:.75}:{color:l.abaixo?"#b3261e":"#5c4a24",weight:l.abaixo?1.6:.6,fillColor:f,fillOpacity:.75}).bindTooltip(l.kind==="lot"?`Q${l.quadra} L${l.lote} · ${fmt(lotArea(l),1)} m²`+(l.abaixo?" · clique para juntar com o vizinho e redividir":l.rk?" · clique para desfazer a junção":""):l.kind==="verde"?"Área verde":instNome()).on("click",()=>{if(!DRAW.tipo)alternarRedv(l)}).addTo(mapG)});
   const toLLp=p=>{const q=toLL(Lo.G.origin,p);return[q[1],q[0]]};
   (Lo.G.faixas||[]).forEach(f=>{const P=f.pts;for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,nx=-dy/d*f.w,ny=dx/d*f.w;
       L.polygon([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]].map(toLLp),{stroke:false,fillColor:"#ff9500",fillOpacity:.28,interactive:false}).addTo(mapG)}
@@ -1406,6 +1439,8 @@ $("dList").addEventListener("click",e=>{const b=e.target.closest("[data-del]");i
 $("entorno").addEventListener("change",e=>{const c=e.target.closest("[data-fx]");if(!c||!gleba||!gleba.osm)return;gleba.osm.faixas.forEach(f=>{if(f.grupo===c.dataset.fx)f.on=c.checked});saveState();render()});
 $("svg").addEventListener("click",e=>{if(!DRAW.tipo||!LAST||!LAST.G.origin||!LAST.svgT)return;const s=$("svg"),pt=s.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(s.getScreenCTM().inverse());
   const u=q.x-LAST.svgT.pad+LAST.minU,vv=LAST.maxV+LAST.svgT.pad-q.y;addDrawPt(toLL(LAST.G.origin,unrot(LAST,[u,vv])))});
+function alternarRedv(l){if(!l||l.kind!=="lot")return;if(l.rk){REDIV[l.rk]=false}else if(l.abaixo){REDIV[lotKey(l)]=true}else return;saveState();render();const t=$("toast");if(t)t.textContent=l.rk?"Junção desfeita":"Lote juntado com o vizinho"}
+$("svg").addEventListener("click",e=>{if(DRAW.tipo||!LAST)return;const el=e.target.closest("[data-lk]");if(!el)return;alternarRedv(LAST.lots[+el.dataset.lk])});
 $("svg").addEventListener("dblclick",e=>{if(DRAW.tipo){e.preventDefault();finishDraw()}});
 // profundidade maior que cabe na quadra: a largura acompanha (nunca o contrário)
 $("pr").addEventListener("input",()=>{if(v("qlarg")<2*v("pr"))$("qlarg").value=+(2*v("pr")).toFixed(2);if(v("fmax")<v("pr"))$("fmax").value=v("pr")});
@@ -1436,7 +1471,7 @@ const _render=render;render=function(){_render();try{renderMat()}catch(e){}const
 /* ---------- Início ---------- */
 fillPerfis();
 const S=store("lot-estado");const g=store("lot-gleba");if(g&&Array.isArray(g.ll))gleba=g;
-if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.verM2===false)$("verM2").checked=false;if(S.fechar===false)$("fechar").checked=false;if(S.fundo===false)$("fundo").checked=false;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
+if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.verM2===false)$("verM2").checked=false;if(S.fechar===false)$("fechar").checked=false;if(S.fundo===false)$("fundo").checked=false;if(S.redividir)$("redividir").checked=true;if(S.redivMap&&typeof S.redivMap==="object")REDIV=S.redivMap;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
   showGleba();if(S.frente)$("frente").value=S.frente;setModo(S.modo==="kml"&&gleba?"kml":"rect")}
 else{applyPerfil(true);showGleba();setModo("rect");$("qlarg").value=2*v("pr")}
 if(S&&!store("lot-quadra-v2")){if(v("qlarg")>2*v("pr")+0.01)$("qlarg").value=+(2*v("pr")).toFixed(2);if(v("fmax")>v("pr")+5)$("fmax").value=v("pr")+5;store("lot-quadra-v2",1)}
