@@ -127,6 +127,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
 .irpara{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.irpara .btn{padding:4px 10px;font-size:13px}
 @keyframes piscar{0%,100%{background:transparent}30%,70%{background:color-mix(in srgb,var(--accent,#e8a33d) 30%,transparent)}}.piscar{animation:piscar 1.1s 2;border-radius:6px}
 .fonte{display:block;margin-top:3px}.fonte.naolei{color:var(--warn,#9a6b00);font-style:italic}.nomes{margin-top:8px}.nomes summary{cursor:pointer;font-weight:600}#nomesLados{display:grid;gap:8px;margin-top:8px}
+.m2lbl{font:600 10px/14px "IBM Plex Mono",monospace;color:#1c1c1e;text-align:center;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;pointer-events:none}.leaflet-container.zlow .m2lbl{display:none}
 </style>
 
 <div class="wrap">
@@ -187,7 +188,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         </div>
         <label class="check"><input type="checkbox" id="central" checked> Rua principal reta, da entrada até o fundo, e os lotes distribuídos dos dois lados</label>
         <label>Ruas compridas (no sentido da rua principal)<select id="nLong"><option value="1">Só a rua principal (no meio)</option><option value="2p">2 ruas principais (sem rua no meio)</option><option value="2">Principal no meio + 1 rua paralela</option><option value="3">Principal + 2 ruas paralelas</option><option value="4">Principal + 3 ruas paralelas</option><option value="5">Principal + 4 ruas paralelas</option></select><span class="hint">Mais ruas paralelas deixam as quadras mais curtas. As ruas transversais (entre uma quadra e outra) saem a cada largura de quadra.</span></label>
-        <label class="check"><input type="checkbox" id="fechar" checked> <span><b>Fechar quadras sem sobra:</b> se a largura da quadra for maior que 2 × o fundo, o fundo dos lotes cresce para fechar a quadra (até o fundo máximo); se passar do fundo máximo, a quadra fica com 2 × o fundo</span></label>
+        <label class="check"><input type="checkbox" id="fechar" checked> <span><b>Fechar quadras sem sobra:</b> o lote fica com o tamanho que você digitou e a quadra fica com 2 × o fundo, sem miolo no meio</span></label>
         <label class="check"><input type="checkbox" id="ajustar" checked> <span><b>Ajuste de lotes:</b> onde o lote padrão não couber, encaixar lotes menores até o mínimo da lei</span></label>
         <label class="check"><input type="checkbox" id="fundo" checked> <span><b>Fundo variável:</b> aumentar o fundo dos lotes para ocupar o miolo e as sobras (área não simétrica)</span></label>
         <div class="row2">
@@ -249,6 +250,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <div class="entorno" id="entorno"></div>
         <p class="hint">Dica: clique em um lado da gleba (linha vermelha) para marcar onde fica a estrada de acesso.</p>
         <label class="check"><input type="checkbox" id="verLotes" checked> Mostrar lotes no mapa (desmarque para ver o terreno, a mata e a reserva)</label>
+        <label class="check"><input type="checkbox" id="verM2" checked> Mostrar a metragem (m²) de cada lote no mapa e na planta (aparece ao aproximar o mapa)</label>
         <label class="check"><input type="checkbox" id="usarOsm" checked> Usar rios do mapa como APP e estradas para escolher o lado de acesso</label>
       </div>
       <div class="panel" id="drawPanel" hidden>
@@ -471,7 +473,7 @@ const userPerfis=store("lot-perfis");if(Array.isArray(userPerfis))perfis=perfis.
 /* ---------- Estado ---------- */
 let modo="rect", tipo="res", gleba=null; // gleba = {nome, ll:[[lon,lat]..], lines:[[[lon,lat]..]], restr:[[[lon,lat]..]], origin}
 const ids=["nLong","instUso","instUsoOutro","instCor","fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","qlarg","fmax","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
-function saveState(){const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,fundo:$("fundo").checked,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
+function saveState(){const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,verM2:$("verM2").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,fundo:$("fundo").checked,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
 
 /* ---------- Geometria ---------- */
 function areaPoly(P){let a=0;for(let i=0,n=P.length;i<n;i++){const p=P[i],q=P[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return a/2}
@@ -544,7 +546,7 @@ function layout(G,opt,fiArg,quick){
   // faixas: lote, lote, via...
   // fechar quadras sem sobra: o fundo cresce até metade da largura (se couber no fundo máximo); senão a quadra fica com 2 × o fundo
   let qlEff=Math.max(opt.qlarg||0,2*p),fechou="";
-  if(opt.fechar&&qlEff>2*p+0.01){const half=qlEff/2;if(half<=Math.max(opt.fmax||0,p)+1e-6){p=half;fechou="fundo"}else{qlEff=2*p;fechou="largura"}}
+  if(opt.fechar&&qlEff>2*p+0.01){qlEff=2*p;fechou="largura"}/* o lote fica com o tamanho digitado; a quadra fecha com 2 × o fundo */
   const g=Math.max(0,qlEff-2*p);// miolo entre as duas fileiras
   const bands=[];let y=0,r=0,st=0;if(axial){y=minV0;bands.push({y0:y,y1:y+s,st:-1});y+=s}while(y<maxV){bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;y+=g;if(y>=maxV)break;bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;bands.push({y0:y,y1:y+s,st:st++});y+=s}
   const rowBand=bands.filter(b=>b.row!==undefined),stBand=bands.filter(b=>b.st!==undefined);
@@ -555,16 +557,19 @@ function layout(G,opt,fiArg,quick){
   const ptBlocked=(x,y)=>ptKind(x,y)>0;
   const Wb=maxU-minU;
   function attempt(B,shift){
-    const m=Math.max(1,Math.ceil((Wb+shift+s)/(B+s)));const per=Math.max(0,Math.floor(B/fr+1e-9));if(!per)return null;const fe=B/per;const x0=minU-shift;
+    const m=Math.max(1,Math.ceil((Wb+shift+s)/(B+s)));const per=Math.max(0,Math.floor(B/fr+1e-9));if(!per)return null;const fe=fr;const x0=minU-shift;
+    // lotes com a testada digitada; o que sobra no fim da quadra vira um lote menor (se tiver o mínimo da lei) ou alarga o último
+    const ws=Array(per).fill(fr),rem=B-per*fr;if(rem>0.01){if(rem>=Math.max(opt.minF||0,1)-1e-6&&rem*p>=Math.max(opt.minA||0,1)-1e-6)ws.push(rem);else ws[ws.length-1]+=rem}
+    const xs=[];{let a=0;for(const w of ws){xs.push(a);a+=w}}
     const lots=[],keep=new Set();
-    for(const b of rowBand){for(let j=0;j<m;j++){const bx=x0+j*(B+s);for(let q=0;q<per;q++){const rc={x:bx+q*fe,y:b.y0,w:fe,h:p};
+    for(const b of rowBand){for(let j=0;j<m;j++){const bx=x0+j*(B+s);for(let q=0;q<ws.length;q++){const wq=ws[q];const rc={x:bx+xs[q],y:b.y0,w:wq,h:p};
       if(!rectInsidePoly(rc,P)||blocked(rc))continue;
       // acesso: fileira 0 pelo lado existente, pares pela via de baixo, ímpares pela via de cima
-      const mx=rc.x+fe/2;let ok;
+      const mx=rc.x+wq/2;let ok;
       if(b.row===0&&!axial)ok=mx>=eMin&&mx<=eMax;
       else{const yy=b.row%2===1?b.y1+s/2:b.y0-s/2;ok=pip(mx,yy,P)&&!ptBlocked(mx,yy)}
       if(!ok)continue;
-      const L={x:rc.x,y:rc.y,w:fe,h:p,row:b.row,blk:j,q,kind:"lot"};lots.push(L);keep.add(b.row+":"+j)}}}
+      const L={x:rc.x,y:rc.y,w:wq,h:p,row:b.row,blk:j,q,kind:"lot",adj:Math.abs(wq-fr)>0.01};lots.push(L);keep.add(b.row+":"+j)}}}
     return{B,shift,m,per,fe,x0,lots,keep}
   }
   const cands=[];
@@ -690,6 +695,7 @@ function draw(L){
   L.lots.forEach((l,i)=>{const f=l.kind==="verde"?"var(--green)":l.kind==="inst"?"var(--inst)":l.adj||l.fundo||l.irr?"var(--lotadj)":((l.row+l.q)%2?"var(--lot)":"var(--lot2)");
     const t=l.kind==="lot"?(l.irr?`Quadra ${l.quadra}, lote ${l.lote} (irregular, acompanha a divisa): testada ${fmt(l.front,2)} m, ${fmt(lotArea(l),1)} m²`:`Quadra ${l.quadra}, lote ${l.lote}: ${fmt(l.w,2)} × ${fmt(l.h,2)} m = ${fmt(l.w*l.h,1)} m²`):l.kind==="verde"?"Área verde":instNome()+` · ${fmt(lotArea(l),1)} m²`;
     h+=l.poly?`<polygon points="${pts(l.poly)}" fill="${f}" stroke="var(--lotline)" stroke-width="${sw*0.7}"><title>${esc(t)}</title></polygon>`:`<rect x="${X(l.x).toFixed(2)}" y="${Y(l.y+l.h).toFixed(2)}" width="${l.w.toFixed(2)}" height="${l.h.toFixed(2)}" fill="${f}" stroke="var(--lotline)" stroke-width="${sw*0.7}"><title>${esc(t)}</title></rect>`});
+  if($("verM2").checked)L.lots.forEach(l=>{if(l.kind!=="lot")return;const c=ctr(lotPts(l));const fz=Math.min(l.w*0.32,l.h*0.25,fs*0.4);h+=`<text x="${X(c[0]).toFixed(1)}" y="${Y(c[1]).toFixed(1)}" font-size="${fz.toFixed(2)}" text-anchor="middle" dominant-baseline="middle" fill="var(--fg)" font-family="IBM Plex Mono, monospace" pointer-events="none">${fmt(lotArea(l))}</text>`});
   {const il=L.lots.filter(l=>l.kind==="inst");if(il.length){let ax=0,ay=0,aa=0;il.forEach(l=>{const a=lotArea(l);const c=ctr(lotPts(l));ax+=c[0]*a;ay+=c[1]*a;aa+=a});ax/=aa;ay/=aa;const nm=instUso().toUpperCase();
     h+=`<text x="${X(ax).toFixed(1)}" y="${Y(ay).toFixed(1)}" font-size="${(fs*.55).toFixed(2)}" text-anchor="middle" dominant-baseline="middle" fill="var(--fg)" stroke="var(--panel)" stroke-width="${(fs*.12).toFixed(2)}" paint-order="stroke" font-family="IBM Plex Mono, monospace" font-weight="700">${esc(nm)}</text>`}}
   h+=`<polygon points="${pts(L.P)}" fill="none" stroke="var(--fg)" stroke-width="${sw*2.2}"/>`;
@@ -754,14 +760,14 @@ function render(){
   if(modo==="kml"){const o=$("frente").querySelector('option[value="auto"]');if(o)o.textContent=(gleba&&gleba.osm&&usarOsm()&&gleba.osm.ladosEstrada.some(Boolean)?"Automático (lado com estrada)":"Automático (mais lotes)")+" · usando lado "+(fi+1)}
   updateMap(false);draw(L);saveState();
   const t=L.baseA,custo=v("custo"),pf=perfilAtual(),piNome=pf.piNome||"Institucional";
-  const nIrrR=L.lots.filter(l=>l.irr&&l.kind==="lot").length,nAdjR=L.lots.filter(l=>(l.adj||l.fundo)&&!l.irr&&l.kind==="lot").length;$("stats").innerHTML=[[fmt(L.nLots),"lotes vendáveis em "+L.nQuadras+" quadras"+(nAdjR||nIrrR?` (${L.nLots-nAdjR-nIrrR} padrão + ${nAdjR} ajustados`+(nIrrR?` + ${nIrrR} irregulares)`:")"):"")],[L.nLots?fmt(L.lotSize)+" m²":"–","lote ("+fmt(L.fe,2)+" × "+fmt(L.p,1)+" m)"],[pct(L.lotA,t),"área vendável"],
+  const nIrrR=L.lots.filter(l=>l.irr&&l.kind==="lot").length,nAdjR=L.lots.filter(l=>(l.adj||l.fundo||Math.abs(l.w-v("fr"))>0.01||Math.abs(l.h-v("pr"))>0.01)&&!l.irr&&l.kind==="lot").length;$("stats").innerHTML=[[fmt(L.nLots),"lotes vendáveis em "+L.nQuadras+" quadras"+(nAdjR||nIrrR?` (${L.nLots-nAdjR-nIrrR} padrão + ${nAdjR} ajustados`+(nIrrR?` + ${nIrrR} irregulares)`:")"):"")],[L.nLots?fmt(L.lotSize)+" m²":"–","lote ("+fmt(L.fe,2)+" × "+fmt(L.p,1)+" m)"],[pct(L.lotA,t),"área vendável"],
     [custo>0?"R$ "+fmt(L.viaA*custo/1e6,2)+" mi":fmt(L.viaLen)+" m",custo>0?"infraestrutura estimada":"de vias novas"]].map(([b,s])=>`<div class="stat"><b>${b}</b><span>${esc(s)}</span></div>`).join("");
   const verdeLotes=L.lots.filter(l=>l.kind==="verde").reduce((a,l)=>a+l.w*l.h,0);
   const rows=[["Lotes vendáveis ("+L.nLots+")",L.lotA],["Sistema viário",L.viaA],...(L.verdeFixA>0?[["Área verde marcada (reserva)",L.verdeFixA]]:[]),["Área verde (única, no fundo)",L.stripA],["Sobras sem lote (não contam como verde)",L.remA],[piNome+" ("+instUso()+")",L.instA],["APP / não edificável"+(L.appConta?" (conta como verde)":""),L.appA]];
   if(L.fx.length||L.faixaA>0)rows.push(["Faixas não edificáveis (rodovia, ferrovia, servidões)",L.faixaA]);
   const pub=L.viaA+L.verdeA+L.instA;
   {const real=L.lots.filter(l=>l.kind==="lot"),mA=Math.max(v("minA"),1),b0=Math.floor(mA/100)*100;const bins=[];
-    real.forEach(l=>{const a=lotArea(l);let k=a>=1000?1000:Math.max(b0,Math.floor(a/100)*100);let B=bins.find(x=>x.k===k);if(!B){B={k,n:0,pd:0,aj:0,ir:0,a:0};bins.push(B)}B.n++;B.a+=a;if(l.irr)B.ir++;else if(l.adj||l.fundo)B.aj++;else B.pd++});
+    real.forEach(l=>{const a=lotArea(l);let k=a>=1000?1000:Math.max(b0,Math.floor(a/100)*100);let B=bins.find(x=>x.k===k);if(!B){B={k,n:0,pd:0,aj:0,ir:0,a:0};bins.push(B)}B.n++;B.a+=a;if(l.irr)B.ir++;else if(l.adj||l.fundo||Math.abs(l.w-v("fr"))>0.01||Math.abs(l.h-v("pr"))>0.01)B.aj++;else B.pd++});
     bins.sort((a,b)=>a.k-b.k);const lab=k=>k>=1000?"1.000 m² ou mais":`${fmt(k===b0?Math.max(k,mA):k)} a ${fmt(k+99)} m²`;
     $("faixasLotes").innerHTML=real.length?`<thead><tr><th>Metragem</th><th class="n">Lotes</th><th class="n">Padrão</th><th class="n">Ajustados</th><th class="n">Irregulares</th><th class="n">m² total</th></tr></thead><tbody>`+bins.map(B=>`<tr><td>${lab(B.k)}</td><td class="n"><b>${fmt(B.n)}</b></td><td class="n">${fmt(B.pd)}</td><td class="n">${fmt(B.aj)}</td><td class="n">${fmt(B.ir)}</td><td class="n">${fmt(B.a)}</td></tr>`).join("")+`<tr><td><b>Total</b></td><td class="n"><b>${fmt(real.length)}</b></td><td class="n">${fmt(bins.reduce((s,B)=>s+B.pd,0))}</td><td class="n">${fmt(bins.reduce((s,B)=>s+B.aj,0))}</td><td class="n">${fmt(bins.reduce((s,B)=>s+B.ir,0))}</td><td class="n">${fmt(L.lotA)}</td></tr></tbody>`:"";window.__bins=bins}
   $("areas").innerHTML=`<thead><tr><th>Uso</th><th class="n">m²</th><th class="n">%</th></tr></thead><tbody>`+rows.map(r=>`<tr><td>${esc(r[0])}</td><td class="n">${fmt(r[1])}</td><td class="n">${pct(r[1],t)}</td></tr>`).join("")+
@@ -787,7 +793,7 @@ function render(){
   add(okI?"ok":"warn",`${piNome}: ${pct(L.instA,t)} da gleba (pedido ${fmt(v("pi"),1)}%).`);
   add(VIOL.some(x=>x.id==="qlen")?"bad":"ok",`Quadras com ${fmt(L.B,1)} m de comprimento${v("qmax")?` (máximo: ${fmt(v("qmax"))} m${(perfilAtual().fontes||{}).qmax?", "+perfilAtual().fontes.qmax:""})`:" (a lei não fixa comprimento máximo de quadra; confirme na prefeitura)"}.`);
   if(L.fechou==="fundo")add("ok",`Quadras fechadas sem sobra: largura de ${fmt(L.qlEff,1)} m com lotes de ${fmt(L.p,1)} m de fundo (você pediu ${fmt(v("pr"),1)} m; o fundo cresceu para fechar a quadra).`);
-  else if(L.fechou==="largura")add("ok",`Quadras fechadas sem sobra: ${fmt(v("qlarg"),1)} m de largura passaria do fundo máximo (${fmt(v("fmax"),1)} m por lote), então a quadra ficou com ${fmt(L.qlEff,1)} m (2 × ${fmt(L.p,1)} m).`);
+  else if(L.fechou==="largura")add("ok",`Quadras fechadas sem sobra: para manter os lotes de ${fmt(v("fr"),1)} × ${fmt(L.p,1)} m, a quadra ficou com ${fmt(L.qlEff,1)} m de largura (2 × o fundo), e não ${fmt(v("qlarg"),1)} m. Para quadras de ${fmt(v("qlarg"),1)} m sem sobra, use lotes de ${fmt(v("qlarg")/2,1)} m de fundo.`);
   else {const ql=v("qlarg"),q2=2*v("pr");if(ql>q2+0.01)add("warn",`Quadras com ${fmt(ql,1)} m de largura, maior que 2 × o fundo do lote (${fmt(q2,1)} m). A sobra no meio da quadra faz os lotes ganharem fundo maior. Clique em "Largura ideal da quadra" para voltar a ${fmt(q2,1)} m.`);
     else add("ok",`Quadras com ${fmt(ql,1)} m de largura: duas fileiras de lotes de ${fmt(v("pr"),1)} m de fundo, costas com costas.`)}
   if(L.doisEixos)add("ok",`2 ruas principais retas, da entrada até o fundo, a ${fmt(Math.abs(L.spinesX[1]-L.spinesX[0]),1)} m uma da outra (eixo a eixo); quadras de ${fmt(L.B,1)} m de comprimento.`);
@@ -1232,6 +1238,8 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
   if($("verLotes").checked){const rem=cv("--rem");sobrasRects(Lo).forEach(r=>{const Q=clipRect(Lo.P,r);if(Q.length>=3)L.polygon(Q.map(p=>llOf(Lo,p)),{stroke:false,fillColor:rem,fillOpacity:.75}).bindTooltip("Sobra sem lote: miolo da quadra ou ponta da gleba. Não é rua nem área verde.",{sticky:true}).addTo(mapG)})}
   if($("verLotes").checked)Lo.streets.forEach(c=>{const Q=clipRect(Lo.P,c);if(Q.length>=3)L.polygon(Q.map(p=>llOf(Lo,p)),{stroke:false,fillColor:c.spine?"#8E9798":"#B5BCBD",fillOpacity:.9,interactive:!!c.spine}).addTo(mapG)});
   if($("verLotes").checked)Lo.streets.filter(c=>c.spine).forEach(sp=>{const xm=sp.x+sp.w/2;L.polyline([[xm,0],[xm,sp.h]].map(p=>llOf(Lo,p)),{color:"#fff",weight:1.5,dashArray:"8 6",interactive:false}).addTo(mapG)});
+  if($("verLotes").checked&&$("verM2").checked)Lo.lots.forEach(l=>{if(l.kind!=="lot")return;const c=llOf(Lo,ctr(lotPts(l)));L.marker(c,{interactive:false,keyboard:false,icon:L.divIcon({className:"m2lbl",html:fmt(lotArea(l)),iconSize:[40,14],iconAnchor:[20,7]})}).addTo(mapG)});
+  if(map&&!map.__m2z){map.__m2z=1;const zf=()=>map.getContainer().classList.toggle("zlow",map.getZoom()<17);map.on("zoomend",zf);zf()}
   if($("verLotes").checked)Lo.lots.forEach(l=>{const f=l.kind==="verde"?cv("--green"):l.kind==="inst"?cv("--inst"):l.adj||l.fundo||l.irr?"#F0C98A":"#F2E3BF";L.polygon(lotPts(l).map(p=>llOf(Lo,p)),{color:"#5c4a24",weight:.6,fillColor:f,fillOpacity:.75}).bindTooltip(l.kind==="lot"?`Q${l.quadra} L${l.lote} · ${fmt(lotArea(l),1)} m²`:l.kind==="verde"?"Área verde":instNome()).addTo(mapG)});
   const toLLp=p=>{const q=toLL(Lo.G.origin,p);return[q[1],q[0]]};
   (Lo.G.faixas||[]).forEach(f=>{const P=f.pts;for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,nx=-dy/d*f.w,ny=dx/d*f.w;
@@ -1334,7 +1342,7 @@ $("nomesLados").addEventListener("input",e=>{const t=e.target.closest("[data-lad
 $("nomesLados").addEventListener("change",e=>{if(!e.target.closest("[data-lado]"))return;e.stopPropagation();fillLados();saveState();lembrarGleba();render()});
 $("checks").addEventListener("click",e=>{const b=e.target.closest("[data-ir]");if(!b)return;const el=$(b.dataset.ir);if(!el)return;if(el.type==="checkbox"&&!el.checked){el.checked=true;render()}const lb=el.closest("label")||el;lb.scrollIntoView({behavior:"smooth",block:"center"});lb.classList.add("piscar");setTimeout(()=>lb.classList.remove("piscar"),2200);if(el.focus)el.focus({preventScroll:true})});
 $("btnLargIdeal").addEventListener("click",()=>{$("qlarg").value=+(2*v("pr")).toFixed(2);render()});
-$("btnMat").addEventListener("click",lerMatricula);$("verLotes").addEventListener("change",()=>updateMap(false));$("fileMat").addEventListener("change",e=>onMatFile(e.target.files[0]));
+$("btnMat").addEventListener("click",lerMatricula);$("verLotes").addEventListener("change",()=>updateMap(false));$("verM2").addEventListener("change",e=>{e.stopPropagation();saveState();updateMap(false);draw(LAST)});$("fileMat").addEventListener("change",e=>onMatFile(e.target.files[0]));
 $("btnAnalisar").addEventListener("click",analisar);$("btnEntorno").addEventListener("click",buscarEntorno);$("usarOsm").addEventListener("change",()=>{showGleba();render()});$("btnParar").addEventListener("click",()=>ctl&&ctl.abort());
 $("btnZip").addEventListener("click",()=>exportZip().catch(e=>$("toast").textContent="Erro ao gerar o .zip: "+(e.message||e)));
 $("btnCsv").addEventListener("click",()=>LAST&&salvar("lotes.csv",makeCsv(LAST)));
@@ -1344,7 +1352,7 @@ const _render=render;render=function(){_render();try{renderMat()}catch(e){}const
 /* ---------- Início ---------- */
 fillPerfis();
 const S=store("lot-estado");const g=store("lot-gleba");if(g&&Array.isArray(g.ll))gleba=g;
-if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.fechar===false)$("fechar").checked=false;if(S.fundo===false)$("fundo").checked=false;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
+if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.verM2===false)$("verM2").checked=false;if(S.fechar===false)$("fechar").checked=false;if(S.fundo===false)$("fundo").checked=false;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
   showGleba();if(S.frente)$("frente").value=S.frente;setModo(S.modo==="kml"&&gleba?"kml":"rect")}
 else{applyPerfil(true);showGleba();setModo("rect");$("qlarg").value=2*v("pr")}
 if(S&&!store("lot-quadra-v2")){if(v("qlarg")>2*v("pr")+0.01)$("qlarg").value=+(2*v("pr")).toFixed(2);if(v("fmax")>v("pr")+5)$("fmax").value=v("pr")+5;store("lot-quadra-v2",1)}
