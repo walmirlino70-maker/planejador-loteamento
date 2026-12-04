@@ -186,8 +186,8 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           <label>Largura da quadra (m)<input type="number" id="qlarg" min="2" step="0.1" value="60"><span class="hint">Mínimo: 2 × a profundidade do lote. Se for maior, a sobra fica no meio da quadra (miolo).</span><span class="err" id="e_qlarg"></span></label>
         </div>
         <label class="check"><input type="checkbox" id="central" checked> Rua principal reta, da entrada até o fundo, e os lotes distribuídos dos dois lados</label>
-        <label class="check"><input type="checkbox" id="ajustar" checked> <b>Ajuste de lotes:</b> onde o lote padrão não couber, encaixar lotes menores até o mínimo da lei</label>
-        <label class="check"><input type="checkbox" id="fundo" checked> <b>Fundo variável:</b> aumentar o fundo dos lotes para ocupar o miolo e as sobras (área não simétrica)</label>
+        <label class="check"><input type="checkbox" id="ajustar" checked> <span><b>Ajuste de lotes:</b> onde o lote padrão não couber, encaixar lotes menores até o mínimo da lei</span></label>
+        <label class="check"><input type="checkbox" id="fundo" checked> <span><b>Fundo variável:</b> aumentar o fundo dos lotes para ocupar o miolo e as sobras (área não simétrica)</span></label>
         <div class="row2">
           <label>Fundo máximo do lote (m)<input type="number" id="fmax" min="1" step="0.5" value="45"><span class="hint">O lote nunca passa deste fundo.</span></label>
           <div class="actions" style="align-items:flex-end"><button type="button" class="btn" id="btnLargIdeal">Largura ideal da quadra (2 × fundo)</button></div>
@@ -208,6 +208,9 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           <label>Quadra máxima (m)<input type="number" id="qmax" min="0" step="5" placeholder="a lei não fixa"></label>
           <label>Área verde (%)<input type="number" id="pv" min="0" max="60" step="0.5" value="10"></label>
           <label><span id="piLabel">Institucional (%)</span><input type="number" id="pi" min="0" max="60" step="0.5" value="5"></label>
+          <label>Uso da área de <span class="piLow">institucional</span><select id="instUso"><option value="Praça">Praça</option><option value="Campo de futebol">Campo de futebol</option><option value="Quadra de vôlei">Quadra de vôlei</option><option value="Quadra de areia (vôlei de praia)">Quadra de areia (vôlei de praia)</option><option value="Quadra poliesportiva">Quadra poliesportiva</option><option value="Playground (parquinho)">Playground (parquinho)</option><option value="Academia ao ar livre">Academia ao ar livre</option><option value="Pista de caminhada">Pista de caminhada</option><option value="Quiosque e churrasqueira">Quiosque e churrasqueira</option><option value="Salão de festas">Salão de festas</option><option value="Piscina">Piscina</option><option value="Pomar ou horta comunitária">Pomar ou horta comunitária</option><option value="Estacionamento">Estacionamento</option><option value="Outro">Outro</option></select></label>
+          <label>Cor no mapa e na planta<input type="color" id="instCor" value="#7d8fd0" style="height:42px;padding:2px"></label>
+          <label id="instOutroWrap" hidden>Qual uso?<input type="text" id="instUsoOutro" maxlength="60" placeholder="ex.: capela, posto de saúde"></label>
           <label>Onde fica o <span id="piLabel2">institucional</span><select id="instPos"><option value="entrada">Na entrada, junto à portaria</option><option value="fundo">No fundo, junto à área verde</option></select></label>
         </div>
         <label class="check"><input type="checkbox" id="appConta"> APP conta como área verde (só se a lei permitir)</label>
@@ -465,7 +468,7 @@ const userPerfis=store("lot-perfis");if(Array.isArray(userPerfis))perfis=perfis.
 
 /* ---------- Estado ---------- */
 let modo="rect", tipo="res", gleba=null; // gleba = {nome, ll:[[lon,lat]..], lines:[[[lon,lat]..]], restr:[[[lon,lat]..]], origin}
-const ids=["fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","qlarg","fmax","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
+const ids=["instUso","instUsoOutro","instCor","fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","qlarg","fmax","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
 function saveState(){const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,ajustar:$("ajustar").checked,central:$("central").checked,fundo:$("fundo").checked,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
 
 /* ---------- Geometria ---------- */
@@ -675,8 +678,10 @@ function draw(L){
   L.excl.forEach(Q=>{let cx=0,cy=0;Q.forEach(p=>{cx+=p[0];cy+=p[1]});cx/=Q.length;cy/=Q.length;if(pip(cx,cy,L.P))h+=`<text x="${X(cx).toFixed(1)}" y="${Y(cy).toFixed(1)}" font-size="${fs*.6}" text-anchor="middle" dominant-baseline="middle" fill="var(--fg)" font-family="IBM Plex Mono, monospace">FORA</text>`});
   L.lines.forEach(l=>h+=`<polyline points="${pts(l)}" fill="none" stroke="var(--water)" stroke-width="${sw*3}"/>`);
   L.lots.forEach((l,i)=>{const f=l.kind==="verde"?"var(--green)":l.kind==="inst"?"var(--inst)":l.adj||l.fundo||l.irr?"var(--lotadj)":((l.row+l.q)%2?"var(--lot)":"var(--lot2)");
-    const t=l.kind==="lot"?(l.irr?`Quadra ${l.quadra}, lote ${l.lote} (irregular, acompanha a divisa): testada ${fmt(l.front,2)} m, ${fmt(lotArea(l),1)} m²`:`Quadra ${l.quadra}, lote ${l.lote}: ${fmt(l.w,2)} × ${fmt(l.h,2)} m = ${fmt(l.w*l.h,1)} m²`):l.kind==="verde"?"Área verde":$("legInst").textContent;
+    const t=l.kind==="lot"?(l.irr?`Quadra ${l.quadra}, lote ${l.lote} (irregular, acompanha a divisa): testada ${fmt(l.front,2)} m, ${fmt(lotArea(l),1)} m²`:`Quadra ${l.quadra}, lote ${l.lote}: ${fmt(l.w,2)} × ${fmt(l.h,2)} m = ${fmt(l.w*l.h,1)} m²`):l.kind==="verde"?"Área verde":instNome()+` · ${fmt(lotArea(l),1)} m²`;
     h+=l.poly?`<polygon points="${pts(l.poly)}" fill="${f}" stroke="var(--lotline)" stroke-width="${sw*0.7}"><title>${esc(t)}</title></polygon>`:`<rect x="${X(l.x).toFixed(2)}" y="${Y(l.y+l.h).toFixed(2)}" width="${l.w.toFixed(2)}" height="${l.h.toFixed(2)}" fill="${f}" stroke="var(--lotline)" stroke-width="${sw*0.7}"><title>${esc(t)}</title></rect>`});
+  {const il=L.lots.filter(l=>l.kind==="inst");if(il.length){let ax=0,ay=0,aa=0;il.forEach(l=>{const a=lotArea(l);const c=ctr(lotPts(l));ax+=c[0]*a;ay+=c[1]*a;aa+=a});ax/=aa;ay/=aa;const nm=instUso().toUpperCase();
+    h+=`<text x="${X(ax).toFixed(1)}" y="${Y(ay).toFixed(1)}" font-size="${(fs*.55).toFixed(2)}" text-anchor="middle" dominant-baseline="middle" fill="var(--fg)" stroke="var(--panel)" stroke-width="${(fs*.12).toFixed(2)}" paint-order="stroke" font-family="IBM Plex Mono, monospace" font-weight="700">${esc(nm)}</text>`}}
   h+=`<polygon points="${pts(L.P)}" fill="none" stroke="var(--fg)" stroke-width="${sw*2.2}"/>`;
   // acesso existente
   const ea=Math.min(L.eA[0],L.eB[0]),eb=Math.max(L.eA[0],L.eB[0]);
@@ -742,7 +747,7 @@ function render(){
   const nIrrR=L.lots.filter(l=>l.irr&&l.kind==="lot").length,nAdjR=L.lots.filter(l=>(l.adj||l.fundo)&&!l.irr&&l.kind==="lot").length;$("stats").innerHTML=[[fmt(L.nLots),"lotes vendáveis em "+L.nQuadras+" quadras"+(nAdjR||nIrrR?` (${L.nLots-nAdjR-nIrrR} padrão + ${nAdjR} ajustados`+(nIrrR?` + ${nIrrR} irregulares)`:")"):"")],[L.nLots?fmt(L.lotSize)+" m²":"–","lote ("+fmt(L.fe,2)+" × "+fmt(L.p,1)+" m)"],[pct(L.lotA,t),"área vendável"],
     [custo>0?"R$ "+fmt(L.viaA*custo/1e6,2)+" mi":fmt(L.viaLen)+" m",custo>0?"infraestrutura estimada":"de vias novas"]].map(([b,s])=>`<div class="stat"><b>${b}</b><span>${esc(s)}</span></div>`).join("");
   const verdeLotes=L.lots.filter(l=>l.kind==="verde").reduce((a,l)=>a+l.w*l.h,0);
-  const rows=[["Lotes vendáveis ("+L.nLots+")",L.lotA],["Sistema viário",L.viaA],...(L.verdeFixA>0?[["Área verde marcada (reserva)",L.verdeFixA]]:[]),["Área verde (única, no fundo)",L.stripA],["Sobras sem lote (não contam como verde)",L.remA],[piNome,L.instA],["APP / não edificável"+(L.appConta?" (conta como verde)":""),L.appA]];
+  const rows=[["Lotes vendáveis ("+L.nLots+")",L.lotA],["Sistema viário",L.viaA],...(L.verdeFixA>0?[["Área verde marcada (reserva)",L.verdeFixA]]:[]),["Área verde (única, no fundo)",L.stripA],["Sobras sem lote (não contam como verde)",L.remA],[piNome+" ("+instUso()+")",L.instA],["APP / não edificável"+(L.appConta?" (conta como verde)":""),L.appA]];
   if(L.fx.length||L.faixaA>0)rows.push(["Faixas não edificáveis (rodovia, ferrovia, servidões)",L.faixaA]);
   const pub=L.viaA+L.verdeA+L.instA;
   {const real=L.lots.filter(l=>l.kind==="lot"),mA=Math.max(v("minA"),1),b0=Math.floor(mA/100)*100;const bins=[];
@@ -821,6 +826,10 @@ function renderReq(res){
 
 /* ---------- Perfis: UI ---------- */
 function fillPerfis(sel){$("perfil").innerHTML=perfis.map(p=>`<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join("");if(sel)$("perfil").value=sel}
+function instUso(){const u=$("instUso").value;return u==="Outro"?($("instUsoOutro").value.trim()||"Outro"):u}
+function instNome(){const pf=perfilAtual();return (pf.piNome||"Institucional")+": "+instUso()}
+function aplicarInst(){const c=$("instCor").value||"#7d8fd0";document.documentElement.style.setProperty("--inst",c);$("instOutroWrap").hidden=$("instUso").value!=="Outro";$("legInst").textContent=instNome()}
+function kmlCor(hex,a){const m=/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex||"");return m?(a||"c0")+m[3]+m[2]+m[1]:"b0d08f7d"}
 function applyPerfil(resetZona){
   const pf=perfilAtual();const P=pf.params||{};
   ["minA","minF","rua","qmax","pv","pi","app"].forEach(k=>{if(P[k]!=null&&isFinite(P[k]))$(k).value=P[k];else if(k==="qmax")$(k).value=""});
@@ -829,7 +838,7 @@ function applyPerfil(resetZona){
   if(v("rua")&&v("pista")+2*v("calc")<v("rua"))$("pista").value=+(v("rua")-2*v("calc")).toFixed(2);
   if(v("qmax")&&v("qlen")>v("qmax"))$("qlen").value=v("qmax");
   $("appConta").checked=!!pf.appConta;
-  const piNome=pf.piNome||"Institucional";$("piLabel").textContent=piNome+" (%)";$("piLabel2").textContent=piNome.toLowerCase();$("legInst").textContent=piNome;
+  const piNome=pf.piNome||"Institucional";$("piLabel").textContent=piNome+" (%)";$("piLabel2").textContent=piNome.toLowerCase();document.querySelectorAll(".piLow").forEach(e=>e.textContent=piNome.toLowerCase());aplicarInst();
   if(pf.zonas&&pf.zonas.length){$("zonaWrap").hidden=false;$("zona").innerHTML=pf.zonas.map((z,i)=>`<option value="${i}">${esc(z.nome)}</option>`).join("");if(resetZona){$("zona").value=String(pf.zonaPadrao||0);applyZona();zonaAuto()}else applyZona()}
   else{$("zonaWrap").hidden=true;$("zonaInfo").hidden=true}
   $("perfilHint").textContent=pf.hint||"";mostrarFontes();
@@ -1125,13 +1134,13 @@ window.__mat={regexMat,coordsToLL,aplicarMat};
 let downloads=null;(async()=>{try{if(window.claude&&claude.use)downloads=await claude.use("downloads")}catch(e){}})();
 function lotPolys(L){return L.lots.map(l=>({l,pts:lotPts(l).map(p=>unrot(L,p))}))}
 function makeCsv(L){const o=L.G.origin;const rows=[["quadra","lote","uso","frente_m","fundo_m","area_m2","lat_centro","lon_centro"]];
-  lotPolys(L).forEach(({l,pts})=>{const c=ctr(pts);const ll=o?toLL(o,c):null;rows.push([l.quadra||"",l.lote||"",l.kind==="lot"?"lote":l.kind==="verde"?"area verde":"institucional/lazer",(l.irr?l.front:l.w).toFixed(2),l.h.toFixed(2),lotArea(l).toFixed(2),ll?ll[1].toFixed(7):"",ll?ll[0].toFixed(7):""])});
+  lotPolys(L).forEach(({l,pts})=>{const c=ctr(pts);const ll=o?toLL(o,c):null;rows.push([l.quadra||"",l.lote||"",l.kind==="lot"?"lote":l.kind==="verde"?"area verde":instNome(),(l.irr?l.front:l.w).toFixed(2),l.h.toFixed(2),lotArea(l).toFixed(2),ll?ll[1].toFixed(7):"",ll?ll[0].toFixed(7):""])});
   return "﻿"+rows.map(r=>r.join(";")).join("\r\n")}
 function makeKml(L){const o=L.G.origin;if(!o)return null;const ring=pts=>pts.concat([pts[0]]).map(p=>{const q=toLL(o,p);return q[0].toFixed(8)+","+q[1].toFixed(8)+",0"}).join(" ");
   const sty=(id,c)=>`<Style id="${id}"><LineStyle><color>ff333333</color><width>1</width></LineStyle><PolyStyle><color>${c}</color></PolyStyle></Style>`;
-  let k=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(L.G.nome)} - estudo de loteamento</name>`+sty("lote","a0a8d8e8")+sty("verde","b078b878")+sty("inst","b0d08f7d")+sty("via","90b0b0b0")+`<Style id="gleba"><LineStyle><color>ff0000ff</color><width>3</width></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>`;
+  let k=`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${esc(L.G.nome)} - estudo de loteamento</name>`+sty("lote","a0a8d8e8")+sty("verde","b078b878")+sty("inst",kmlCor($("instCor").value))+sty("via","90b0b0b0")+`<Style id="gleba"><LineStyle><color>ff0000ff</color><width>3</width></LineStyle><PolyStyle><fill>0</fill></PolyStyle></Style>`;
   k+=`<Placemark><name>Gleba</name><styleUrl>#gleba</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring(L.G.P)}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark><Folder><name>Lotes</name>`;
-  lotPolys(L).forEach(({l,pts})=>{const nm=l.kind==="lot"?`Q${l.quadra} L${l.lote}`:l.kind==="verde"?"Área verde":"Institucional/lazer";k+=`<Placemark><name>${nm}</name><description>${fmt(lotArea(l),2)} m²</description><styleUrl>#${l.kind==="lot"?"lote":l.kind}</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring(pts)}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`});
+  lotPolys(L).forEach(({l,pts})=>{const nm=l.kind==="lot"?`Q${l.quadra} L${l.lote}`:l.kind==="verde"?"Área verde":esc(instNome());k+=`<Placemark><name>${nm}</name><description>${fmt(lotArea(l),2)} m²</description><styleUrl>#${l.kind==="lot"?"lote":l.kind}</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring(pts)}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`});
   k+=`</Folder>`;
   if(L.stripPoly)k+=`<Placemark><name>Área verde</name><styleUrl>#verde</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring(L.stripPoly.map(p=>unrot(L,p)))}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`;
   if(L.G.excl&&L.G.excl.length){k+=`<Folder><name>Fora do loteamento</name>`;L.G.excl.forEach((Q,i)=>k+=`<Placemark><name>Fora do loteamento ${i+1}</name><styleUrl>#via</styleUrl><Polygon><outerBoundaryIs><LinearRing><coordinates>${ring(Q)}</coordinates></LinearRing></outerBoundaryIs></Polygon></Placemark>`);k+=`</Folder>`}
@@ -1143,7 +1152,7 @@ function makeDxf(L){const o=L.G.origin;let z=null;const T=p=>{if(o){const ll=toL
   poly("GLEBA",L.G.P);L.G.lines.forEach(l=>{out.push("0","POLYLINE","8","HIDROGRAFIA","66","1","70","0");l.forEach(p=>{const q=T(p);out.push("0","VERTEX","8","HIDROGRAFIA","10",q[0].toFixed(3),"20",q[1].toFixed(3),"30","0")});out.push("0","SEQEND","8","HIDROGRAFIA")});
   const pl=(layer,pts)=>{out.push("0","POLYLINE","8",layer,"66","1","70","0");pts.forEach(p=>{const q=T(p);out.push("0","VERTEX","8",layer,"10",q[0].toFixed(3),"20",q[1].toFixed(3),"30","0")});out.push("0","SEQEND","8",layer)};
   (L.G.excl||[]).forEach(Q=>poly("AREA_EXCLUIDA",Q));(L.G.verde||[]).forEach(Q=>poly("AREA_VERDE",Q));if(L.stripPoly)poly("AREA_VERDE",L.stripPoly.map(p=>unrot(L,p)));(L.G.restr||[]).forEach(Q=>poly("NAO_EDIFICAVEL",Q));(L.G.faixas||[]).forEach(f=>pl("FAIXAS_EIXO",f.pts));
-  lotPolys(L).forEach(({l,pts})=>{const lay=l.kind==="lot"?"LOTES":l.kind==="verde"?"AREA_VERDE":"INSTITUCIONAL";poly(lay,pts);const c=ctr(pts);if(l.kind==="lot")text("TEXTO_LOTES",c,Math.min(l.w,l.h)/6,`Q${l.quadra}-L${l.lote}`)});
+  lotPolys(L).forEach(({l,pts})=>{const lay=l.kind==="lot"?"LOTES":l.kind==="verde"?"AREA_VERDE":"INSTITUCIONAL";poly(lay,pts);const c=ctr(pts);if(l.kind==="lot")text("TEXTO_LOTES",c,Math.min(l.w,l.h)/6,`Q${l.quadra}-L${l.lote}`);else if(l.kind==="inst")text("INSTITUCIONAL",c,Math.min(l.w,l.h)/7,instUso().normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase())});
   out.push("0","ENDSEC","0","EOF");return{dxf:out.join("\r\n"),zona:z?z.zone+z.hemi:null}}
 function svgFile(){const s=$("svg").cloneNode(true);s.setAttribute("xmlns","http://www.w3.org/2000/svg");const cs=getComputedStyle(document.documentElement);let h=s.outerHTML.replace(/var\(--([a-z0-9-]+)\)/g,(m,n)=>cs.getPropertyValue("--"+n).trim()||"#888");return h}
 async function salvar(nome,data){const tt=$("toast");if(!downloads){if(INCLAUDE){tt.textContent="Baixar arquivos não está disponível nesta visualização.";return}
@@ -1195,7 +1204,7 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
   const ring=gleba.ll.map(p=>[p[1],p[0]]);
   if($("verLotes").checked)Lo.streets.forEach(c=>{const Q=clipRect(Lo.P,c);if(Q.length>=3)L.polygon(Q.map(p=>llOf(Lo,p)),{stroke:false,fillColor:c.spine?"#8E9798":"#B5BCBD",fillOpacity:.9,interactive:!!c.spine}).addTo(mapG)});
   if($("verLotes").checked&&Lo.spineX!=null){const sp=Lo.streets.find(c=>c.spine);if(sp)L.polyline([[Lo.spineX,0],[Lo.spineX,sp.h]].map(p=>llOf(Lo,p)),{color:"#fff",weight:1.5,dashArray:"8 6",interactive:false}).addTo(mapG)}
-  if($("verLotes").checked)Lo.lots.forEach(l=>{const f=l.kind==="verde"?cv("--green"):l.kind==="inst"?cv("--inst"):l.adj||l.fundo||l.irr?"#F0C98A":"#F2E3BF";L.polygon(lotPts(l).map(p=>llOf(Lo,p)),{color:"#5c4a24",weight:.6,fillColor:f,fillOpacity:.75}).bindTooltip(l.kind==="lot"?`Q${l.quadra} L${l.lote} · ${fmt(l.w*l.h,1)} m²`:l.kind==="verde"?"Área verde":$("legInst").textContent).addTo(mapG)});
+  if($("verLotes").checked)Lo.lots.forEach(l=>{const f=l.kind==="verde"?cv("--green"):l.kind==="inst"?cv("--inst"):l.adj||l.fundo||l.irr?"#F0C98A":"#F2E3BF";L.polygon(lotPts(l).map(p=>llOf(Lo,p)),{color:"#5c4a24",weight:.6,fillColor:f,fillOpacity:.75}).bindTooltip(l.kind==="lot"?`Q${l.quadra} L${l.lote} · ${fmt(lotArea(l),1)} m²`:l.kind==="verde"?"Área verde":instNome()).addTo(mapG)});
   const toLLp=p=>{const q=toLL(Lo.G.origin,p);return[q[1],q[0]]};
   (Lo.G.faixas||[]).forEach(f=>{const P=f.pts;for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1,nx=-dy/d*f.w,ny=dx/d*f.w;
       L.polygon([[a[0]+nx,a[1]+ny],[b[0]+nx,b[1]+ny],[b[0]-nx,b[1]-ny],[a[0]-nx,a[1]-ny]].map(toLLp),{stroke:false,fillColor:"#ff9500",fillOpacity:.28,interactive:false}).addTo(mapG)}
@@ -1285,6 +1294,7 @@ async function comparar(){if(!LAST||!LAST.opt)return;const G=LAST.G,fi=LAST.fi,b
   out.innerHTML=`<table><thead><tr><th>Lote padrão</th><th>Área</th><th>Lotes</th><th>Padrão + ajustados</th><th>Área vendável</th><th></th></tr></thead><tbody>${rows.map((r,i)=>`<tr${r.n===mx?' style="font-weight:700"':''}><td>${fmt(r.T,1)} × ${fmt(r.D,1)} m</td><td>${fmt(r.a)} m²</td><td>${fmt(r.n)}</td><td>${fmt(r.n-r.adj)} + ${fmt(r.adj)}</td><td>${fmt(r.pct,1)}%</td><td><button type="button" class="btn" data-usar="${i}">Usar</button></td></tr>`).join("")}</tbody></table><p class="hint">Em negrito, o tamanho com mais lotes. Lotes ajustados são os menores (até o mínimo da lei) ou com fundo maior, nos cantos da gleba.</p>`;
   out.querySelectorAll("[data-usar]").forEach(b=>b.addEventListener("click",()=>{const r=rows[+b.dataset.usar];$("fr").value=r.T;$("pr").value=r.D;$("qlarg").value=2*r.D;$("fmax").value=r.D+5;render();$("stats").scrollIntoView({behavior:"smooth",block:"center"})}))}
 $("btnComparar").addEventListener("click",comparar);
+["instUso","instCor","instUsoOutro"].forEach(id=>$(id).addEventListener("input",()=>{aplicarInst();saveState()}));
 $("nomesLados").addEventListener("input",e=>{const t=e.target.closest("[data-lado]");if(!t||!gleba)return;gleba.nomesLados=gleba.nomesLados||[];gleba.nomesLados[+t.dataset.lado]=t.value;e.stopPropagation()});
 $("nomesLados").addEventListener("change",e=>{if(!e.target.closest("[data-lado]"))return;e.stopPropagation();fillLados();saveState();render()});
 $("checks").addEventListener("click",e=>{const b=e.target.closest("[data-ir]");if(!b)return;const el=$(b.dataset.ir);if(!el)return;if(el.type==="checkbox"&&!el.checked){el.checked=true;render()}const lb=el.closest("label")||el;lb.scrollIntoView({behavior:"smooth",block:"center"});lb.classList.add("piscar");setTimeout(()=>lb.classList.remove("piscar"),2200);if(el.focus)el.focus({preventScroll:true})});
@@ -1304,7 +1314,7 @@ if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;ap
 else{applyPerfil(true);showGleba();setModo("rect");$("qlarg").value=2*v("pr")}
 if(S&&!store("lot-quadra-v2")){if(v("qlarg")>2*v("pr")+0.01)$("qlarg").value=+(2*v("pr")).toFixed(2);if(v("fmax")>v("pr")+5)$("fmax").value=v("pr")+5;store("lot-quadra-v2",1)}
 if(gleba&&!store("lot-zona-auto-v2")){zonaAuto();store("lot-zona-auto-v2",1)}else if(gleba&&!$("zonaWrap").hidden)zonaAuto();
-setTipo(tipo,false);render();
+aplicarInst();setTipo(tipo,false);render();
 })();
 </script>
 </html>
