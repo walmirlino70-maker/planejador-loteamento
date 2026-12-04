@@ -1583,13 +1583,15 @@ async function initMap(fit){
     map.on("click",e=>{if(DRAW.tipo)addDrawPt([e.latlng.lng,e.latlng.lat])});map.on("dblclick",e=>{if(DRAW.tipo){finishDraw()}});return true})();if(!(await mapInit))return;fit=true}
   setTimeout(()=>map.invalidateSize(),50);updateMap(fit);drawOsm()}
 /* sobras: partes livres da gleba sem lote, rua ou área verde (miolo da quadra, pontas), em retângulos para o mapa */
-function sobrasRects(L){const st=Math.max(2,Math.sqrt(L.polyA/40000));const out=[];const open=new Map();
+function sobrasRects(L){const st=Math.max(2,Math.sqrt(L.polyA/40000));const out=[];const open=new Map();const usadas=[].concat(L.infraExtra||[],L.instJExtra||[],L.verdeExtra||[]);
   const near=(x,y,P,w)=>{for(let i=0;i<P.length-1;i++)if(ptSeg(x,y,P[i],P[i+1])<w)return true;return false};
   const livre=(x,y)=>{if(!pip(x,y,L.P))return false;if(L.Vcut!=null&&y>=L.Vcut)return false;
     for(const Q of L.excl)if(pip(x,y,Q))return false;for(const I of (L.infraP||[]))if(pip(x,y,I.Q))return false;for(const Q of L.restr)if(pip(x,y,Q))return false;for(const Q of L.verdeP)if(pip(x,y,Q))return false;
     if(L.app>0)for(const l of L.lines)if(near(x,y,l,L.app))return false;for(const f of L.fx)if(near(x,y,f.pts,f.w))return false;
     for(const c of L.streets)if(x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h)return false;
-    for(const l of L.lots){if(x<l.x||x>l.x+l.w||y<l.y||y>l.y+l.h)continue;if(!l.poly||pip(x,y,l.poly))return false}return true};
+    for(const l of L.lots){if(x<l.x||x>l.x+l.w||y<l.y||y>l.y+l.h)continue;if(!l.poly||pip(x,y,l.poly)||(l.parts&&l.parts.some(Q=>pip(x,y,Q))))return false}
+    /* sobras já usadas numa junção (lazer, verde, infraestrutura) não são sobra de novo */
+    for(const r of usadas)if(x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)return false;return true};
   for(let y=L.bminY;y<L.maxV;y+=st){const runs=[];let x0=null;for(let x=L.minU;x<=L.maxU+st;x+=st){const ok=x<=L.maxU&&livre(x+st/2,y+st/2);if(ok&&x0===null)x0=x;if(!ok&&x0!==null){runs.push(x0+"|"+x);x0=null}}
     const seen=new Set(runs);for(const[k,r]of open)if(!seen.has(k)){out.push(r);open.delete(k)}
     for(const k of runs){if(open.has(k))open.get(k).h+=st;else{const[a,b]=k.split("|").map(Number);open.set(k,{x:a,y,w:b-a,h:st})}}}
@@ -1649,7 +1651,7 @@ function aplicarJuntas(L){L.juntInfo=[];if(!JUNT.length)return;const toca=(a,b,e
       const pcs=lots.map(l=>({x:l.x,y:l.y,w:l.w,h:l.h})).concat(cells);info.acesso=L.streets.some(c=>pcs.some(r=>r.x<=c.x+c.w+1&&c.x<=r.x+r.w+1&&r.y<=c.y+c.h+1&&c.y<=r.y+r.h+1));
       let sx=0,sy=0,sa=0;pcs.forEach(r=>{const a=r.w*r.h;sx+=(r.x+r.w/2)*a;sy+=(r.y+r.h/2)*a;sa+=a});info.c=sa?[sx/sa,sy/sa]:null}
     else{const kind=J.como==="inst"?"inst":"verde";let add=0;lots.forEach(l=>{if(l.kind===kind)return;tira(l);l.kind=kind;l.junta=J.id;add+=lotArea(l)});add+=sobA;
-      if(kind==="inst"){L.instA+=add;L.instExtra=(L.instExtra||[]).concat(cells);if(L.instGrupos&&L.instGrupos.length){const g=L.instGrupos.reduce((m,x)=>x.A>m.A?x:m);g.A+=add}else{const B=bb([].concat(...lots.map(lotPts),...cells.map(r=>[[r.x,r.y],[r.x+r.w,r.y+r.h]])));L.instGrupos=[{A:L.instA,c:[B.x+B.w/2,B.y+B.h/2],lots}]}}
+      if(kind==="inst"){L.instA+=add;L.instExtra=(L.instExtra||[]).concat(cells);L.instJExtra=(L.instJExtra||[]).concat(cells);if(L.instGrupos&&L.instGrupos.length){const g=L.instGrupos.reduce((m,x)=>x.A>m.A?x:m);g.A+=add}else{const B=bb([].concat(...lots.map(lotPts),...cells.map(r=>[[r.x,r.y],[r.x+r.w,r.y+r.h]])));L.instGrupos=[{A:L.instA,c:[B.x+B.w/2,B.y+B.h/2],lots}]}}
       else{L.verdeA+=add;L.verdeJunt=(L.verdeJunt||0)+add;L.verdeExtra=(L.verdeExtra||[]).concat(cells)}
       L.remA=Math.max(0,L.remA-sobA);info.ok=true;info.A=add}});
   const real=L.lots.filter(l=>l.kind==="lot");L.nLots=real.length;L.lotA=real.reduce((a,l)=>a+lotArea(l),0)}
@@ -1662,7 +1664,7 @@ function juntaAoInst(L){const inst=L.lots.filter(l=>l.kind==="inst");if(!inst.le
     while(mudou){mudou=false;pend=pend.filter(c=>{const hit=c.cells.some(([x,y])=>gr.some(g=>toca({x,y,w:st,h:st},g,st*0.6)));if(!hit)return true;
       c.cells.forEach(([x,y])=>{const r={x,y,w:st,h:st};ext.push(r);gr.push(r)});sobJ+=c.A;mudou=true;return false})}}
   if(!nJ&&!sobJ)return;
-  L.instExtra=ext;L.instJunt={nLotes:nJ,lotA:lotJ,sobA:sobJ};L.instA+=lotJ+sobJ;L.remA=Math.max(0,L.remA-sobJ);
+  L.instExtra=(L.instExtra||[]).concat(ext);L.instJunt={nLotes:nJ,lotA:lotJ,sobA:sobJ};L.instA+=lotJ+sobJ;L.remA=Math.max(0,L.remA-sobJ);
   const real=L.lots.filter(l=>l.kind==="lot");L.nLots=real.length;L.lotA=real.reduce((a,l)=>a+lotArea(l),0);
   if(L.instGrupos&&L.instGrupos.length){const g=L.instGrupos.reduce((m,x)=>x.A>m.A?x:m);g.A+=lotJ+sobJ}}
 window.__sobras=sobrasRects;
