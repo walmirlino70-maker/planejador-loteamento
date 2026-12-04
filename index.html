@@ -416,7 +416,7 @@ const FEDERAL={id:"federal",nome:"Lei 6.766/79 (mínimos federais)",tipo:"loteam
     {tema:"Registro",exigencia:"Registrar no Cartório de Imóveis em até 180 dias da aprovação.",artigo:"art. 18"},
     {tema:"Venda",exigencia:"Vender lotes só após o registro do loteamento.",artigo:"art. 37"}
   ]};
-const AQUIDAUANA={id:"aquidauana-lc132",nome:"Aquidauana/MS · LC 132/2026 (ZUT)",tipo:"condominio",
+const AQUIDAUANA={id:"aquidauana-lc132",nome:"Aquidauana/MS · LC 132/2026 (ZUT)",tipo:"condominio",qmaxSuposto:true,
   params:{minA:450,minF:12,rua:10,qmax:200,pv:10,pi:5,app:30,pista:7,calc:1.5},piNome:"Lazer",appConta:false,
   zonas:[{nome:"ZUT-1 (até 2 km do marco)",minA:300,minF:10},{nome:"ZUT-2 (2 a 4 km)",minA:450,minF:12},{nome:"ZUT-3 (4 a 6 km)",minA:600,minF:12},{nome:"ZUT-4 (6 a 8 km)",minA:800,minF:12},{nome:"ZUT-5 (8 a 16 km)",minA:1000,minF:12}],
   zonaPadrao:1,
@@ -445,7 +445,17 @@ const AQUIDAUANA={id:"aquidauana-lc132",nome:"Aquidauana/MS · LC 132/2026 (ZUT)
   ]};
 const TIPOS={res:{fr:12,pr:30},his:{fr:8,pr:20},com:{fr:15,pr:30},cha:{fr:30,pr:70}};
 let perfis=[FEDERAL,AQUIDAUANA];
-const userPerfis=store("lot-perfis");if(Array.isArray(userPerfis))perfis=perfis.concat(userPerfis.filter(p=>p&&p.id&&p.params));
+/* zonas da lei: lê a tabela "ZONA-n ... área mínima de X m² e testada mínima de Y m"; a LC 132/2026 de Aquidauana (ZUT) usa o perfil pronto */
+function enriquecerPerfil(pf,t){t=t||"";
+  if(!pf.zonas||!pf.zonas.length){const re=/\b(ZUT|ZR|ZEIS|ZEU|ZE|ZC|ZM|Zona)\s*[-–]?\s*(\d{1,2})\b\s*[:–-]?[^\n]{0,80}?área mínima de\s*([\d.,]+)\s*m(?:²|2)[^\n]{0,60}?testada mínima de\s*([\d.,]+)\s*m/gi;let m;const zs=[];
+    while((m=re.exec(t))){const nome=m[1].toUpperCase()+"-"+m[2];if(!zs.some(z=>z.nome.startsWith(nome)))zs.push({nome,minA:numOr(m[3]),minF:numOr(m[4])})}
+    if(zs.length>=2)pf.zonas=zs.filter(z=>z.minA>0)}
+  const aq=/aquidauana/i.test(pf.nome+" "+t.slice(0,20000))&&(/ZUT/i.test(t)||(pf.zonas||[]).some(z=>/ZUT/i.test(z.nome))||/LC 13[12]|N\.?\s*º?\s*13[12]\/2026/i.test(pf.nome));
+  if(aq){pf.nome=String(pf.nome).replace(/LEI COMPLEMENTAR N\.?\s*[º°o]?\s*13[12]\/2026/i,"LC 131 e 132/2026 (ZUT)");pf.zonas=AQUIDAUANA.zonas.map(z=>Object.assign({},z));pf.marcos=AQUIDAUANA.marcos;pf.zonaPadrao=1;pf.qmaxSuposto=true;pf.tipo="condominio";pf.piNome="Lazer";
+    pf.params=Object.assign({},pf.params,{minA:450,minF:12,rua:10,pista:7,calc:1.5,pv:10,pi:5});if(pf.params.qmax==null)pf.params.qmax=200;
+    pf.notas=(pf.notas||[]).filter(n=>!/LC 132\/2026 reconhecida/.test(n));pf.notas.unshift("LC 132/2026 de Aquidauana reconhecida: lote mínimo por ZUT (ZUT-1 300 m² e 10 m; ZUT-2 450 m² e 12 m; ZUT-3 600 m²; ZUT-4 800 m²; ZUT-5 1.000 m²), vias de 10 m (pista 7 m + calçadas 1,50 m), 10% de área verde e 5% de lazer. A lei não fixa tamanho máximo de quadra.")}
+  return pf}
+const userPerfis=store("lot-perfis");if(Array.isArray(userPerfis))perfis=perfis.concat(userPerfis.filter(p=>p&&p.id&&p.params).map(p=>enriquecerPerfil(p,"")));
 
 /* ---------- Estado ---------- */
 let modo="rect", tipo="res", gleba=null; // gleba = {nome, ll:[[lon,lat]..], lines:[[[lon,lat]..]], restr:[[[lon,lat]..]], origin}
@@ -754,7 +764,9 @@ function render(){
   const okV=L.verdeA>=L.needV-1,okI=L.instA>=L.needI-1;res.verde=okV&&okI?"ok":"warn";
   add(okV?"ok":"warn",`Área verde: ${pct(L.verdeA,t)} da gleba (pedido ${fmt(v("pv"),1)}%).`);
   add(okI?"ok":"warn",`${piNome}: ${pct(L.instA,t)} da gleba (pedido ${fmt(v("pi"),1)}%).`);
-  add(VIOL.some(x=>x.id==="qlen")?"bad":"ok",`Quadras com ${fmt(L.B,1)} m de comprimento${v("qmax")?` (máximo da lei: ${fmt(v("qmax"))} m)`:""}.`);
+  add(VIOL.some(x=>x.id==="qlen")?"bad":"ok",`Quadras com ${fmt(L.B,1)} m de comprimento${v("qmax")?(perfilAtual().qmaxSuposto?` (a lei não fixa máximo; referência usada: ${fmt(v("qmax"))} m, confirme na prefeitura)`:` (máximo da lei: ${fmt(v("qmax"))} m)`):""}.`);
+  {const ql=v("qlarg"),q2=2*v("pr");if(ql>q2+0.01)add("warn",`Quadras com ${fmt(ql,1)} m de largura, maior que 2 × o fundo do lote (${fmt(q2,1)} m). A sobra no meio da quadra faz os lotes ganharem fundo maior. Clique em "Largura ideal da quadra" para voltar a ${fmt(q2,1)} m.`);
+    else add("ok",`Quadras com ${fmt(ql,1)} m de largura: duas fileiras de lotes de ${fmt(v("pr"),1)} m de fundo, costas com costas.`)}
   add("ok",`Área verde em um bloco só, no fundo da gleba${L.stripA>0?` (${fmt(L.stripA)} m²)`:""}${L.verdeFixA>0?", somada à reserva marcada":""}. Não há área verde picada entre os lotes.`);
   if(L.verdeFixA>0&&L.stripPoly){const enc=L.verdeP.some(Q=>Q.some(q=>q[1]>=L.Vcut-3));add(enc?"ok":"warn",enc?"A área verde do loteamento fica encostada na reserva marcada, formando um bloco só.":"A reserva marcada fica longe do bloco de área verde. Se quiser juntar, troque o lado de acesso ou desenhe a reserva de novo.")}
   if(L.instPos!=="fundo"&&L.instA>0)add("warn",`${piNome} na entrada, junto à portaria (${fmt(L.instA)} m²). A faixa não edificável da rodovia não pode ter construção, nem a portaria: use-a para acesso, estacionamento ou paisagismo, e construa a portaria logo depois dela.`);
@@ -960,7 +972,7 @@ async function analisar(){
       st.textContent=msg+" Usei a leitura automática.";j=null}
     finally{$("btnParar").hidden=true;$("btnAnalisar").disabled=false}}
   if(!j){j=regexAnalise(t);if(!sample)st.textContent="Claude não está disponível aqui (por exemplo, link público). Usei a leitura automática."}
-  const pf=perfilFromJson(j,origem);perfis.push(pf);store("lot-perfis",perfis.filter(p=>p.id.startsWith("u-")).slice(-8));
+  const pf=enriquecerPerfil(perfilFromJson(j,origem),t);perfis.push(pf);store("lot-perfis",perfis.filter(p=>p.id.startsWith("u-")).slice(-8));
   fillPerfis(pf.id);applyPerfil(true);render();
   st.textContent=(st.textContent&&!/Claude está lendo/.test(st.textContent)?st.textContent+" ":"")+`Pronto: ${pf.requisitos.length} exigências e ${Object.keys(pf.params).length} parâmetros aplicados no perfil "${pf.nome}".`;
   document.getElementById("hLei").scrollIntoView({behavior:"smooth",block:"start"});
@@ -1263,7 +1275,8 @@ const S=store("lot-estado");const g=store("lot-gleba");if(g&&Array.isArray(g.ll)
 if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.fundo===false)$("fundo").checked=false;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
   showGleba();if(S.frente)$("frente").value=S.frente;setModo(S.modo==="kml"&&gleba?"kml":"rect")}
 else{applyPerfil(true);showGleba();setModo("rect");$("qlarg").value=2*v("pr")}
-if(gleba&&!store("lot-zona-auto-v1")){zonaAuto();store("lot-zona-auto-v1",1)}else if(gleba&&!$("zonaWrap").hidden)zonaAuto();
+if(S&&!store("lot-quadra-v2")){if(v("qlarg")>2*v("pr")+0.01)$("qlarg").value=+(2*v("pr")).toFixed(2);if(v("fmax")>v("pr")+5)$("fmax").value=v("pr")+5;store("lot-quadra-v2",1)}
+if(gleba&&!store("lot-zona-auto-v2")){zonaAuto();store("lot-zona-auto-v2",1)}else if(gleba&&!$("zonaWrap").hidden)zonaAuto();
 setTipo(tipo,false);render();
 })();
 </script>
