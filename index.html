@@ -35,6 +35,7 @@ header p{margin:6px 0 0;color:var(--muted);max-width:75ch}
 .grid{display:grid;grid-template-columns:350px minmax(0,1fr);gap:24px;align-items:start}
 @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
 .projbar{display:flex;flex-direction:column;gap:10px;margin-bottom:18px}.projbar .top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}.projbar .nm{font:600 15px var(--body)}.projbar .acts{display:flex;flex-wrap:wrap;gap:8px}.projbar .box{border:1px solid var(--line);border-radius:6px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.projbar .box input{flex:1 1 220px;min-width:0}.projbar table{width:100%;border-collapse:collapse;font-size:13px}.projbar td,.projbar th{padding:6px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:middle}.projbar td.b{white-space:nowrap;text-align:right}.projbar td.b .btn{padding:4px 8px;font-size:12px;margin-left:4px}.btn.perigo{border-color:#b3261e;color:#b3261e}
+.carregado{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:8px;padding:8px 10px;border-radius:6px;background:var(--accent-soft);font-size:13px}.carregado b{color:var(--accent)}.carregado .btn{padding:3px 8px;font-size:12px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;min-width:0}
 form.panel{display:flex;flex-direction:column;gap:20px}
 fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;min-width:0}
@@ -166,6 +167,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           <label class="drop" id="dropKml">Escolha ou arraste o arquivo da área (.kmz ou .kml)
             <input type="file" id="fileKml" accept=".kmz,.kml,application/vnd.google-earth.kmz,application/vnd.google-earth.kml+xml">
           </label>
+          <div class="carregado" id="okKml" hidden></div>
           <div class="glebaInfo" id="glebaInfo"></div>
           <label style="margin-top:8px">Lado com acesso (via existente)<select id="frente"></select></label>
           <details id="nomesWrap" class="nomes"><summary>Nomes dos lados (confrontantes, estradas, rios)</summary><p class="hint">Os nomes achados no mapa (estrada, ferrovia, rio) vêm preenchidos em cinza. Digite o nome do vizinho ou da via de cada lado, como está na matrícula.</p><div id="nomesLados"></div></details>
@@ -337,6 +339,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <label class="drop" id="dropLei">PDF ou .txt da lei
           <input type="file" id="fileLei" accept=".pdf,.txt,application/pdf,text/plain">
         </label>
+        <div class="carregado" id="okLei" hidden></div>
         <label style="margin-top:10px">Ou cole o texto aqui<textarea id="textoLei" placeholder="Art. 1º ..."></textarea></label>
         <div class="actions" style="margin-top:10px">
           <button type="button" class="btn primary" id="btnAnalisar">Analisar lei</button>
@@ -360,6 +363,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <label class="drop" id="dropMat">PDF, foto ou .txt da matrícula
           <input type="file" id="fileMat" accept=".pdf,.txt,image/*,application/pdf,text/plain">
         </label>
+        <div class="carregado" id="okMat" hidden></div>
         <label style="margin-top:10px">Ou cole o texto aqui<textarea id="textoMat" placeholder="MATRÍCULA Nº ..."></textarea></label>
         <div class="actions" style="margin-top:10px"><button type="button" class="btn primary" id="btnMat">Ler matrícula</button></div>
         <p class="status" id="matStatus" aria-live="polite"></p>
@@ -1110,7 +1114,7 @@ function showGleba(){
   $("frente").value=prev==="auto"||!prev?"auto":(edges[prev]!=null?prev:"auto");
 }
 async function onKmlFile(file){if(!file)return;$("glebaInfo").innerHTML=`<span class="hint">Lendo ${esc(file.name)}…</span>`;
-  try{gleba=await readKml(file);recuperarGleba();$("frente").value="";showGleba();setModo("kml");initMap(true);buscarEntorno();
+  try{gleba=await readKml(file);gleba.arquivo=file.name;recuperarGleba();$("frente").value="";showGleba();setModo("kml");initMap(true);buscarEntorno();
     if(gleba.municipio&&/aquidauana/i.test(gleba.municipio)&&$("perfil").value==="federal"){$("perfil").value=AQUIDAUANA.id;applyPerfil(true)}
     else zonaAuto();
     render()}
@@ -1127,7 +1131,7 @@ async function readPdf(file,onp){
   for(let i=1;i<=pdf.numPages;i++){const pg=await pdf.getPage(i);const tc=await pg.getTextContent();let s="",lastY=null;for(const it of tc.items){if(lastY!==null&&Math.abs(it.transform[5]-lastY)>2)s+="\n";s+=it.str;lastY=it.transform[5]}if(s.trim().length<300)vazias++;out.push(s);onp&&onp(i,pdf.numPages)}
   return{texto:out.join("\n"),paginas:pdf.numPages,vazias}
 }
-async function onLeiFile(file){if(!file)return;const st=$("leiStatus");st.className="status";
+async function onLeiFile(file){if(!file)return;store("lot-lei-arquivo",file.name);const st=$("leiStatus");st.className="status";
   try{if(/\.pdf$/i.test(file.name)||file.type==="application/pdf"){st.textContent="Lendo o PDF…";const r=await readPdf(file,(i,n)=>st.textContent=`Lendo o PDF: página ${i} de ${n}`);leiTexto=limpar(r.texto);
       st.textContent=`PDF lido: ${r.paginas} páginas, ${fmt(leiTexto.length)} caracteres de texto.`+(r.vazias?` ${r.vazias} páginas são imagem (mapas ou digitalização) e não têm texto legível.`:"");
       if(leiTexto.length<500){st.className="status err";st.textContent="Este PDF parece ser só imagem (digitalizado). Copie o texto da lei de outra fonte e cole no campo abaixo."}}
@@ -1212,7 +1216,7 @@ async function analisar(){
 }
 
 /* ---------- Matrícula ---------- */
-let MAT=store("lot-mat")||null,matTexto="",matImgs=null;
+let MAT=store("lot-mat")||null,matTexto="",matImgs=null,matArquivo="";
 function numBR(s){s=String(s).trim().replace(/\s/g,"");if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");else if((s.match(/\./g)||[]).length>1)s=s.replace(/\./g,"");const x=parseFloat(s);return isFinite(x)?x:null}
 function utmInv(E,N,zone,south){const a=6378137,f=1/298.257222101,k0=0.9996,e2=f*(2-f),ep2=e2/(1-e2),e1=(1-Math.sqrt(1-e2))/(1+Math.sqrt(1-e2));
   const x=E-500000,y=south?N-1e7:N;const mu=y/k0/(a*(1-e2/4-3*e2*e2/64-5*e2**3/256));
@@ -1274,12 +1278,14 @@ async function pdfCanvases(file,max,onp){if(!window.pdfjsWorker)await loadScript
 async function imgCanvas(file){const bmp=await createImageBitmap(file);const sc=Math.min(1,2200/bmp.width);const c=document.createElement("canvas");c.width=Math.round(bmp.width*sc);c.height=Math.round(bmp.height*sc);c.getContext("2d").drawImage(bmp,0,0,c.width,c.height);return c}
 const toJpeg=c=>new Promise(r=>c.toBlob(r,"image/jpeg",0.85));
 async function ocr(canvases,onp){if(!window.Tesseract)await loadScript(LIB.tess);const w=await Tesseract.createWorker("por");let t="";for(let i=0;i<canvases.length;i++){onp&&onp(i+1,canvases.length);const r=await w.recognize(canvases[i]);t+=r.data.text+"\n"}await w.terminate();return t}
-async function onMatFile(file){if(!file)return;const st=$("matStatus");st.className="status";matTexto="";matImgs=null;
+async function onMatFile(file){if(!file)return;matArquivo=file.name;const st=$("matStatus");st.className="status";matTexto="";matImgs=null;
   try{if(/\.pdf$/i.test(file.name)||file.type==="application/pdf"){st.textContent="Lendo o PDF…";const r=await readPdf(file,(i,n)=>st.textContent=`Lendo página ${i} de ${n}…`);
       if(r.vazias<r.paginas){matTexto=r.texto;st.textContent=`PDF lido: ${r.paginas} página(s). Clique em Ler matrícula.`}
       else{matImgs={file,tipo:"pdf"};st.textContent=`PDF escaneado, sem texto (${r.paginas} página(s)). ${sample?"Claude vai ler as imagens.":"Vou reconhecer o texto da imagem (OCR), o que pode levar alguns minutos."} Clique em Ler matrícula.`}}
     else if(/^image\//.test(file.type)){matImgs={file,tipo:"img"};st.textContent="Foto carregada. Clique em Ler matrícula."}
-    else{matTexto=await file.text();st.textContent="Texto carregado. Clique em Ler matrícula."}}
+    else{matTexto=await file.text();st.textContent="Texto carregado. Clique em Ler matrícula."}
+    /* o texto do arquivo novo substitui o da caixa, e a leitura começa sozinha */
+    $("textoMat").value=matTexto?matTexto.slice(0,120000):"";st.textContent=st.textContent.replace(/ ?Clique em Ler matrícula\./,"")+" Lendo a matrícula…";await lerMatricula()}
   catch(e){st.className="status err";st.textContent="Não consegui ler o arquivo: "+(e.message||e)}}
 async function lerMatricula(){const st=$("matStatus");st.className="status";let txt=($("textoMat").value||"").trim()||matTexto;let j=null,origem="leitura automática";
   const caps=sample?await sample.limits().catch(()=>null):null;$("btnMat").disabled=true;
@@ -1301,7 +1307,7 @@ function coordsToLL(cs,fuso){const z=fuso||(gleba?Math.floor((gleba.origin.lon0+
     if(lat!=null&&lon!=null&&Math.abs(lat)<=90&&Math.abs(lon)<=180)out.push([lon,lat]);else if(e!=null&&n!=null&&e>100000&&e<900000&&n>1e6&&n<1e7)out.push(utmInv(e,n,z,true))}
   if(out.length>3){const a=out[0],b=out[out.length-1];if(Math.abs(a[0]-b[0])<1e-7&&Math.abs(a[1]-b[1])<1e-7)out.pop()}return out.length>=3?out:null}
 function aplicarMat(j,origem){j=j||{};j.reserva_legal=j.reserva_legal||{};const rl=j.reserva_legal;
-  MAT={j,origem,rlLL:rl.existe?coordsToLL(rl.coordenadas,numOr(rl.fuso_utm)):null,usarRL:true};store("lot-mat",MAT);render()}
+  MAT={j,origem,rlLL:rl.existe?coordsToLL(rl.coordenadas,numOr(rl.fuso_utm)):null,usarRL:true,arquivo:matArquivo||"texto colado",texto:String($("textoMat").value||matTexto||"").slice(0,120000),em:Date.now()};store("lot-mat",MAT);render()}
 function rlDentro(){if(!MAT||!MAT.rlLL||!gleba)return null;const o=gleba.origin,R=MAT.rlLL.map(p=>toXY(o,p)),P=gleba.ll.map(p=>toXY(o,p));const A=Math.abs(areaPoly(R));
   let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;R.forEach(p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1])});
   const st=Math.max(0.5,Math.sqrt((x1-x0)*(y1-y0)/20000));let a=0,b=0;for(let y=y0+st/2;y<y1;y+=st)for(let x=x0+st/2;x<x1;x+=st){if(!pip(x,y,R))continue;a++;if(pip(x,y,P))b++}return{area:A,dentro:a?A*b/a:0}}
@@ -1535,12 +1541,20 @@ $("nomesLados").addEventListener("input",e=>{const t=e.target.closest("[data-lad
 $("nomesLados").addEventListener("change",e=>{if(!e.target.closest("[data-lado]"))return;e.stopPropagation();fillLados();saveState();lembrarGleba();render()});
 $("checks").addEventListener("click",e=>{const b=e.target.closest("[data-ir]");if(!b)return;const el=$(b.dataset.ir);if(!el)return;if(el.type==="checkbox"&&!el.checked){el.checked=true;render()}const lb=el.closest("label")||el;lb.scrollIntoView({behavior:"smooth",block:"center"});lb.classList.add("piscar");setTimeout(()=>lb.classList.remove("piscar"),2200);if(el.focus)el.focus({preventScroll:true})});
 $("btnLargIdeal").addEventListener("click",()=>{$("qlarg").value=+(2*v("pr")).toFixed(2);render()});
-$("btnMat").addEventListener("click",lerMatricula);$("verLotes").addEventListener("change",()=>updateMap(false));$("verM2").addEventListener("change",e=>{e.stopPropagation();saveState();updateMap(false);draw(LAST)});$("fileMat").addEventListener("change",e=>onMatFile(e.target.files[0]));
+$("btnMat").addEventListener("click",lerMatricula);$("textoLei").addEventListener("input",()=>{saveState();mostrarCarregados()});$("verLotes").addEventListener("change",()=>updateMap(false));$("verM2").addEventListener("change",e=>{e.stopPropagation();saveState();updateMap(false);draw(LAST)});$("fileMat").addEventListener("change",e=>onMatFile(e.target.files[0]));
 $("btnAnalisar").addEventListener("click",analisar);$("btnEntorno").addEventListener("click",buscarEntorno);$("usarOsm").addEventListener("change",()=>{showGleba();render()});$("btnParar").addEventListener("click",()=>ctl&&ctl.abort());
 $("btnZip").addEventListener("click",()=>exportZip().catch(e=>$("toast").textContent="Erro ao gerar o .zip: "+(e.message||e)));
 $("btnCsv").addEventListener("click",()=>LAST&&salvar("lotes.csv",makeCsv(LAST)));
 $("copy").addEventListener("click",()=>{const t=window.__resumo||"";try{navigator.clipboard.writeText(t).then(()=>$("toast").textContent="Resumo copiado",()=>$("toast").textContent="Não foi possível copiar")}catch(e){$("toast").textContent="Não foi possível copiar"}});
-const _render=render;render=function(){_render();try{renderMat()}catch(e){}const L=LAST,t=L.baseA;window.__resumo=`Gleba: ${L.G.nome} (${fmt(t/10000,2)} ha)\nLei: ${perfilAtual().nome}\nLotes: ${L.nLots} em ${L.nQuadras} quadras, ${fmt(L.fe,2)} × ${fmt(L.p,1)} m (${fmt(L.lotSize,1)} m²)\nÁrea vendável: ${fmt(L.lotA)} m² (${pct(L.lotA,t)})\nSistema viário: ${fmt(L.viaA)} m² (${pct(L.viaA,t)})\nÁrea verde: ${fmt(L.verdeA)} m² (${pct(L.verdeA,t)})\n${perfilAtual().piNome||"Institucional"}: ${fmt(L.instA)} m² (${pct(L.instA,t)})\nAPP: ${fmt(L.appA)} m² (${pct(L.appA,t)})${L.faixaA>0?`\nFaixas não edificáveis: ${fmt(L.faixaA)} m² (${pct(L.faixaA,t)})`:""}${L.exclA>0?`\nFora do loteamento: ${fmt(L.exclA)} m² (gleba total ${fmt(L.polyA)} m²)`:""}`};
+function mostrarCarregados(){const dt=t=>t?" em "+new Date(t).toLocaleDateString("pt-BR"):"";
+  const k=$("okKml");if(gleba&&modo==="kml"){k.hidden=false;k.innerHTML=`<span><b>✓ Carregado:</b> ${esc(gleba.arquivo||gleba.nome||"arquivo da gleba")} · salvo neste navegador. Para trocar, escolha outro arquivo acima.</span><button type="button" class="btn" data-rm="kml">Remover</button>`}else k.hidden=true;
+  const tl=$("textoLei").value;const l=$("okLei");if(tl){const nm=store("lot-lei-arquivo");l.hidden=false;l.innerHTML=`<span><b>✓ Lei carregada:</b> ${esc(nm||"texto colado")} (${fmt(tl.length)} caracteres) · salva neste navegador. Perfil em uso: ${esc(($("perfil").selectedOptions[0]||{}).text||"")}.</span><button type="button" class="btn" data-rm="lei">Remover</button>`}else l.hidden=true;
+  const m=$("okMat");if(MAT&&MAT.j){m.hidden=false;m.innerHTML=`<span><b>✓ Matrícula lida:</b> ${esc(MAT.arquivo||"matrícula")}${MAT.j.matricula?" · nº "+esc(MAT.j.matricula):""} · salva neste navegador. O resultado está logo abaixo, em "O que a matrícula diz".</span><button type="button" class="btn" data-rm="mat">Remover</button>`}else m.hidden=true}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!b)return;const t=b.dataset.rm;
+  if(t==="kml"){gleba=null;try{localStorage.removeItem("lot-gleba")}catch(_){}$("fileKml").value="";$("glebaInfo").innerHTML="";setModo("rect");showGleba();saveState();render()}
+  else if(t==="lei"){$("textoLei").value="";leiTexto="";$("fileLei").value="";try{localStorage.removeItem("lot-lei-texto");localStorage.removeItem("lot-lei-arquivo")}catch(_){}$("leiStatus").textContent="Texto da lei removido. O perfil de lei escolhido continua valendo; troque em \"Lei aplicada\" se quiser.";saveState();mostrarCarregados()}
+  else if(t==="mat"){MAT=null;matTexto="";matImgs=null;matArquivo="";$("textoMat").value="";$("fileMat").value="";try{localStorage.removeItem("lot-mat")}catch(_){}$("matStatus").textContent="Matrícula removida.";render()}});
+const _render=render;render=function(){_render();try{renderMat()}catch(e){}try{mostrarCarregados()}catch(e){}const L=LAST,t=L.baseA;window.__resumo=`Gleba: ${L.G.nome} (${fmt(t/10000,2)} ha)\nLei: ${perfilAtual().nome}\nLotes: ${L.nLots} em ${L.nQuadras} quadras, ${fmt(L.fe,2)} × ${fmt(L.p,1)} m (${fmt(L.lotSize,1)} m²)\nÁrea vendável: ${fmt(L.lotA)} m² (${pct(L.lotA,t)})\nSistema viário: ${fmt(L.viaA)} m² (${pct(L.viaA,t)})\nÁrea verde: ${fmt(L.verdeA)} m² (${pct(L.verdeA,t)})\n${perfilAtual().piNome||"Institucional"}: ${fmt(L.instA)} m² (${pct(L.instA,t)})\nAPP: ${fmt(L.appA)} m² (${pct(L.appA,t)})${L.faixaA>0?`\nFaixas não edificáveis: ${fmt(L.faixaA)} m² (${pct(L.faixaA,t)})`:""}${L.exclA>0?`\nFora do loteamento: ${fmt(L.exclA)} m² (gleba total ${fmt(L.polyA)} m²)`:""}`};
 
 /* ---------- Projetos salvos ---------- */
 const PJ_KEYS=["lot-estado","lot-gleba","lot-mat","lot-lei-texto"];
@@ -1604,6 +1618,7 @@ if(S&&!store("lot-quadra-v2")){if(v("qlarg")>2*v("pr")+0.01)$("qlarg").value=+(2
 if(gleba&&!store("lot-zona-auto-v2")){zonaAuto();store("lot-zona-auto-v2",1)}else if(gleba&&!$("zonaWrap").hidden)zonaAuto();
 aplicarInst();setTipo(tipo,false);
 {const tl=store("lot-lei-texto");if(typeof tl==="string"&&tl){$("textoLei").value=tl;leiTexto=tl;saveState.lei=tl;const st=$("leiStatus");if(st&&!st.textContent)st.textContent=`Texto da lei guardado deste projeto (${fmt(tl.length)} caracteres). A lei já está aplicada no perfil escolhido.`}}
+if(MAT&&MAT.texto&&!$("textoMat").value)$("textoMat").value=MAT.texto;
 projIniciar();render();
 })();
 </script>
