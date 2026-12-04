@@ -34,6 +34,7 @@ header p{margin:6px 0 0;color:var(--muted);max-width:75ch}
 .tag{font-family:var(--mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--accent)}
 .grid{display:grid;grid-template-columns:350px minmax(0,1fr);gap:24px;align-items:start}
 @media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.projbar{display:flex;flex-direction:column;gap:10px;margin-bottom:18px}.projbar .top{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;justify-content:space-between}.projbar .nm{font:600 15px var(--body)}.projbar .acts{display:flex;flex-wrap:wrap;gap:8px}.projbar .box{border:1px solid var(--line);border-radius:6px;padding:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}.projbar .box input{flex:1 1 220px;min-width:0}.projbar table{width:100%;border-collapse:collapse;font-size:13px}.projbar td,.projbar th{padding:6px 8px;border-top:1px solid var(--line);text-align:left;vertical-align:middle}.projbar td.b{white-space:nowrap;text-align:right}.projbar td.b .btn{padding:4px 8px;font-size:12px;margin-left:4px}.btn.perigo{border-color:#b3261e;color:#b3261e}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:18px;min-width:0}
 form.panel{display:flex;flex-direction:column;gap:20px}
 fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;min-width:0}
@@ -136,6 +137,22 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
     <h1>Planejador de Loteamento</h1>
     <p>Carregue a gleba (KMZ ou KML do Google Earth, SIGEF ou CAR) e a lei do seu município. A ferramenta lê a lei, desenha quadras, lotes e vias dentro do polígono real, calcula as áreas e mostra o que precisa ser atendido. É um estudo preliminar: o projeto oficial exige responsável técnico com ART ou RRT.</p>
   </header>
+  <section class="panel projbar" id="projBar" aria-label="Projeto">
+    <div class="top">
+      <div><span class="hint">Projeto</span> <span class="nm" id="projNome">Sem nome</span> <span class="hint" id="projDica">· gleba, lei, matrícula e escolhas ficam guardadas neste navegador e voltam quando você recarrega a página.</span></div>
+      <div class="acts">
+        <button type="button" class="btn primary" id="btnProjSalvar">Salvar projeto</button>
+        <button type="button" class="btn" id="btnProjAbrir">Meus projetos (<span id="projQtd">0</span>)</button>
+        <button type="button" class="btn" id="btnProjNovo">Novo projeto / Limpar</button>
+        <button type="button" class="btn" id="btnProjExp">Exportar arquivo</button>
+        <label class="btn" style="margin:0">Importar arquivo<input type="file" id="fileProj" accept=".json,application/json" hidden></label>
+      </div>
+    </div>
+    <div class="box" id="projSalvarBox" hidden><label style="flex:1 1 260px;margin:0">Nome do projeto<input type="text" id="projNomeIn" placeholder="Ex.: Sítio Paxixi · Aquidauana ZUT-2"></label><button type="button" class="btn primary" id="btnProjSalvarOk">Salvar</button><button type="button" class="btn" id="btnProjSalvarX">Cancelar</button></div>
+    <div class="box" id="projNovoBox" hidden><span style="flex:1 1 260px">Começar um projeto novo apaga a gleba, a lei, a matrícula e as escolhas da tela. Quer salvar este projeto antes?</span><button type="button" class="btn primary" id="btnNovoSalvar">Salvar e limpar</button><button type="button" class="btn perigo" id="btnNovoLimpar">Limpar sem salvar</button><button type="button" class="btn" id="btnNovoX">Cancelar</button></div>
+    <div id="projLista" hidden></div>
+    <p class="status" id="projMsg" aria-live="polite"></p>
+  </section>
 
   <div class="grid">
     <form class="panel" id="f" autocomplete="off">
@@ -476,7 +493,7 @@ const userPerfis=store("lot-perfis");if(Array.isArray(userPerfis))perfis=perfis.
 let REDIV={};/* lote a lote: chave do lote branco → true (juntar e redividir) / false (desfeito) */
 let modo="rect", tipo="res", gleba=null; // gleba = {nome, ll:[[lon,lat]..], lines:[[[lon,lat]..]], restr:[[[lon,lat]..]], origin}
 const ids=["nLong","instUso","instUsoOutro","instCor","fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","qlarg","fmax","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
-function saveState(){const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,verM2:$("verM2").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
+function saveState(){try{const tl=$("textoLei").value;if(tl!==saveState.lei){saveState.lei=tl;if(tl)store("lot-lei-texto",tl.slice(0,200000));else localStorage.removeItem("lot-lei-texto")}}catch(e){}const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,verM2:$("verM2").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
 
 /* ---------- Geometria ---------- */
 function areaPoly(P){let a=0;for(let i=0,n=P.length;i<n;i++){const p=P[i],q=P[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return a/2}
@@ -1468,15 +1485,69 @@ $("btnCsv").addEventListener("click",()=>LAST&&salvar("lotes.csv",makeCsv(LAST))
 $("copy").addEventListener("click",()=>{const t=window.__resumo||"";try{navigator.clipboard.writeText(t).then(()=>$("toast").textContent="Resumo copiado",()=>$("toast").textContent="Não foi possível copiar")}catch(e){$("toast").textContent="Não foi possível copiar"}});
 const _render=render;render=function(){_render();try{renderMat()}catch(e){}const L=LAST,t=L.baseA;window.__resumo=`Gleba: ${L.G.nome} (${fmt(t/10000,2)} ha)\nLei: ${perfilAtual().nome}\nLotes: ${L.nLots} em ${L.nQuadras} quadras, ${fmt(L.fe,2)} × ${fmt(L.p,1)} m (${fmt(L.lotSize,1)} m²)\nÁrea vendável: ${fmt(L.lotA)} m² (${pct(L.lotA,t)})\nSistema viário: ${fmt(L.viaA)} m² (${pct(L.viaA,t)})\nÁrea verde: ${fmt(L.verdeA)} m² (${pct(L.verdeA,t)})\n${perfilAtual().piNome||"Institucional"}: ${fmt(L.instA)} m² (${pct(L.instA,t)})\nAPP: ${fmt(L.appA)} m² (${pct(L.appA,t)})${L.faixaA>0?`\nFaixas não edificáveis: ${fmt(L.faixaA)} m² (${pct(L.faixaA,t)})`:""}${L.exclA>0?`\nFora do loteamento: ${fmt(L.exclA)} m² (gleba total ${fmt(L.polyA)} m²)`:""}`};
 
+/* ---------- Projetos salvos ---------- */
+const PJ_KEYS=["lot-estado","lot-gleba","lot-mat","lot-lei-texto"];
+function projAtual(){return store("lot-proj-atual")||{id:null,nome:""}}
+function projLista(){const l=store("lot-projetos");return Array.isArray(l)?l:[]}
+function projSnap(){saveState();const S=store("lot-estado")||{};const pid=$("perfil").value;const pf=perfis.find(p=>p.id===pid);
+  return{app:"planejador-loteamento",v:1,salvo:new Date().toISOString(),estado:S,gleba:gleba||null,mat:MAT||null,lei:$("textoLei").value||"",redivMap:REDIV||{},
+    perfil:pf&&String(pf.id).startsWith("u-")?pf:null,mem:gleba&&typeof glebaKey==="function"?((store("lot-glebas-mem")||{})[glebaKey()]||null):null}}
+function projResumo(d){const g=d.gleba,pf=d.perfil;return[g&&g.nome?g.nome:(g?"gleba do KMZ":"retângulo"),pf?pf.nome:(d.estado&&d.estado.perfil||""),d.mat&&d.mat.j&&d.mat.j.matricula?"matrícula "+d.mat.j.matricula:""].filter(Boolean).join(" · ")}
+function projMsg(t,err){const m=$("projMsg");m.className="status"+(err?" err":"");m.textContent=t||""}
+function projGravar(lista){try{localStorage.setItem("lot-projetos",JSON.stringify(lista));return true}catch(e){return false}}
+function projCarregar(d,info){/* grava o projeto como estado atual e recarrega a página */
+  try{PJ_KEYS.forEach(k=>localStorage.removeItem(k));
+    if(d.perfil&&d.perfil.id){const ps=(store("lot-perfis")||[]).filter(p=>p.id!==d.perfil.id);ps.push(d.perfil);store("lot-perfis",ps.slice(-12))}
+    const S=Object.assign({},d.estado||{});if(d.redivMap)S.redivMap=d.redivMap;store("lot-estado",S);if(d.gleba)store("lot-gleba",d.gleba);if(d.mat)store("lot-mat",d.mat);if(d.lei)store("lot-lei-texto",d.lei);
+    if(d.mem&&d.gleba){const m=store("lot-glebas-mem")||{};try{gleba=d.gleba;m[glebaKey()]=Object.assign({},d.mem,{t:Date.now()});store("lot-glebas-mem",m)}catch(e){}}
+    store("lot-quadra-v2",1);store("lot-zona-auto-v2",1);store("lot-proj-atual",info||{id:null,nome:""});store("lot-proj-msg",info&&info.nome?`Projeto "${info.nome}" aberto.`:"Projeto importado.");location.reload()}
+  catch(e){projMsg("Não consegui abrir o projeto: "+(e.message||e),true)}}
+function projSalvar(nome){nome=(nome||"").trim();if(!nome){projMsg("Dê um nome ao projeto.",true);return false}
+  const lista=projLista();const at=projAtual();let p=lista.find(x=>x.nome.toLowerCase()===nome.toLowerCase())||(at.id&&at.nome===nome?lista.find(x=>x.id===at.id):null);
+  const dados=projSnap();if(p){p.dados=dados;p.t=Date.now();p.nome=nome}else{p={id:"p"+Date.now().toString(36),nome,t:Date.now(),dados};lista.unshift(p)}
+  if(!projGravar(lista)){projMsg("O navegador não tem espaço para guardar mais um projeto. Exclua um projeto antigo ou use Exportar arquivo.",true);return false}
+  store("lot-proj-atual",{id:p.id,nome:p.nome});projUI();projMsg(`Projeto "${nome}" salvo neste navegador.`);return true}
+function projLimpar(){PJ_KEYS.forEach(k=>{try{localStorage.removeItem(k)}catch(e){}});try{localStorage.removeItem("lot-proj-atual")}catch(e){}store("lot-proj-msg","Projeto novo: carregue a gleba, a lei e a matrícula.");location.reload()}
+function projUI(){const at=projAtual(),lista=projLista();$("projNome").textContent=at.nome||"Sem nome";$("projQtd").textContent=lista.length;
+  const L=$("projLista");if(L.hidden)return;
+  L.innerHTML=lista.length?`<table><thead><tr><th>Projeto</th><th>Conteúdo</th><th>Salvo em</th><th></th></tr></thead><tbody>${lista.map(p=>`<tr data-id="${esc(p.id)}"><td><b>${esc(p.nome)}</b>${p.id===at.id?' <span class="hint">(aberto)</span>':""}</td><td class="hint">${esc(projResumo(p.dados||{}))}</td><td class="hint">${new Date(p.t).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"})}</td><td class="b"><button type="button" class="btn primary" data-pa="abrir">Abrir</button><button type="button" class="btn" data-pa="ren">Renomear</button><button type="button" class="btn" data-pa="exp">Exportar</button><button type="button" class="btn perigo" data-pa="del">Excluir</button></td></tr>`).join("")}</tbody></table>`
+    :`<p class="hint">Nenhum projeto salvo ainda. Use "Salvar projeto".</p>`}
+function projArquivo(nome){return "projeto-"+((nome||"loteamento").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\w-]+/g,"-").replace(/^-|-$/g,"").toLowerCase()||"loteamento")+".json"}
+async function projExportar(d,nome){await salvar(projArquivo(nome),new Blob([JSON.stringify(Object.assign({nome:nome||""},d))],{type:"application/json"}));projMsg($("toast").textContent||"Arquivo do projeto gerado.")}
+function projIniciar(){
+  if(S&&S.redivMap&&typeof S.redivMap==="object")REDIV=S.redivMap;
+  const m=store("lot-proj-msg");if(m){projMsg(m);try{localStorage.removeItem("lot-proj-msg")}catch(e){}}
+  $("btnProjSalvar").onclick=()=>{$("projNovoBox").hidden=true;const b=$("projSalvarBox");b.hidden=false;$("projNomeIn").value=projAtual().nome||(gleba&&gleba.nome)||"";$("projNomeIn").focus()};
+  $("btnProjSalvarX").onclick=()=>{$("projSalvarBox").hidden=true;if(projSalvar.depois)projSalvar.depois=null};
+  const ok=()=>{if(projSalvar($("projNomeIn").value)){$("projSalvarBox").hidden=true;if(projSalvar.depois){const f=projSalvar.depois;projSalvar.depois=null;f()}}};
+  $("btnProjSalvarOk").onclick=ok;$("projNomeIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();ok()}});
+  $("btnProjAbrir").onclick=()=>{const L=$("projLista");L.hidden=!L.hidden;projUI()};
+  $("btnProjNovo").onclick=()=>{$("projSalvarBox").hidden=true;$("projNovoBox").hidden=false};
+  $("btnNovoX").onclick=()=>{$("projNovoBox").hidden=true};
+  $("btnNovoLimpar").onclick=projLimpar;
+  $("btnNovoSalvar").onclick=()=>{$("projNovoBox").hidden=true;projSalvar.depois=projLimpar;$("projSalvarBox").hidden=false;$("projNomeIn").value=projAtual().nome||(gleba&&gleba.nome)||"";$("projNomeIn").focus()};
+  $("btnProjExp").onclick=()=>projExportar(projSnap(),projAtual().nome||(gleba&&gleba.nome)||"loteamento");
+  $("fileProj").addEventListener("change",async e=>{const fl=e.target.files[0];e.target.value="";if(!fl)return;try{const d=JSON.parse(await fl.text());if(!d||d.app!=="planejador-loteamento"||!d.estado)throw new Error("o arquivo não é um projeto desta ferramenta");
+      const nome=(d.nome||fl.name.replace(/\.json$/i,"").replace(/^projeto-/,"")).trim()||"Projeto importado";const lista=projLista();const nm2=lista.some(x=>x.nome.toLowerCase()===nome.toLowerCase())?nome+" (importado)":nome;const p={id:"p"+Date.now().toString(36),nome:nm2,t:Date.now(),dados:d};lista.unshift(p);projGravar(lista);projCarregar(d,{id:p.id,nome:nm2})}
+    catch(err){projMsg("Não consegui importar: "+(err.message||err),true)}});
+  $("projLista").addEventListener("click",e=>{const b=e.target.closest("[data-pa]");if(!b)return;const tr=b.closest("tr");const lista=projLista();const p=lista.find(x=>x.id===tr.dataset.id);if(!p)return;const a=b.dataset.pa;
+    if(a==="abrir")projCarregar(p.dados,{id:p.id,nome:p.nome});
+    else if(a==="exp")projExportar(p.dados,p.nome);
+    else if(a==="ren"){const td=tr.cells[0];td.innerHTML=`<span style="display:flex;gap:6px"><input type="text" value="${esc(p.nome)}" style="min-width:0;flex:1"><button type="button" class="btn primary" data-pa="renok">OK</button></span>`;td.querySelector("input").focus()}
+    else if(a==="renok"){const nv=tr.cells[0].querySelector("input").value.trim();if(!nv)return;p.nome=nv;projGravar(lista);const at=projAtual();if(at.id===p.id)store("lot-proj-atual",{id:p.id,nome:nv});projUI();projMsg(`Renomeado para "${nv}".`)}
+    else if(a==="del"){if(b.dataset.conf!=="1"){b.dataset.conf="1";b.textContent="Confirmar exclusão";return}projGravar(lista.filter(x=>x.id!==p.id));const at=projAtual();if(at.id===p.id)store("lot-proj-atual",{id:null,nome:""});projUI();projMsg(`Projeto "${p.nome}" excluído.`)}});
+  projUI()}
 /* ---------- Início ---------- */
 fillPerfis();
 const S=store("lot-estado");const g=store("lot-gleba");if(g&&Array.isArray(g.ll))gleba=g;
 if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.verM2===false)$("verM2").checked=false;if(S.fechar===false)$("fechar").checked=false;if(S.fundo===false)$("fundo").checked=false;if(S.redividir)$("redividir").checked=true;if(S.redivMap&&typeof S.redivMap==="object")REDIV=S.redivMap;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
   showGleba();if(S.frente)$("frente").value=S.frente;setModo(S.modo==="kml"&&gleba?"kml":"rect")}
-else{applyPerfil(true);showGleba();setModo("rect");$("qlarg").value=2*v("pr")}
+else{applyPerfil(true);showGleba();setModo("rect");$("qlarg").value=2*v("pr");store("lot-quadra-v2",1)}
 if(S&&!store("lot-quadra-v2")){if(v("qlarg")>2*v("pr")+0.01)$("qlarg").value=+(2*v("pr")).toFixed(2);if(v("fmax")>v("pr")+5)$("fmax").value=v("pr")+5;store("lot-quadra-v2",1)}
 if(gleba&&!store("lot-zona-auto-v2")){zonaAuto();store("lot-zona-auto-v2",1)}else if(gleba&&!$("zonaWrap").hidden)zonaAuto();
-aplicarInst();setTipo(tipo,false);render();
+aplicarInst();setTipo(tipo,false);
+{const tl=store("lot-lei-texto");if(typeof tl==="string"&&tl){$("textoLei").value=tl;leiTexto=tl;saveState.lei=tl;const st=$("leiStatus");if(st&&!st.textContent)st.textContent=`Texto da lei guardado deste projeto (${fmt(tl.length)} caracteres). A lei já está aplicada no perfil escolhido.`}}
+projIniciar();render();
 })();
 </script>
 </html>
