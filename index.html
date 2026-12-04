@@ -268,6 +268,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <div id="map" role="region" aria-label="Mapa de satélite com a gleba"></div>
         <div class="mapmsg" id="mapMsg" hidden></div>
         <div class="entorno" id="entorno"></div>
+        <div class="entorno" id="consBox"></div>
         <p class="hint">Dica: clique em um lado da gleba (linha vermelha) para marcar onde fica a estrada de acesso.</p>
         <label class="check"><input type="checkbox" id="verLotes" checked> Mostrar lotes no mapa (desmarque para ver o terreno, a mata e a reserva)</label>
         <label class="check"><input type="checkbox" id="verM2" checked> Mostrar as medidas (testada × fundo) e a metragem (m²) de cada lote no mapa e na planta (aparecem ao aproximar o mapa)</label>
@@ -537,7 +538,7 @@ function glebaLocal(){
     return{P,lines:gleba.lines.concat(usarOsm()&&gleba.osm?gleba.osm.aguasPerto.map(w=>w.ll):[]).map(L=>L.map(X)),
       restr:gleba.restr.concat(D.filter(d=>d.tipo==="restr").map(d=>d.ll)).map(R=>R.map(X)),
       verde:(gleba.verde||[]).concat(D.filter(d=>d.tipo==="verde").map(d=>d.ll),MAT&&MAT.rlLL&&MAT.usarRL?[MAT.rlLL]:[]).map(R=>R.map(X)),
-      excl:(gleba.excl||[]).concat(D.filter(d=>d.tipo==="excl").map(d=>d.ll)).map(R=>R.map(X)),
+      excl:(gleba.excl||[]).concat(D.filter(d=>d.tipo==="excl").map(d=>d.ll)).map(R=>R.map(X)).concat(consExcl(X)),
       faixas:faixasAtivas().map(f=>({pts:f.ll.map(X),w:f.w,tipo:f.tipo,nome:f.nome,dom:f.dom,ne:f.ne})),origin:o,nome:gleba.nome}}
   const W=Math.max(v("W"),10),D=Math.max(v("D"),10);
   return{P:[[0,0],[W,0],[W,D],[0,D]],lines:v("app")>0?[[[-1,D],[W+1,D]]]:[],restr:[],excl:[],verde:[],faixas:[],origin:null,nome:"Retângulo "+fmt(W)+" × "+fmt(D)+" m",frontFixed:0}
@@ -1424,6 +1425,17 @@ function sobrasRects(L){const st=Math.max(2,Math.sqrt(L.polyA/40000));const out=
     comps.push({A:n*st*st,c:[(sx/n+0.5)*st,(sy/n+0.5)*st]})}
   out.comps=comps;return out}
 window.__sobras=sobrasRects;
+function consExcl(X){/* construção marcada "fora do loteamento": o contorno dela com a margem em volta */
+  return (gleba&&gleba.construcoes||[]).filter(c=>c.acao==="fora").map(c=>{const R=c.ll.map(X);const m=Math.max(0,+c.margem||0);let cx=0,cy=0;R.forEach(p=>{cx+=p[0];cy+=p[1]});cx/=R.length;cy/=R.length;
+    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;/* retângulo alinhado ao lado mais comprido da construção */let a=0,lm=0;for(let i=0;i<R.length;i++){const p=R[i],q=R[(i+1)%R.length],l=Math.hypot(q[0]-p[0],q[1]-p[1]);if(l>lm){lm=l;a=Math.atan2(q[1]-p[1],q[0]-p[0])}}
+    const ca=Math.cos(a),sa=Math.sin(a);R.forEach(p=>{const u=(p[0]-cx)*ca+(p[1]-cy)*sa,v2=-(p[0]-cx)*sa+(p[1]-cy)*ca;x0=Math.min(x0,u);x1=Math.max(x1,u);y0=Math.min(y0,v2);y1=Math.max(y1,v2)});
+    return[[x0-m,y0-m],[x1+m,y0-m],[x1+m,y1+m],[x0-m,y1+m]].map(([u,v2])=>[cx+u*ca-v2*sa,cy+u*sa+v2*ca])})}
+function renderCons(){const b=$("consBox");if(!b)return;if(!gleba||modo!=="kml"){b.innerHTML="";return}const cs=gleba.construcoes||[];
+  if(!gleba.osm&&!cs.length){b.innerHTML="";return}
+  b.innerHTML=cs.length?`<span><b>Construções dentro da gleba</b> (OpenStreetMap${cs.some(c=>c.manual)?" e marcadas à mão":""}). Escolha o que fazer com cada uma:</span>`+cs.map((c,i)=>`<div class="cons" style="display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:4px 0"><span>${i+1}. ${esc(c.tipo)}${c.nome?" "+esc(c.nome):""} · ${fmt(c.area)} m² · a ${fmt(c.dist)} m da divisa</span>
+      <select data-cons="${esc(c.id)}" style="width:auto"><option value="fora" ${c.acao==="fora"?"selected":""}>Fora do loteamento</option><option value="lote" ${c.acao==="lote"?"selected":""}>Incluir num lote</option></select>
+      <label style="display:flex;gap:4px;align-items:center;margin:0">margem<input type="number" min="0" step="1" value="${+c.margem||0}" data-consm="${esc(c.id)}" style="width:64px"> m</label></div>`).join("")+`<span class="hint">"Fora do loteamento" deixa a construção com a margem em volta como área remanescente, sem lote nem rua por cima. Se a casa não aparece aqui, ela não está cadastrada no OpenStreetMap: marque à mão em Recortes, "Fora do loteamento".</span>`
+    :`<span><b>Nenhuma construção cadastrada</b> no OpenStreetMap dentro da gleba. Se houver casa ou galpão, marque à mão no mapa em Recortes, "Fora do loteamento" (o satélite mostra onde fica).</span>`}
 function llOf(L,pt){const q=toLL(L.G.origin,unrot(L,pt));return[q[1],q[0]]}
 function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG.clearLayers();const Lo=LAST,cs=getComputedStyle(document.documentElement),cv=n=>cs.getPropertyValue(n).trim();
   const ring=gleba.ll.map(p=>[p[1],p[0]]);
@@ -1453,7 +1465,7 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
     e.on("click",()=>{if(DRAW.tipo)return;const sel=$("frente");if(![...sel.options].some(o=>o.value===String(i)))return;sel.value=String(i);render();mapMsg("");const t=$("toast");if(t)t.textContent="Acesso definido no lado "+(i+1)})}
   const A=llOf(Lo,Lo.eA),B=llOf(Lo,Lo.eB);L.polyline([A,B],{color:"#ffcc00",weight:7,opacity:.9}).bindTooltip("Lado de acesso usado no traçado").addTo(mapG);
   if(fit)map.fitBounds(pg.getBounds().pad(0.35))}
-function drawOsm(){if(!map||!gleba)return;mapOsm.clearLayers();const o=gleba.osm;if(!o)return;
+function drawOsm(){if(!map||!gleba)return;mapOsm.clearLayers();(gleba.construcoes||[]).forEach((c,i)=>L.polygon(c.ll.map(p=>[p[1],p[0]]),{color:"#ff2d55",weight:2,fillColor:"#ff2d55",fillOpacity:.5}).bindTooltip(`${i+1}. ${c.tipo}${c.nome?" "+c.nome:""} · ${fmt(c.area)} m² · ${c.acao==="fora"?"fora do loteamento":"incluída num lote"}`).addTo(mapOsm));const o=gleba.osm;if(!o)return;
   o.estradas.forEach(r=>L.polyline(r.ll.map(p=>[p[1],p[0]]),{color:"#ff9500",weight:3,opacity:.9}).bindTooltip("Estrada: "+(r.nome||r.tipo)).addTo(mapOsm));
   o.aguas.forEach(w=>L.polyline(w.ll.map(p=>[p[1],p[0]]),{color:"#32ade6",weight:3}).bindTooltip((w.nome||w.tipo)+(o.aguasPerto.includes(w)?" (APP aplicada)":"")).addTo(mapOsm));
   (o.faixas||[]).forEach(f=>L.polyline(f.ll.map(p=>[p[1],p[0]]),{color:f.tipo==="ferrovia"?"#1c1c1e":f.tipo==="lt"?"#ffd60a":f.tipo==="duto"?"#bf5af2":"#ff9500",weight:f.tipo==="ferrovia"?4:3,dashArray:f.tipo==="ferrovia"?"8 6":null}).bindTooltip(FX_NOME[f.tipo]+(f.nome?" "+f.nome:"")).addTo(mapOsm))}
@@ -1466,7 +1478,7 @@ function recuperarGleba(){const k=glebaKey();const m=(store("lot-glebas-mem")||{
 async function buscarEntorno(){
   if(!gleba)return;const box=$("entorno");box.innerHTML=`<span class="hint">Buscando estradas e rios no OpenStreetMap…</span>`;
   const lo=gleba.ll.map(p=>p[0]),la=gleba.ll.map(p=>p[1]);const d=0.006;const bb=[Math.min(...la)-d,Math.min(...lo)-d,Math.max(...la)+d,Math.max(...lo)+d].map(x=>x.toFixed(6)).join(",");
-  const q=`[out:json][timeout:25];(way["highway"](${bb});way["waterway"](${bb});way["railway"~"^(rail|disused|abandoned|narrow_gauge|light_rail)$"](${bb});way["power"="line"](${bb});way["man_made"="pipeline"](${bb}););out tags geom;`;
+  const q=`[out:json][timeout:25];(way["highway"](${bb});way["waterway"](${bb});way["railway"~"^(rail|disused|abandoned|narrow_gauge|light_rail)$"](${bb});way["power"="line"](${bb});way["man_made"="pipeline"](${bb});way["building"](${bb}););out tags geom;`;
   let j,lastErr="";const SERVERS=["https://overpass-api.de/api/interpreter","https://overpass.kumi.systems/api/interpreter","https://overpass.private.coffee/api/interpreter","https://maps.mail.ru/osm/tools/overpass/api/interpreter"];
   try{for(const[i,u]of SERVERS.entries()){if(i)box.innerHTML=`<span class="hint">Servidor ocupado, tentando outro (${i+1} de ${SERVERS.length})…</span>`;
       try{const r=await fetch(u,{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"data="+encodeURIComponent(q)});if(!r.ok)throw new Error("HTTP "+r.status);j=await r.json();break}catch(e){lastErr=e.message||String(e);if(INCLAUDE)break}}
@@ -1476,8 +1488,12 @@ async function buscarEntorno(){
     box.innerHTML=`<span class="hint">${INCLAUDE?"Dentro do Claude a busca de estradas e rios é bloqueada. Na versão com mapa ela funciona.":"Não consegui consultar o OpenStreetMap agora ("+esc(e.message||e)+"). Tente de novo em alguns minutos."}</span>`;return}
   const o=gleba.origin;const P=gleba.ll.map(p=>toXY(o,p));const n=P.length;
   const distPoly=Lx=>{let m=Infinity;for(const p of Lx){if(pip(p[0],p[1],P))return 0;for(let i=0;i<n;i++)m=Math.min(m,ptSeg(p[0],p[1],P[i],P[(i+1)%n]))}for(let k=0;k<Lx.length-1;k++)for(let i=0;i<n;i++){if(segInter(Lx[k],Lx[k+1],P[i],P[(i+1)%n]))return 0;m=Math.min(m,ptSeg(P[i][0],P[i][1],Lx[k],Lx[k+1]))}return m};
-  const estradas=[],aguas=[],faixas=[];
+  const estradas=[],aguas=[],faixas=[],cons=[];const consAnt=new Map((gleba.construcoes||[]).map(c=>[c.id,c]));
   for(const el of j.elements||[]){if(!el.geometry)continue;const ll=el.geometry.map(g=>[g.lon,g.lat]);const t=el.tags||{};
+    if(t.building){const R=ll.map(p=>toXY(o,p));if(R.length>3&&Math.abs(R[0][0]-R[R.length-1][0])<1e-6&&Math.abs(R[0][1]-R[R.length-1][1])<1e-6){R.pop();ll.pop()}if(R.length<3)continue;const c=ctr(R);if(!pip(c[0],c[1],P))continue;
+      const id="osm"+el.id,ant=consAnt.get(id);const tipoB={house:"casa",residential:"casa",detached:"casa",farm:"sede",barn:"galpão",shed:"galpão",warehouse:"galpão",garage:"garagem",church:"igreja",school:"escola"}[t.building]||"construção";
+      let dm=Infinity;for(let i=0;i<n;i++)dm=Math.min(dm,ptSeg(c[0],c[1],P[i],P[(i+1)%n]));
+      cons.push({id,ll,area:Math.abs(areaPoly(R)),tipo:tipoB,nome:t.name||"",dist:dm,acao:ant?ant.acao:"fora",margem:ant?ant.margem:10});continue}
     const dd=()=>distPoly(ll.map(p=>toXY(o,p)));
     if(t.railway){const d=dd();if(d<150)faixas.push({tipo:"ferrovia",nome:t.name||(t.railway==="rail"?"":"desativada"),ll,dist:d,on:true});continue}
     if(t.power==="line"){const d=dd();if(d<150){const kv=parseFloat(String(t.voltage||"").split(";")[0])/1000||0;faixas.push({tipo:"lt",nome:(t.name||"")+(kv?" "+fmt(kv)+" kV":""),kv,ll,dist:d,on:true})}continue}
@@ -1494,7 +1510,7 @@ async function buscarEntorno(){
   const fxU=[];faixas.forEach(f=>{const k=f.tipo+"|"+f.nome;const g=fxU.find(x=>x.k===k);if(g){g.partes.push(f.ll);g.dist=Math.min(g.dist,f.dist)}else fxU.push({k,tipo:f.tipo,nome:f.nome,kv:f.kv,dist:f.dist,partes:[f.ll],on:true})});
   const fxList=[];fxU.forEach(g=>g.partes.forEach(ll=>fxList.push({tipo:g.tipo,nome:g.nome,kv:g.kv,ll,dist:g.dist,grupo:g.k,on:true})));
   const prevOn=gleba.osm&&gleba.osm.faixas?new Map(gleba.osm.faixas.map(f=>[f.grupo,f.on])):new Map();fxList.forEach(f=>{if(prevOn.has(f.grupo))f.on=prevOn.get(f.grupo)});
-  gleba.osm={estradas,aguas,aguasPerto,ladosEstrada,faixas:fxList,grupos:fxU.map(g=>({k:g.k,tipo:g.tipo,nome:g.nome,dist:g.dist}))};saveState();lembrarGleba();
+  gleba.construcoes=cons.concat((gleba.construcoes||[]).filter(c=>c.manual));gleba.osm={estradas,aguas,aguasPerto,ladosEstrada,faixas:fxList,grupos:fxU.map(g=>({k:g.k,tipo:g.tipo,nome:g.nome,dist:g.dist}))};saveState();lembrarGleba();
   const lin=[];const le=ladosEstrada.map((x,i)=>x?`lado ${i+1} (${x})`:"").filter(Boolean);
   lin.push(le.length?`<span><b>Estrada encontrada</b> junto ao ${esc(le.join(", "))}. O traçado usa esse lado como acesso.</span>`:`<span><b>Nenhuma estrada mapeada</b> encostada na gleba. Escolha o lado de acesso à mão.</span>`);
   lin.push(aguasPerto.length?`<span><b>Curso d'água a menos de 120 m:</b> ${esc(aguasPerto.map(w=>(w.nome?w.tipo+" "+w.nome:w.tipo)+" a "+fmt(w.dist)+" m").join("; "))}. APP de ${fmt(v("app"))} m aplicada.</span>`:`<span><b>Nenhum rio ou córrego mapeado</b> perto da gleba.${aguas.length?" Há "+aguas.length+" no entorno, mais longe.":""}</span>`);
@@ -1541,7 +1557,9 @@ $("nomesLados").addEventListener("input",e=>{const t=e.target.closest("[data-lad
 $("nomesLados").addEventListener("change",e=>{if(!e.target.closest("[data-lado]"))return;e.stopPropagation();fillLados();saveState();lembrarGleba();render()});
 $("checks").addEventListener("click",e=>{const b=e.target.closest("[data-ir]");if(!b)return;const el=$(b.dataset.ir);if(!el)return;if(el.type==="checkbox"&&!el.checked){el.checked=true;render()}const lb=el.closest("label")||el;lb.scrollIntoView({behavior:"smooth",block:"center"});lb.classList.add("piscar");setTimeout(()=>lb.classList.remove("piscar"),2200);if(el.focus)el.focus({preventScroll:true})});
 $("btnLargIdeal").addEventListener("click",()=>{$("qlarg").value=+(2*v("pr")).toFixed(2);render()});
-$("btnMat").addEventListener("click",lerMatricula);$("textoLei").addEventListener("input",()=>{saveState();mostrarCarregados()});$("verLotes").addEventListener("change",()=>updateMap(false));$("verM2").addEventListener("change",e=>{e.stopPropagation();saveState();updateMap(false);draw(LAST)});$("fileMat").addEventListener("change",e=>onMatFile(e.target.files[0]));
+$("btnMat").addEventListener("click",lerMatricula);
+$("consBox").addEventListener("change",e=>{const s=e.target.closest("[data-cons],[data-consm]");if(!s||!gleba)return;e.stopPropagation();const id=s.dataset.cons||s.dataset.consm;const c=(gleba.construcoes||[]).find(x=>x.id===id);if(!c)return;if(s.dataset.cons)c.acao=s.value;else c.margem=Math.max(0,+s.value||0);saveState();render()});
+$("consBox").addEventListener("input",e=>{if(e.target.closest("[data-consm]"))e.stopPropagation()});$("textoLei").addEventListener("input",()=>{saveState();mostrarCarregados()});$("verLotes").addEventListener("change",()=>updateMap(false));$("verM2").addEventListener("change",e=>{e.stopPropagation();saveState();updateMap(false);draw(LAST)});$("fileMat").addEventListener("change",e=>onMatFile(e.target.files[0]));
 $("btnAnalisar").addEventListener("click",analisar);$("btnEntorno").addEventListener("click",buscarEntorno);$("usarOsm").addEventListener("change",()=>{showGleba();render()});$("btnParar").addEventListener("click",()=>ctl&&ctl.abort());
 $("btnZip").addEventListener("click",()=>exportZip().catch(e=>$("toast").textContent="Erro ao gerar o .zip: "+(e.message||e)));
 $("btnCsv").addEventListener("click",()=>LAST&&salvar("lotes.csv",makeCsv(LAST)));
@@ -1554,7 +1572,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-rm]");if(!
   if(t==="kml"){gleba=null;try{localStorage.removeItem("lot-gleba")}catch(_){}$("fileKml").value="";$("glebaInfo").innerHTML="";setModo("rect");showGleba();saveState();render()}
   else if(t==="lei"){$("textoLei").value="";leiTexto="";$("fileLei").value="";try{localStorage.removeItem("lot-lei-texto");localStorage.removeItem("lot-lei-arquivo")}catch(_){}$("leiStatus").textContent="Texto da lei removido. O perfil de lei escolhido continua valendo; troque em \"Lei aplicada\" se quiser.";saveState();mostrarCarregados()}
   else if(t==="mat"){MAT=null;matTexto="";matImgs=null;matArquivo="";$("textoMat").value="";$("fileMat").value="";try{localStorage.removeItem("lot-mat")}catch(_){}$("matStatus").textContent="Matrícula removida.";render()}});
-const _render=render;render=function(){_render();try{renderMat()}catch(e){}try{mostrarCarregados()}catch(e){}const L=LAST,t=L.baseA;window.__resumo=`Gleba: ${L.G.nome} (${fmt(t/10000,2)} ha)\nLei: ${perfilAtual().nome}\nLotes: ${L.nLots} em ${L.nQuadras} quadras, ${fmt(L.fe,2)} × ${fmt(L.p,1)} m (${fmt(L.lotSize,1)} m²)\nÁrea vendável: ${fmt(L.lotA)} m² (${pct(L.lotA,t)})\nSistema viário: ${fmt(L.viaA)} m² (${pct(L.viaA,t)})\nÁrea verde: ${fmt(L.verdeA)} m² (${pct(L.verdeA,t)})\n${perfilAtual().piNome||"Institucional"}: ${fmt(L.instA)} m² (${pct(L.instA,t)})\nAPP: ${fmt(L.appA)} m² (${pct(L.appA,t)})${L.faixaA>0?`\nFaixas não edificáveis: ${fmt(L.faixaA)} m² (${pct(L.faixaA,t)})`:""}${L.exclA>0?`\nFora do loteamento: ${fmt(L.exclA)} m² (gleba total ${fmt(L.polyA)} m²)`:""}`};
+const _render=render;render=function(){_render();try{renderMat()}catch(e){}try{mostrarCarregados()}catch(e){}try{renderCons()}catch(e){}const L=LAST,t=L.baseA;window.__resumo=`Gleba: ${L.G.nome} (${fmt(t/10000,2)} ha)\nLei: ${perfilAtual().nome}\nLotes: ${L.nLots} em ${L.nQuadras} quadras, ${fmt(L.fe,2)} × ${fmt(L.p,1)} m (${fmt(L.lotSize,1)} m²)\nÁrea vendável: ${fmt(L.lotA)} m² (${pct(L.lotA,t)})\nSistema viário: ${fmt(L.viaA)} m² (${pct(L.viaA,t)})\nÁrea verde: ${fmt(L.verdeA)} m² (${pct(L.verdeA,t)})\n${perfilAtual().piNome||"Institucional"}: ${fmt(L.instA)} m² (${pct(L.instA,t)})\nAPP: ${fmt(L.appA)} m² (${pct(L.appA,t)})${L.faixaA>0?`\nFaixas não edificáveis: ${fmt(L.faixaA)} m² (${pct(L.faixaA,t)})`:""}${L.exclA>0?`\nFora do loteamento: ${fmt(L.exclA)} m² (gleba total ${fmt(L.polyA)} m²)`:""}`};
 
 /* ---------- Projetos salvos ---------- */
 const PJ_KEYS=["lot-estado","lot-gleba","lot-mat","lot-lei-texto"];
