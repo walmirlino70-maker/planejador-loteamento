@@ -2068,15 +2068,15 @@ const _render=render;render=function(){_render();try{renderMat()}catch(e){}try{m
 const PJ_KEYS=["lot-estado","lot-gleba","lot-mat","lot-lei-texto"];
 /* ---------- Projetos na nuvem: login com Google + Firebase (plano grátis) ----------
    Cada pessoa vê só os próprios projetos: Firestore usuarios/{uid}/projetos/{id}, com regra request.auth.uid == uid. */
-const FB_CFG=null;/*FB_CFG*/
-const FB_LIB="https://cdn.jsdelivr.net/npm/firebase@10.12.2/";
+const FB_CFG={apiKey:"AIzaSyDyrgbfEFQala5uZwGOeqrEUWm30-11mTg",authDomain:"planejador-loteamento.firebaseapp.com",projectId:"planejador-loteamento",storageBucket:"planejador-loteamento.firebasestorage.app",messagingSenderId:"1075033814671",appId:"1:1075033814671:web:d3fdd8e73b3ef656da62fa"};
+const FB_LIBS=["https://www.gstatic.com/firebasejs/10.12.2/","https://cdn.jsdelivr.net/npm/firebase@10.12.2/"];
 const NUVEM={user:null,db:null,pronto:false,ult:{}};
 async function nuvemCarregar(){if(NUVEM.pronto)return true;if(!FB_CFG)return false;
-  if(!window.firebase||!window.firebase.auth){for(const f of["firebase-app-compat.js","firebase-auth-compat.js","firebase-firestore-compat.js"])await loadScript(FB_LIB+f)}
+  if(!window.firebase||!window.firebase.auth){let err=null;for(const base of FB_LIBS){try{for(const f of["firebase-app-compat.js","firebase-auth-compat.js","firebase-firestore-compat.js"])await loadScript(base+f);err=null;break}catch(e){err=e}}if(err)throw err}
   if(!firebase.apps.length)firebase.initializeApp(FB_CFG);NUVEM.db=firebase.firestore();NUVEM.pronto=true;
   firebase.auth().onAuthStateChanged(u=>{NUVEM.user=u||null;nuvemUI();if(u)nuvemSincronizar()});
   try{await firebase.auth().getRedirectResult()}catch(e){}return true}
-function nuvemUI(){const b=$("nuvemBox");if(!b)return;b.hidden=!FB_CFG;b.style.display=FB_CFG?"inline-flex":"none";const u=NUVEM.user;
+function nuvemUI(){const b=$("nuvemBox");if(!b)return;const on=!!FB_CFG&&!INCLAUDE;b.hidden=!on;b.style.display=on?"inline-flex":"none";const u=NUVEM.user;
   $("btnNuvemEntrar").hidden=!!u;$("btnNuvemSair").hidden=!u;$("nuvemUser").hidden=!u;if(u)$("nuvemUser").textContent="☁ "+(u.email||u.displayName||"conectado");
   const d=$("projDica");if(d)d.textContent=u?"· seus projetos salvos ficam na sua conta Google e aparecem em qualquer computador em que você entrar.":"· gleba, lei, matrícula e escolhas ficam guardadas neste navegador. Entre com o Google para abrir os projetos em qualquer computador."}
 function nuvemCol(){return NUVEM.db.collection("usuarios").doc(NUVEM.user.uid).collection("projetos")}
@@ -2134,7 +2134,7 @@ function projIniciar(){
   $("btnProjSalvarX").onclick=()=>{$("projSalvarBox").hidden=true;if(projSalvar.depois)projSalvar.depois=null};
   const ok=()=>{if(projSalvar($("projNomeIn").value)){$("projSalvarBox").hidden=true;if(projSalvar.depois){const f=projSalvar.depois;projSalvar.depois=null;f()}}};
   $("btnProjSalvarOk").onclick=ok;$("projNomeIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();ok()}});
-  $("btnNuvemEntrar").onclick=nuvemEntrar;$("btnNuvemSair").onclick=async()=>{try{await firebase.auth().signOut()}catch(e){}projMsg("Você saiu da conta. Os projetos continuam neste navegador e na nuvem.")};nuvemUI();if(FB_CFG)nuvemCarregar().catch(e=>projMsg("A nuvem não carregou: "+(e.message||e),true));
+  $("btnNuvemEntrar").onclick=nuvemEntrar;$("btnNuvemSair").onclick=async()=>{try{await firebase.auth().signOut()}catch(e){}projMsg("Você saiu da conta. Os projetos continuam neste navegador e na nuvem.")};nuvemUI();if(FB_CFG&&!INCLAUDE)nuvemCarregar().catch(e=>projMsg("A nuvem não carregou: "+(e.message||e),true));
   $("btnProjAbrir").onclick=()=>{const L=$("projLista");L.hidden=!L.hidden;projUI()};
   $("btnProjNovo").onclick=()=>{$("projSalvarBox").hidden=true;$("projNovoBox").hidden=false};
   $("btnNovoX").onclick=()=>{$("projNovoBox").hidden=true};
