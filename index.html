@@ -653,12 +653,12 @@ function fxAjUI(){const box=document.getElementById("fxAjBox");if(!box)return;co
       `Domínio até ${fmt(l.dom,0)} m do eixo; não edificável de ${fmt(l.dom,0)} a ${fmt(l.w,0)} m do eixo.`+(l.dom>0&&!r.dentro&&r.min>=l.dom-0.5?` Como a divisa está a ${fmt(r.min,1)} m, a gleba começa ${r.min>l.dom+0.5?"depois":"no fim"} do domínio.`:"")};
   const foco=box.contains(document.activeElement)&&document.activeElement.tagName==="INPUT";
   if(foco){gs.forEach(g=>{const e=box.querySelector(`[data-fxajtxt="${CSS.escape(g.k)}"]`);if(e)e.innerHTML=txt(g)});return}
-  box.innerHTML=`<span><b>Posição do eixo</b> (faixa amarela no meio da pista, no mapa). O desenho do mapa de ruas pode estar alguns metros fora da pista. Compare com o asfalto no satélite e acerte aqui ou arrastando as alças ⇕ e ↻ no mapa. As faixas são medidas a partir deste eixo.</span>`+
+  box.innerHTML=`<span><b>Posição do eixo</b> (faixa amarela no meio da pista, no mapa). O desenho do mapa de ruas pode estar alguns metros fora da pista. Compare com o asfalto no satélite e acerte aqui ou arrastando as alças ⇕ e ↻ no mapa (botão "Ajustar arrastando no mapa"). As faixas são medidas a partir deste eixo.</span>`+
     gs.map(g=>{const a=fxAjGet(g.k)||{d:0,r:0};return `<div class="fxAj" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0"><b>${esc(FX_NOME[g.tipo])}${g.nome?" "+esc(g.nome):""}:</b>
       <label>deslocar <input type="number" step="0.5" style="width:5.5em" data-fxajd="${esc(g.k)}" value="${a.d||0}"> m</label>
       <button type="button" class="btn" data-fxajb="${esc(g.k)}" data-dd="-1" title="1 m para longe da gleba">− 1 m</button><button type="button" class="btn" data-fxajb="${esc(g.k)}" data-dd="1" title="1 m para o lado da gleba">+ 1 m</button>
       <label>girar <input type="number" step="0.5" style="width:4.5em" data-fxajr="${esc(g.k)}" value="${a.r||0}"> °</label>
-      <button type="button" class="btn" data-fxajz="${esc(g.k)}">Voltar ao mapa de ruas</button></div><div class="hint" data-fxajtxt="${esc(g.k)}" style="margin:0 0 6px">${txt(g)}</div>`}).join("")+
+      <button type="button" class="btn" data-fxajed="1">${FXAJ_ED?"Esconder as alças do mapa":"Ajustar arrastando no mapa"}</button><button type="button" class="btn${a.d||a.r?" primary":""}" data-fxajz="${esc(g.k)}">Voltar ao mapa de ruas</button></div><div class="hint" data-fxajtxt="${esc(g.k)}" style="margin:0 0 6px">${txt(g)}</div>`}).join("")+
     `<span class="hint">+ desloca o eixo para o lado da gleba, − para longe.</span>`}
 window.__fxAj={get:()=>gleba&&gleba.fxAj,dist:g=>fxAjDist(g),grupos:()=>gleba&&gleba.osm&&gleba.osm.grupos};
 function faixasAtivas(){const out=[];if(!gleba)return out;const push=f=>{const l=larguraFaixa(f);if(l.w>0)out.push(Object.assign({ll:f.ll,tipo:f.tipo,nome:f.nome||""},l))};
@@ -1905,11 +1905,11 @@ function juntaAoInst(L){const inst=L.lots.filter(l=>l.kind==="inst");if(!inst.le
   const grupo=inst.slice();let lotJ=0,nJ=0,mudou=true;
   while(mudou){mudou=false;L.lots.forEach(l=>{if(l.kind!=="lot"||!l.abaixo)return;if(grupo.some(g=>toca(l,g,0.15))){l.kind="inst";l.juntado=true;grupo.push(l);lotJ+=lotArea(l);nJ++;mudou=true}})}
   /* lote encaixado no lazer (lazer encosta em 2 ou mais lados dele): vira parte do lazer, para a praça ficar uma área só */
-  let encJ=0,nEnc=0;mudou=true;while(mudou){mudou=false;L.lots.forEach(l=>{if(l.kind!=="lot")return;const e=0.3;const lados=new Set();
-    grupo.forEach(g=>{const ox=Math.min(l.x+l.w,g.x+g.w)-Math.max(l.x,g.x),oy=Math.min(l.y+l.h,g.y+g.h)-Math.max(l.y,g.y);
+  let encJ=0,nEnc=0;const inst0=grupo.slice();mudou=true;while(mudou){mudou=false;L.lots.forEach(l=>{if(l.kind!=="lot")return;const e=0.3;const lados=new Set();
+    inst0.forEach(g=>{const ox=Math.min(l.x+l.w,g.x+g.w)-Math.max(l.x,g.x),oy=Math.min(l.y+l.h,g.y+g.h)-Math.max(l.y,g.y);
       if(oy>Math.min(l.h,g.h)*0.3||oy>l.h*0.3){if(Math.abs(g.x+g.w-l.x)<e)lados.add("e");if(Math.abs(l.x+l.w-g.x)<e)lados.add("d")}
       if(ox>Math.min(l.w,g.w)*0.3||ox>l.w*0.3){if(Math.abs(g.y+g.h-l.y)<e)lados.add("b");if(Math.abs(l.y+l.h-g.y)<e)lados.add("c")}});
-    if(lados.size>=2){l.kind="inst";l.juntado=true;l.encaixado=true;grupo.push(l);encJ+=lotArea(l);nEnc++;mudou=true}})}
+    if(lados.size>=2){l.kind="inst";l.juntado=true;l.encaixado=true;grupo.push(l);encJ+=lotArea(l);nEnc++}})}
   lotJ+=encJ;
   let SO=null;try{SO=sobrasRects(L)}catch(e){}let sobJ=0;const ext=[];
   if(SO&&SO.comps){const st=SO.st;let pend=SO.comps.slice();mudou=true;const gr=grupo.slice();
@@ -2019,7 +2019,8 @@ const fxNomes=new Set((o.faixas||[]).filter(f=>f.tipo==="rodovia"&&f.on!==false)
     else L.polyline(ll.map(p=>[p[1],p[0]]),{color:f.tipo==="ferrovia"?"#1c1c1e":f.tipo==="lt"?"#ffd60a":f.tipo==="duto"?"#bf5af2":"#ff9500",weight:f.tipo==="ferrovia"?4:3,dashArray:f.tipo==="ferrovia"?"8 6":null}).bindTooltip(FX_NOME[f.tipo]+(f.nome?" "+f.nome:"")).addTo(mapOsm)});
   fxAjAlcas();fxAjUI()}
 /* alças no mapa: ⇕ desloca o eixo de lado, ↻ gira em torno do ponto mais perto da gleba */
-function fxAjAlcas(){if(!map||!gleba||!gleba.osm||!usarOsm())return;const o=gleba.origin;(gleba.osm.grupos||[]).filter(g=>g.tipo==="rodovia"||g.tipo==="ferrovia").forEach(g=>{
+let FXAJ_ED=false;/* alças do eixo só aparecem quando a pessoa pede (evita arrastar o eixo sem querer) */
+function fxAjAlcas(){if(!FXAJ_ED||!map||!gleba||!gleba.osm||!usarOsm())return;const o=gleba.origin;(gleba.osm.grupos||[]).filter(g=>g.tipo==="rodovia"||g.tipo==="ferrovia").forEach(g=>{
     if(!fxGrupoLL(g.k).some(f=>f.on!==false))return;const b=fxAjBase(g.k);if(!b)return;const a=fxAjGet(g.k)||{d:0,r:0,pv:b.pv,n:b.n};const pv=toXY(o,a.pv),n=a.n;
     const tan=[n[1],-n[0]],t=(a.r||0)*Math.PI/180;const rot=v=>[v[0]*Math.cos(t)-v[1]*Math.sin(t),v[0]*Math.sin(t)+v[1]*Math.cos(t)];
     const c0=[pv[0]+n[0]*(a.d||0),pv[1]+n[1]*(a.d||0)];const tr=rot(tan),R0=70;const c1=[c0[0]-tr[0]*R0,c0[1]-tr[1]*R0];const lat=q=>{const p=toLL(o,q);return[p[1],p[0]]};
@@ -2097,7 +2098,7 @@ document.addEventListener("click",e=>{const b=e.target.closest("[data-ed]");if(b
   if(e.target.id==="edOk"){const W=+$("edW").value,H=+$("edH").value;if(W>0&&H>0)edAplicar(W,H);return}if(e.target.id==="edFim"){EDIT=null;render();edBox()}});
 $("dList").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b||!gleba)return;if(EDIT&&EDIT[0]==="d")EDIT=null;gleba.desenhos.splice(+b.dataset.del,1);listDraw();render()});
 $("fxAjBox").addEventListener("change",e=>{const d=e.target.closest("[data-fxajd]"),r=e.target.closest("[data-fxajr]");if(d)fxAjSet(d.dataset.fxajd,+d.value||0,null);else if(r)fxAjSet(r.dataset.fxajr,null,+r.value||0);else return;e.target.blur();render();drawOsm()});
-$("fxAjBox").addEventListener("click",e=>{const b=e.target.closest("[data-fxajb]"),z=e.target.closest("[data-fxajz]");if(b){const a=fxAjGet(b.dataset.fxajb);fxAjSet(b.dataset.fxajb,((a&&a.d)||0)+(+b.dataset.dd),null);render();drawOsm()}else if(z){if(gleba&&gleba.fxAj)delete gleba.fxAj[z.dataset.fxajz];saveState();lembrarGleba();render();drawOsm()}});
+$("fxAjBox").addEventListener("click",e=>{if(e.target.closest("[data-fxajed]")){FXAJ_ED=!FXAJ_ED;drawOsm();return}const b=e.target.closest("[data-fxajb]"),z=e.target.closest("[data-fxajz]");if(b){const a=fxAjGet(b.dataset.fxajb);fxAjSet(b.dataset.fxajb,((a&&a.d)||0)+(+b.dataset.dd),null);render();drawOsm()}else if(z){if(gleba&&gleba.fxAj)delete gleba.fxAj[z.dataset.fxajz];saveState();lembrarGleba();render();drawOsm()}});
 $("entorno").addEventListener("change",e=>{const c=e.target.closest("[data-fx]");if(!c||!gleba||!gleba.osm)return;gleba.osm.faixas.forEach(f=>{if(f.grupo===c.dataset.fx)f.on=c.checked});saveState();render();drawOsm()});
 $("svg").addEventListener("click",e=>{if(!DRAW.tipo||!LAST||!LAST.G.origin||!LAST.svgT)return;const s=$("svg"),pt=s.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(s.getScreenCTM().inverse());
   const u=q.x-LAST.svgT.pad+LAST.minU,vv=LAST.maxV+LAST.svgT.pad-q.y;addDrawPt(toLL(LAST.G.origin,unrot(LAST,[u,vv])))});
