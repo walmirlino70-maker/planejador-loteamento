@@ -135,8 +135,9 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
 .mapLeg{background:rgba(255,255,255,.92);color:#1c1c1e;padding:6px 8px;border-radius:6px;font:12px/1.5 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column;gap:2px;max-width:260px;box-shadow:0 1px 4px rgba(0,0,0,.3)}.mapLeg i{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:middle}
 .edV{background:#fff;border:2px solid #0A84FF;border-radius:2px;cursor:move;box-shadow:0 1px 3px rgba(0,0,0,.5)}.edE{background:#0A84FF;border:2px solid #fff;border-radius:50%;cursor:move;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .mapSemG{background:rgba(255,255,255,.94);color:#1c1c1e;padding:8px 12px;border-radius:8px;font:600 13px/1.35 "IBM Plex Sans",sans-serif;max-width:300px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.fxOff .fxLbl,.fxOff .leaflet-fxPane-pane,.fxOff .fxAxis,.fxOff .fxAjMk{display:none}
 .fxLbl div{width:max-content;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px/1.2 "IBM Plex Sans",sans-serif;padding:2px 6px;border-radius:4px;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5)}
-.simbMk{background:none;border:0}.simbMk svg{display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}.simbMk b{position:absolute;left:50%;top:31px;transform:translateX(-50%);white-space:nowrap;font:700 11px/1.2 "IBM Plex Sans",sans-serif;color:#1c1c1e;background:rgba(255,255,255,.88);padding:1px 4px;border-radius:3px}
+.simbMk{background:none;border:0}.simbMk svg{display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}.simbMk b{position:absolute;left:50%;top:41px;transform:translateX(-50%);white-space:nowrap;font:700 11px/1.2 "IBM Plex Sans",sans-serif;color:#1c1c1e;background:rgba(255,255,255,.88);padding:1px 4px;border-radius:3px}
 .infMk{background:#1c1c1e;color:#fff;border-radius:50%;text-align:center;line-height:26px;font-size:16px;cursor:move;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 </style>
 
@@ -652,7 +653,7 @@ function fxAjUI(){const box=document.getElementById("fxAjBox");if(!box)return;co
       `Domínio até ${fmt(l.dom,0)} m do eixo; não edificável de ${fmt(l.dom,0)} a ${fmt(l.w,0)} m do eixo.`+(l.dom>0&&!r.dentro&&r.min>=l.dom-0.5?` Como a divisa está a ${fmt(r.min,1)} m, a gleba começa ${r.min>l.dom+0.5?"depois":"no fim"} do domínio.`:"")};
   const foco=box.contains(document.activeElement)&&document.activeElement.tagName==="INPUT";
   if(foco){gs.forEach(g=>{const e=box.querySelector(`[data-fxajtxt="${CSS.escape(g.k)}"]`);if(e)e.innerHTML=txt(g)});return}
-  box.innerHTML=`<span><b>Posição do eixo</b> (linha preta no mapa). O desenho do mapa de ruas pode estar alguns metros fora da pista. Compare com o asfalto no satélite e acerte aqui ou arrastando as alças ⇕ e ↻ no mapa. As faixas são medidas a partir deste eixo.</span>`+
+  box.innerHTML=`<span><b>Posição do eixo</b> (faixa amarela no meio da pista, no mapa). O desenho do mapa de ruas pode estar alguns metros fora da pista. Compare com o asfalto no satélite e acerte aqui ou arrastando as alças ⇕ e ↻ no mapa. As faixas são medidas a partir deste eixo.</span>`+
     gs.map(g=>{const a=fxAjGet(g.k)||{d:0,r:0};return `<div class="fxAj" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0"><b>${esc(FX_NOME[g.tipo])}${g.nome?" "+esc(g.nome):""}:</b>
       <label>deslocar <input type="number" step="0.5" style="width:5.5em" data-fxajd="${esc(g.k)}" value="${a.d||0}"> m</label>
       <button type="button" class="btn" data-fxajb="${esc(g.k)}" data-dd="-1" title="1 m para longe da gleba">− 1 m</button><button type="button" class="btn" data-fxajb="${esc(g.k)}" data-dd="1" title="1 m para o lado da gleba">+ 1 m</button>
@@ -1033,7 +1034,8 @@ function draw(L){
   const MU=muroCond(L);if(MU)MU.segs.forEach(sg=>h+=`<polyline points="${pts(sg)}" fill="none" stroke="var(--muro)" stroke-width="${(sw*4).toFixed(2)}" stroke-linejoin="round" stroke-linecap="butt"><title>Muro do condomínio: entrada só pela portaria</title></polyline>`);
   if(JMODE){JSOB.forEach(c=>{const k=sobKey(c),sel=JSEL.has(k),st=c.st;juntaCelulas(c.cells.map(([x,y])=>({x,y,w:st,h:st})),st).forEach(r=>h+=`<rect x="${X(r.x).toFixed(2)}" y="${Y(r.y+r.h).toFixed(2)}" width="${r.w.toFixed(2)}" height="${r.h.toFixed(2)}" fill="${sel?"var(--accent)":"#ff2d55"}" fill-opacity="${sel?.55:.18}" data-js="${k}" style="cursor:pointer"><title>Sobra de ${fmt(c.A)} m²: clique para selecionar</title></rect>`)})}
   // símbolos: poço, reservatório, casa existente, portaria
-  {const ss=Math.max(9,span*0.04);simbolos(L).forEach(o=>{let px=X(o.p[0])+(o.i-(o.n-1)/2)*ss*1.7,py=Y(o.p[1]);
+  {const ss=Math.max(9,span*0.04);const pos=[];simbolos(L).forEach(o=>{let px=X(o.p[0])+(o.i-(o.n-1)/2)*ss*1.7,py=Y(o.p[1]);
+    {const cs=[[0,0],[-2.6,0],[2.6,0],[0,1.9],[0,-1.9]];for(const c of cs){const x=px+c[0]*ss,y=py+c[1]*ss;if(pos.every(q=>Math.abs(q[0]-x)>ss*2.4||Math.abs(q[1]-y)>ss*1.8)){px=x;py=y;break}}pos.push([px,py])}
     h+=`<g pointer-events="none"><svg x="${(px-ss/2).toFixed(2)}" y="${(py-ss/2).toFixed(2)}" width="${ss.toFixed(2)}" height="${ss.toFixed(2)}" viewBox="0 0 24 24">${SIMB_BG}${SIMB[o.k].s}</svg><text x="${px.toFixed(2)}" y="${(py+ss*0.5+fs*0.42).toFixed(2)}" font-size="${(fs*.55).toFixed(2)}" text-anchor="middle" fill="var(--fg)" stroke="var(--panel)" stroke-width="${(fs*.16).toFixed(2)}" paint-order="stroke" font-family="IBM Plex Sans, sans-serif" font-weight="700">${esc(o.nome)}</text><title>${esc(o.nome)}</title></g>`})}
   // norte
   const nx=VW-pad*1.2,ny=pad*1.4,len=span*0.045;const dx=-Math.sin(L.th),dy=-Math.cos(L.th);
@@ -1154,7 +1156,19 @@ function offLinha(P0,d){const P=P0.filter((p,i)=>!i||Math.hypot(p[0]-P0[i-1][0],
 function fxLinhas(f,P){const out=[];if(!f||!f.pts||f.pts.length<2)return out;
   if(f.lado){let sg=1;const a=f.pts[0],b=f.pts[1],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(P&&!pip(m[0]-dy/l*0.5,m[1]+dx/l*0.5,P))sg=-1;out.push({k:"ne",d:f.w,pts:offLinha(f.pts,sg*f.w)});
     if(+f.dom>0){out.push({k:"dom",d:+f.dom,pts:f.pts.map(p=>p.slice()),est:true});out.push({k:"eixo",d:0,pts:offLinha(f.pts,-sg*f.dom),est:true})}return out}
-  const dom=+f.dom||0,w=+f.w||0;[1,-1].forEach(sg=>{if(dom>0&&dom<w-0.01)out.push({k:"dom",d:dom,pts:offLinha(f.pts,sg*dom)});if(w>0)out.push({k:"ne",d:w,pts:offLinha(f.pts,sg*w)})});return out}
+  const dom=+f.dom||0,w=+f.w||0;[1,-1].forEach(sg=>{if(dom>0&&dom<w-0.01)out.push({k:"dom",d:dom,pts:offLinha(f.pts,sg*dom)});if(w>0)out.push({k:"ne",d:w,pts:offLinha(f.pts,sg*w)})});
+  if(!P||P.length<3)return out;
+  /* só o lado da gleba e só o trecho em frente a ela (+30 m): o mapa fica limpo */
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;P.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});const M=30;
+  const dentroBB=q=>q[0]>=x0-M&&q[0]<=x1+M&&q[1]>=y0-M&&q[1]<=y1+M;const distP=q=>{if(pip(q[0],q[1],P))return 0;let d=Infinity;for(let i=0;i<P.length;i++)d=Math.min(d,ptSeg(q[0],q[1],P[i],P[(i+1)%P.length]));return d};
+  const res=[];out.forEach(x=>{const S=[];for(let k=0;k+1<x.pts.length;k++){const a=x.pts[k],b=x.pts[k+1],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/3));for(let j=0;j<n;j++)S.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n])}S.push(x.pts[x.pts.length-1]);
+    if(!S.some(q=>dentroBB(q)&&distP(q)<8))return;let run=[];const runs=[];S.forEach(q=>{if(dentroBB(q))run.push(q);else{if(run.length>1)runs.push(run);run=[]}});if(run.length>1)runs.push(run);
+    let best=null,bl=0;runs.forEach(r=>{let l=0;for(let k=0;k+1<r.length;k++)l+=Math.hypot(r[k+1][0]-r[k][0],r[k+1][1]-r[k][1]);if(l>bl){bl=l;best=r}});runs.forEach(r=>res.push(Object.assign({},x,{pts:r,lbl:r===best})))});
+  return res}
+/* trecho de uma linha (coordenadas do traçado) em frente à gleba GP, com folga M metros: o maior pedaço contínuo */
+function clipXY(P,GP,M){if(!P||P.length<2||!GP||GP.length<3)return P;let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;GP.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});const inn=q=>q[0]>=x0-M&&q[0]<=x1+M&&q[1]>=y0-M&&q[1]<=y1+M;
+  const S=[];for(let k=0;k+1<P.length;k++){const a=P[k],b=P[k+1],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/3));for(let j=0;j<n;j++)S.push([a[0]+(b[0]-a[0])*j/n,a[1]+(b[1]-a[1])*j/n])}S.push(P[P.length-1]);
+  let run=[],best=[];S.forEach(q=>{if(inn(q))run.push(q);else{if(run.length>best.length)best=run;run=[]}});if(run.length>best.length)best=run;return best.length>1?best:P}
 const FXL_COR={dom:"#E00000",ne:"#FF00D4",eixo:"#5f5f5f"};
 function fxLegenda(fx){const ks=new Set();(fx||[]).forEach(f=>{if(f.lado){ks.add("ne");if(+f.dom>0){ks.add("dom");ks.add("eixo")}}else{if(+f.dom>0&&+f.dom<f.w)ks.add("dom");ks.add("ne")}});const f0=(fx||[]).find(f=>!f.lado&&+f.dom>0);const fl=(fx||[]).find(f=>f.lado&&+f.dom>0);
   return (ks.has("dom")?`<span><i style="background:none;border-top:5px solid ${FXL_COR.dom};height:0;margin-top:6px"></i>Fim da faixa de domínio${f0?` (${fmt(+f0.dom,0)} m do eixo)`:fl?` (${fmt(+fl.dom,0)} m do eixo)`:""}</span>`:"")+(ks.has("ne")?`<span><i style="background:none;border-top:5px dashed ${FXL_COR.ne};height:0;margin-top:6px"></i>Fim da faixa não edificável${f0?` (${fmt(f0.w,0)} m do eixo)`:fl?` (${fmt(+fl.dom+fl.w,0)} m do eixo)`:""}</span>`:"")+(ks.has("eixo")?`<span><i style="background:#8e8e93"></i>Rodovia com eixo estimado (sem resposta do mapa de ruas)</span>`:"")}
@@ -1183,6 +1197,10 @@ function simbolos(L){const S=[];if(!L)return S;
   if(L.G&&L.G.origin&&typeof gleba!=="undefined"&&gleba&&modo==="kml")(gleba.construcoes||[]).forEach(c=>{if(!c.ll||!c.ll.length)return;let x=0,y=0;c.ll.forEach(q=>{x+=q[0];y+=q[1]});const p=rotL(L,toXY(L.G.origin,[x/c.ll.length,y/c.ll.length]));const nm=c.nome&&!/^constru/i.test(c.nome)?c.nome:(/indust|galp|com[eé]rc/i.test(c.tipo||"")?"Construção existente":"Casa existente");S.push({k:"casa",p,i:0,n:1,nome:nm,grp:"casa"})});
   if((L.instPos!=="fundo"||(L.opt&&L.opt.condFechado))&&L.entrada){const pp=portariaPos(L);if(pp)S.push({k:"portaria",p:pp.p,nome:"Portaria",grp:"portaria",i:0,n:1})}
   return S}
+/* símbolos no mapa: se dois ficam colados na tela, afasta o segundo (só o desenho; o ponto real não muda) */
+function simbAfasta(){if(!map||!map.__simb)return;const pos=[];map.__simb.forEach(mk=>{const el=mk._icon;if(!el)return;if(mk.__m0==null)mk.__m0=[parseFloat(el.style.marginLeft)||0,parseFloat(el.style.marginTop)||0];const p=map.latLngToLayerPoint(mk.getLatLng());
+  const cands=[[0,0],[-110,0],[110,0],[0,66],[-110,66],[110,66],[0,-66]];let ok=cands[0];for(const c of cands){const x=p.x+c[0],y=p.y+c[1];if(pos.every(q=>Math.abs(q[0]-x)>105||Math.abs(q[1]-y)>62)){ok=c;break}}
+  pos.push([p.x+ok[0],p.y+ok[1]]);el.style.marginLeft=(mk.__m0[0]+ok[0])+"px";el.style.marginTop=(mk.__m0[1]+ok[1])+"px"})}
 function simbLegenda(L){const ks=[...new Set(simbolos(L).map(s=>s.k))];return ks.map(k=>`<span><svg viewBox="0 0 24 24" width="16" height="16" style="width:16px;height:16px;vertical-align:-3px;margin-right:4px;display:inline-block">${SIMB_BG}${SIMB[k].s}</svg>${esc(SIMB[k].n)}</span>`).join("")}
 /* ---------- Render ---------- */
 let LAST=null;
@@ -1709,7 +1727,8 @@ async function initMap(fit){
     const sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagens © Esri, Maxar, Earthstar Geographics"});
     const rot=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:19});
     const osm=L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© colaboradores do OpenStreetMap"});
-    sat.addTo(map);rot.addTo(map);L.control.layers({"Satélite":sat,"Mapa de ruas":osm},{"Nomes":rot},{collapsed:false}).addTo(map);L.control.scale({imperial:false}).addTo(map);
+    sat.addTo(map);rot.addTo(map);const fxTg=L.layerGroup().addTo(map);L.control.layers({"Satélite":sat,"Mapa de ruas":osm},{"Nomes":rot,"Linhas das faixas":fxTg},{collapsed:false}).addTo(map);
+    map.on("overlayremove",e=>{if(e.layer===fxTg)map.getContainer().classList.add("fxOff")});map.on("overlayadd",e=>{if(e.layer===fxTg)map.getContainer().classList.remove("fxOff")});L.control.scale({imperial:false}).addTo(map);
     sat.on("tileload",()=>{tilesOk=true;mapMsg("")});osm.on("tileload",()=>{tilesOk=true});
     setTimeout(()=>{if(!tilesOk)blockedMsg()},INCLAUDE?2500:9000);
     mapOsm=L.layerGroup().addTo(map);mapG=L.layerGroup().addTo(map);mapD=L.layerGroup().addTo(map);
@@ -1950,28 +1969,29 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
   if(JMODE)JSOB.forEach(c=>{const k=c.cells?sobKey(c):null;if(!k)return;const st=c.st||Math.sqrt(c.A/c.cells.length);juntaCelulas(c.cells.map(([x,y])=>({x,y,w:st,h:st})),st).forEach(r=>{const Q=clipRect(Lo.P,r);if(Q.length>=3)L.polygon(Q.map(p=>llOf(Lo,p)),{stroke:false,fillColor:JSEL.has(k)?"#0a84ff":"#ff2d55",fillOpacity:JSEL.has(k)?.6:.3}).on("click",()=>jToggle(k)).addTo(mapG)})});
   const toLLp=p=>{const q=toLL(Lo.G.origin,p);return[q[1],q[0]]};
   const GP=Lo.G.P;
-  (Lo.G.faixas||[]).forEach(f=>{const P=f.pts;const nm=FX_NOME[f.tipo]+(f.nome?" "+f.nome:"");const tip=f.lado?`Faixa não edificável: ${nm}, ${fmt(f.w,1)} m da divisa para dentro. Sem lotes.`:`Faixa não edificável: ${nm}, ${fmt(f.w,1)} m de cada lado do eixo${f.dom?` (${fmt(f.dom,1)} de domínio + ${fmt(f.ne,1)} não edificáveis)`:""}. Sem lotes.`;
+  (Lo.G.faixas||[]).forEach(f=>{const P=f.lado?f.pts:clipXY(f.pts,GP,30);const nm=FX_NOME[f.tipo]+(f.nome?" "+f.nome:"");const tip=f.lado?`Faixa não edificável: ${nm}, ${fmt(f.w,1)} m da divisa para dentro. Sem lotes.`:`Faixa não edificável: ${nm}, ${fmt(f.w,1)} m de cada lado do eixo${f.dom?` (${fmt(f.dom,1)} de domínio + ${fmt(f.ne,1)} não edificáveis)`:""}. Sem lotes.`;
     for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1],dx=b[0]-a[0],dy=b[1]-a[1],d=Math.hypot(dx,dy)||1;let nx=-dy/d,ny=dx/d;
       if(f.lado){const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(!pip(m[0]+nx*0.5,m[1]+ny*0.5,GP)){nx=-nx;ny=-ny}
         L.polygon([a,b,[b[0]+nx*f.w,b[1]+ny*f.w],[a[0]+nx*f.w,a[1]+ny*f.w]].map(toLLp),{color:"#d9480f",weight:1.5,dashArray:"5 4",fillColor:"#ff7a00",fillOpacity:.42}).bindTooltip(tip).addTo(mapG)}
-      else L.polygon([[a[0]+nx*f.w,a[1]+ny*f.w],[b[0]+nx*f.w,b[1]+ny*f.w],[b[0]-nx*f.w,b[1]-ny*f.w],[a[0]-nx*f.w,a[1]-ny*f.w]].map(toLLp),{color:"#d9480f",weight:1.5,dashArray:"5 4",fillColor:"#ff7a00",fillOpacity:.32}).bindTooltip(tip).addTo(mapG)}
+      else L.polygon([[a[0]+nx*f.w,a[1]+ny*f.w],[b[0]+nx*f.w,b[1]+ny*f.w],[b[0]-nx*f.w,b[1]-ny*f.w],[a[0]-nx*f.w,a[1]-ny*f.w]].map(toLLp),{stroke:false,fillColor:"#ff7a00",fillOpacity:.22}).bindTooltip(tip).addTo(mapG)}
     if(!f.lado)L.polyline(P.map(toLLp),{color:"#111",weight:2}).bindTooltip(tip).addTo(mapG);
     fxLinhas(f,GP).forEach(x=>{if(x.k==="eixo"){L.polyline(x.pts.map(toLLp),{color:"#5f5f5f",weight:9,opacity:.85}).bindTooltip((f.nome||"Rodovia")+": eixo estimado pela matrícula (a divisa é o fim do domínio). Clique em Buscar estradas e rios para usar o eixo real do mapa.",{sticky:true}).addTo(mapG);L.polyline(x.pts.map(toLLp),{color:"#fff",weight:1.5,dashArray:"10 8",interactive:false}).addTo(mapG);return}
       if(!map.getPane("fxPane")){map.createPane("fxPane").style.zIndex=450;map.__fxR=L.svg({pane:"fxPane"})}const R=map.__fxR;
-      L.polyline(x.pts.map(toLLp),{color:"#ffffff",weight:9,opacity:.9,interactive:false,pane:"fxPane",renderer:R}).addTo(mapG);
-      {const P=x.pts;/* rótulo a 20% (não edificável) ou 75% (domínio) do comprimento, longe da portaria */let tot=0;for(let k=0;k+1<P.length;k++)tot+=Math.hypot(P[k+1][0]-P[k][0],P[k+1][1]-P[k][1]);let gx=0,gy=0;GP.forEach(q=>{gx+=q[0];gy+=q[1]});gx/=GP.length;gy/=GP.length;let best=1e18,acc=0,sAt=0;for(let k=0;k+1<P.length;k++){const A0=P[k],B0=P[k+1],l=Math.hypot(B0[0]-A0[0],B0[1]-A0[1])||1;let t=((gx-A0[0])*(B0[0]-A0[0])+(gy-A0[1])*(B0[1]-A0[1]))/(l*l);t=Math.max(0,Math.min(1,t));const d=Math.hypot(A0[0]+t*(B0[0]-A0[0])-gx,A0[1]+t*(B0[1]-A0[1])-gy);if(d<best){best=d;sAt=acc+t*l}acc+=l}
-        let alvo=Math.max(0,Math.min(tot,sAt+(x.k==="dom"?120:-120))),pt=P[0];for(let k=0;k+1<P.length;k++){const l=Math.hypot(P[k+1][0]-P[k][0],P[k+1][1]-P[k][1]);if(alvo<=l){const t=l?alvo/l:0;pt=[P[k][0]+(P[k+1][0]-P[k][0])*t,P[k][1]+(P[k+1][1]-P[k][1])*t];break}alvo-=l}
+      L.polyline(x.pts.map(toLLp),{color:"#ffffff",weight:6,opacity:.85,interactive:false,pane:"fxPane",renderer:R}).addTo(mapG);
+      if(x.lbl!==false){const P=x.pts;/* rótulo a 20% (não edificável) ou 75% (domínio) do comprimento, longe da portaria */let tot=0;for(let k=0;k+1<P.length;k++)tot+=Math.hypot(P[k+1][0]-P[k][0],P[k+1][1]-P[k][1]);let gx=0,gy=0;GP.forEach(q=>{gx+=q[0];gy+=q[1]});gx/=GP.length;gy/=GP.length;let best=1e18,acc=0,sAt=0;for(let k=0;k+1<P.length;k++){const A0=P[k],B0=P[k+1],l=Math.hypot(B0[0]-A0[0],B0[1]-A0[1])||1;let t=((gx-A0[0])*(B0[0]-A0[0])+(gy-A0[1])*(B0[1]-A0[1]))/(l*l);t=Math.max(0,Math.min(1,t));const d=Math.hypot(A0[0]+t*(B0[0]-A0[0])-gx,A0[1]+t*(B0[1]-A0[1])-gy);if(d<best){best=d;sAt=acc+t*l}acc+=l}
+        const ptAt=sv=>{let r=P[0],a=sv;for(let k=0;k+1<P.length;k++){const l=Math.hypot(P[k+1][0]-P[k][0],P[k+1][1]-P[k][1]);if(a<=l){const t=l?a/l:0;r=[P[k][0]+(P[k+1][0]-P[k][0])*t,P[k][1]+(P[k+1][1]-P[k][1])*t];break}a-=l}return r};let pp=null;try{const q=portariaPos(Lo);if(q){const ll=llOf(Lo,q.p);pp=ll}}catch(e){}const dPP=c=>{if(!pp)return 1e9;const q=toLLp(c);return Math.hypot(q[0]-pp[0],(q[1]-pp[1])*0.94)};const esq=dPP(ptAt(tot*0.15))>=dPP(ptAt(tot*0.85));const fk=x.k==="dom"?0.05:0.2;let alvo=(esq?fk:1-fk)*tot,pt=P[0];for(let k=0;k+1<P.length;k++){const l=Math.hypot(P[k+1][0]-P[k][0],P[k+1][1]-P[k][1]);if(alvo<=l){const t=l?alvo/l:0;pt=[P[k][0]+(P[k+1][0]-P[k][0])*t,P[k][1]+(P[k+1][1]-P[k][1])*t];break}alvo-=l}
         const a=pt,b=pt;const ins=GP&&pip(pt[0],pt[1],GP);
         if(true){const tx=x.k==="dom"?`fim do domínio · ${fmt(x.est?+f.dom:x.d,0)} m do eixo`:`fim da faixa não edificável · ${fmt(x.est?+f.dom+f.w:x.d,0)} m do eixo`;
           L.marker(toLLp([(a[0]+b[0])/2,(a[1]+b[1])/2]),{interactive:false,keyboard:false,zIndexOffset:400,icon:L.divIcon({className:"fxLbl",html:`<div style="background:${FXL_COR[x.k]};color:#fff">${tx}</div>`,iconSize:[0,0],iconAnchor:[0,0]})}).addTo(mapG)}}
-      L.polyline(x.pts.map(toLLp),{color:FXL_COR[x.k],weight:5,dashArray:x.k==="ne"?"14 8":null,opacity:1,pane:"fxPane",renderer:R}).bindTooltip((x.k==="dom"?"Fim da faixa de domínio":"Fim da faixa não edificável")+": "+(x.est?fmt(x.k==="dom"?+f.dom:+f.dom+f.w,1)+" m do eixo estimado":fmt(x.d,1)+" m "+(f.lado?"da divisa":"do eixo")),{sticky:true}).addTo(mapG)})});
+      L.polyline(x.pts.map(toLLp),{color:FXL_COR[x.k],weight:3.5,dashArray:x.k==="ne"?"12 7":null,opacity:1,pane:"fxPane",renderer:R}).bindTooltip((x.k==="dom"?"Fim da faixa de domínio":"Fim da faixa não edificável")+": "+(x.est?fmt(x.k==="dom"?+f.dom:+f.dom+f.w,1)+" m do eixo estimado":fmt(x.d,1)+" m "+(f.lado?"da divisa":"do eixo")),{sticky:true}).addTo(mapG)})});
   {const e=document.getElementById("mapLegFx");if(e)e.innerHTML=fxLegenda(Lo.G.faixas)}
   if(map&&!map.__leg){map.__leg=L.control({position:"bottomleft"});map.__leg.onAdd=()=>{const d=L.DomUtil.create("div","mapLeg");d.innerHTML=`<span><i style="background:#ff7a00;opacity:.6;outline:1.5px dashed #d9480f"></i>Faixa não edificável (rodovia, ferrovia, servidão): sem lotes</span><span><i style="background:#ff2d55;opacity:.5"></i>Construção existente</span><span><i style="background:#F2E3BF;outline:1px solid #5c4a24"></i>Lotes</span><span><i style="background:#34c759;opacity:.6"></i>Área verde</span><span id="mapLegFx" style="display:contents"></span><span id="mapLegSimb" style="display:contents"></span>`;return d};map.__leg.addTo(map)}
   {const e=document.getElementById("mapLegFx");if(e)e.innerHTML=fxLegenda(Lo.G.faixas)}
   (Lo.G.restr||[]).forEach(Q=>L.polygon(Q.map(toLLp),{color:"#34c759",weight:1.5,fillOpacity:.3}).bindTooltip("Área não edificável").addTo(mapG));
   {const MU=muroCond(Lo);if(MU)MU.segs.forEach(sg=>L.polyline(sg.map(p=>llOf(Lo,p)),{color:"#7A3B12",weight:4,opacity:.95}).bindTooltip("Muro do condomínio: entrada só pela portaria").addTo(mapG))}
-  simbolos(Lo).forEach(o=>{const isP=o.k==="portaria";const mk=L.marker(llOf(Lo,o.p),{interactive:isP,draggable:isP,title:isP?"Arraste a portaria para mudar de lugar":"",keyboard:false,zIndexOffset:500,icon:L.divIcon({className:"simbMk",html:simbSvg(o.k,30)+`<b>${esc(o.nome)}</b>`,iconSize:[30,30],iconAnchor:[15-(o.i-(o.n-1)/2)*38,15]})}).addTo(mapG);
+  map.__simb=[];simbolos(Lo).forEach(o=>{const isP=o.k==="portaria";const mk=L.marker(llOf(Lo,o.p),{interactive:isP,draggable:isP,title:isP?"Arraste a portaria para mudar de lugar":"",keyboard:false,zIndexOffset:isP?800:600,icon:L.divIcon({className:"simbMk",html:simbSvg(o.k,40)+`<b>${esc(o.nome)}</b>`,iconSize:[40,40],iconAnchor:[20-(o.i-(o.n-1)/2)*48,20]})}).addTo(mapG);map.__simb.push(mk);
     if(isP)mk.on("dragend",e=>{const q=e.target.getLatLng();gleba.portariaLL=[q.lng,q.lat];saveState();render()})});
+  simbAfasta();if(!map.__simbZ){map.__simbZ=true;map.on("zoomend",simbAfasta)}
   {const e=document.getElementById("mapLegSimb");if(e)e.innerHTML=simbLegenda(Lo)}
   (Lo.G.verde||[]).forEach(Q=>L.polygon(Q.map(toLLp),{color:"#ffffff",weight:2,fillColor:"#34c759",fillOpacity:.45}).bindTooltip("Área verde (reserva)").addTo(mapG));
   {const EX=Lo.G.excl||[];EX.forEach((Q,i)=>{const inf=exclInfo(Q,i,EX.length);L.polygon(Q.map(toLLp),{color:"#ffffff",weight:2,dashArray:"5 4",fillColor:"#8e8e93",fillOpacity:.55}).bindTooltip(inf.txt+(inf.cons?". Fica fora do loteamento (remanescente da matrícula).":"")).addTo(mapG);
@@ -1984,20 +2004,24 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
   try{edHandles()}catch(e){console.warn(e)}
   if(fit)map.fitBounds(pg.getBounds().pad(0.35))}
 function drawOsm(){if(!map||!gleba)return;mapOsm.clearLayers();(gleba.construcoes||[]).forEach((c,i)=>L.polygon(c.ll.map(p=>[p[1],p[0]]),{color:"#ff2d55",weight:2,fillColor:"#ff2d55",fillOpacity:.5}).bindTooltip(`${i+1}. ${c.tipo}${c.nome?" "+c.nome:""} · ${fmt(c.area)} m² · ${c.acao==="fora"?"fora do loteamento":"incluída num lote"}`).addTo(mapOsm));const o=gleba.osm;if(!o)return;
-  o.estradas.forEach(r=>L.polyline(r.ll.map(p=>[p[1],p[0]]),{color:"#ff9500",weight:3,opacity:.9}).bindTooltip("Estrada: "+(r.nome||r.tipo)).addTo(mapOsm));
+const fxNomes=new Set((o.faixas||[]).filter(f=>f.tipo==="rodovia"&&f.on!==false).map(f=>(f.nome||"").toUpperCase()).filter(Boolean)); o.estradas.filter(r=>!(r.nome&&fxNomes.has(String(r.nome).toUpperCase()))).forEach(r=>L.polyline(r.ll.map(p=>[p[1],p[0]]),{color:"#ff9500",weight:3,opacity:.9}).bindTooltip("Estrada: "+(r.nome||r.tipo)).addTo(mapOsm));
   o.aguas.forEach(w=>L.polyline(w.ll.map(p=>[p[1],p[0]]),{color:"#32ade6",weight:3}).bindTooltip((w.nome||w.tipo)+(o.aguasPerto.includes(w)?" (APP aplicada)":"")).addTo(mapOsm));
-  (o.faixas||[]).forEach(f=>{const eixo=(f.tipo==="rodovia"||f.tipo==="ferrovia")&&f.on!==false&&usarOsm();const ll=eixo?fxAjLL(f):f.ll;
+  const clipG=ll=>{try{const og=gleba.origin,GP=gleba.ll.map(p=>toXY(og,p));return clipXY(ll.map(p=>toXY(og,p)),GP,45).map(q=>toLL(og,q))}catch(e){return ll}};
+  (o.faixas||[]).forEach(f=>{const eixo=(f.tipo==="rodovia"||f.tipo==="ferrovia")&&f.on!==false&&usarOsm();const ll=eixo?clipG(fxAjLL(f)):f.ll;
+    if(eixo&&f.tipo==="rodovia"){try{const og=gleba.origin,FL=fxAjLL(f).map(p=>toXY(og,p));const A=offLinha(FL,3.6),B=offLinha(FL,-3.6);if(A.length>1){const lt=q=>{const p=toLL(og,q);return[p[1],p[0]]};
+      L.polygon(A.concat(B.slice().reverse()).map(lt),{color:"#2b2b2b",weight:1,fillColor:"#4a4a4a",fillOpacity:.92,interactive:false}).addTo(mapOsm);L.polyline(FL.map(lt),{color:"#FFD60A",weight:1.6,dashArray:"10 10",interactive:false}).addTo(mapOsm);
+      L.polyline(FL.map(lt),{opacity:0,weight:14}).bindTooltip("Rodovia "+(f.nome||"")+" (pista com 7,2 m, desenhada pelo eixo)",{sticky:true}).addTo(mapOsm)}}catch(e){}}
     if(eixo){const aj=fxAjGet(f.grupo);if(aj&&(aj.d||aj.r))L.polyline(f.ll.map(p=>[p[1],p[0]]),{color:"#ff9500",weight:2,opacity:.7,dashArray:"4 6",interactive:false}).addTo(mapOsm);
-      L.polyline(ll.map(p=>[p[1],p[0]]),{color:"#fff",weight:8,opacity:.85,interactive:false}).addTo(mapOsm);L.polyline(ll.map(p=>[p[1],p[0]]),{color:"#111",weight:4,dashArray:f.tipo==="ferrovia"?"8 6":"18 8"}).bindTooltip("Eixo da "+FX_NOME[f.tipo]+(f.nome?" "+f.nome:"")+(aj&&(aj.d||aj.r)?" (ajustado à mão)":" (OpenStreetMap)")+": as faixas são medidas a partir desta linha",{sticky:true}).addTo(mapOsm)}
+      L.polyline(ll.map(p=>[p[1],p[0]]),{className:"fxAxis",color:"#111",weight:f.tipo==="ferrovia"?3:12,opacity:f.tipo==="ferrovia"?1:0,dashArray:f.tipo==="ferrovia"?"8 6":"18 8"}).bindTooltip("Eixo da "+FX_NOME[f.tipo]+(f.nome?" "+f.nome:"")+(aj&&(aj.d||aj.r)?" (ajustado à mão)":" (OpenStreetMap)")+": as faixas são medidas a partir desta linha",{sticky:true}).addTo(mapOsm)}
     else L.polyline(ll.map(p=>[p[1],p[0]]),{color:f.tipo==="ferrovia"?"#1c1c1e":f.tipo==="lt"?"#ffd60a":f.tipo==="duto"?"#bf5af2":"#ff9500",weight:f.tipo==="ferrovia"?4:3,dashArray:f.tipo==="ferrovia"?"8 6":null}).bindTooltip(FX_NOME[f.tipo]+(f.nome?" "+f.nome:"")).addTo(mapOsm)});
   fxAjAlcas();fxAjUI()}
 /* alças no mapa: ⇕ desloca o eixo de lado, ↻ gira em torno do ponto mais perto da gleba */
 function fxAjAlcas(){if(!map||!gleba||!gleba.osm||!usarOsm())return;const o=gleba.origin;(gleba.osm.grupos||[]).filter(g=>g.tipo==="rodovia"||g.tipo==="ferrovia").forEach(g=>{
     if(!fxGrupoLL(g.k).some(f=>f.on!==false))return;const b=fxAjBase(g.k);if(!b)return;const a=fxAjGet(g.k)||{d:0,r:0,pv:b.pv,n:b.n};const pv=toXY(o,a.pv),n=a.n;
     const tan=[n[1],-n[0]],t=(a.r||0)*Math.PI/180;const rot=v=>[v[0]*Math.cos(t)-v[1]*Math.sin(t),v[0]*Math.sin(t)+v[1]*Math.cos(t)];
-    const c0=[pv[0]+n[0]*(a.d||0),pv[1]+n[1]*(a.d||0)];const tr=rot(tan),R0=70;const c1=[c0[0]+tr[0]*R0,c0[1]+tr[1]*R0];const lat=q=>{const p=toLL(o,q);return[p[1],p[0]]};
+    const c0=[pv[0]+n[0]*(a.d||0),pv[1]+n[1]*(a.d||0)];const tr=rot(tan),R0=70;const c1=[c0[0]-tr[0]*R0,c0[1]-tr[1]*R0];const lat=q=>{const p=toLL(o,q);return[p[1],p[0]]};
     const ic=s=>L.divIcon({className:"fxAjMk",html:`<div style="width:28px;height:28px;border-radius:50%;background:#111;color:#fff;border:2px solid #fff;font:700 16px/24px sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.6)">${s}</div>`,iconSize:[28,28],iconAnchor:[14,14]});
-    const lbl=L.marker(lat(c0),{interactive:false,keyboard:false,zIndexOffset:700,icon:L.divIcon({className:"fxLbl",html:`<div style="background:#111;color:#fff;transform:translate(-50%,-190%)">eixo da ${esc(FX_NOME[g.tipo])}${g.nome?" "+esc(g.nome):""}${a.d||a.r?" (ajustado)":""}</div>`,iconSize:[0,0],iconAnchor:[0,0]})}).addTo(mapOsm);
+    const lbl=L.marker(lat(c0),{interactive:false,keyboard:false,zIndexOffset:700,icon:L.divIcon({className:"fxLbl",html:`<div style="background:#111;color:#fff;transform:translate(-50%,-185%)">eixo da ${esc(FX_NOME[g.tipo])}${g.nome?" "+esc(g.nome):""}${a.d||a.r?" (ajustado)":""}</div>`,iconSize:[0,0],iconAnchor:[0,0]})}).addTo(mapOsm);
     const mD=L.marker(lat(c0),{draggable:true,zIndexOffset:950,title:"Arraste para encostar o eixo no meio da pista",icon:ic("⇕")}).addTo(mapOsm);
     mD.on("drag",e=>{const p=e.target.getLatLng(),q=toXY(o,[p.lng,p.lat]);const d=(q[0]-pv[0])*n[0]+(q[1]-pv[1])*n[1];lbl.setLatLng(p);mD._d=d});
     mD.on("dragend",()=>{fxAjSet(g.k,mD._d,null);render();drawOsm()});
