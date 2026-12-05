@@ -154,6 +154,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <button type="button" class="btn" id="btnProjNovo">Novo projeto / Limpar</button>
         <button type="button" class="btn" id="btnProjExp">Exportar arquivo</button>
         <label class="btn" style="margin:0">Importar arquivo<input type="file" id="fileProj" accept=".json,application/json" hidden></label>
+        <span id="nuvemBox" hidden style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap"><button type="button" class="btn" id="btnNuvemEntrar"><svg viewBox="0 0 48 48" width="16" height="16" style="vertical-align:-3px;margin-right:6px" aria-hidden="true"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Entrar com Google</button><span id="nuvemUser" class="hint" hidden></span><button type="button" class="btn" id="btnNuvemSair" hidden>Sair</button></span>
       </div>
     </div>
     <div class="box" id="projSalvarBox" hidden><label style="flex:1 1 260px;margin:0">Nome do projeto<input type="text" id="projNomeIn" placeholder="Ex.: Sítio Paxixi · Aquidauana ZUT-2"></label><button type="button" class="btn primary" id="btnProjSalvarOk">Salvar</button><button type="button" class="btn" id="btnProjSalvarX">Cancelar</button></div>
@@ -2065,6 +2066,39 @@ const _render=render;render=function(){_render();try{renderMat()}catch(e){}try{m
 
 /* ---------- Projetos salvos ---------- */
 const PJ_KEYS=["lot-estado","lot-gleba","lot-mat","lot-lei-texto"];
+/* ---------- Projetos na nuvem: login com Google + Firebase (plano grátis) ----------
+   Cada pessoa vê só os próprios projetos: Firestore usuarios/{uid}/projetos/{id}, com regra request.auth.uid == uid. */
+const FB_CFG=null;/*FB_CFG*/
+const FB_LIB="https://cdn.jsdelivr.net/npm/firebase@10.12.2/";
+const NUVEM={user:null,db:null,pronto:false,ult:{}};
+async function nuvemCarregar(){if(NUVEM.pronto)return true;if(!FB_CFG)return false;
+  if(!window.firebase||!window.firebase.auth){for(const f of["firebase-app-compat.js","firebase-auth-compat.js","firebase-firestore-compat.js"])await loadScript(FB_LIB+f)}
+  if(!firebase.apps.length)firebase.initializeApp(FB_CFG);NUVEM.db=firebase.firestore();NUVEM.pronto=true;
+  firebase.auth().onAuthStateChanged(u=>{NUVEM.user=u||null;nuvemUI();if(u)nuvemSincronizar()});
+  try{await firebase.auth().getRedirectResult()}catch(e){}return true}
+function nuvemUI(){const b=$("nuvemBox");if(!b)return;b.hidden=!FB_CFG;b.style.display=FB_CFG?"inline-flex":"none";const u=NUVEM.user;
+  $("btnNuvemEntrar").hidden=!!u;$("btnNuvemSair").hidden=!u;$("nuvemUser").hidden=!u;if(u)$("nuvemUser").textContent="☁ "+(u.email||u.displayName||"conectado");
+  const d=$("projDica");if(d)d.textContent=u?"· seus projetos salvos ficam na sua conta Google e aparecem em qualquer computador em que você entrar.":"· gleba, lei, matrícula e escolhas ficam guardadas neste navegador. Entre com o Google para abrir os projetos em qualquer computador."}
+function nuvemCol(){return NUVEM.db.collection("usuarios").doc(NUVEM.user.uid).collection("projetos")}
+function nuvemDoc(p){let j=JSON.stringify(p.dados||{});let semLei=false;if(j.length>900000&&p.dados&&p.dados.lei){j=JSON.stringify(Object.assign({},p.dados,{lei:""}));semLei=true}
+  if(j.length>950000)throw new Error("projeto grande demais para a nuvem ("+fmt(j.length/1000)+" kB)");return{doc:{nome:p.nome,t:p.t,dados:j},semLei}}
+/* junta os projetos da conta com os deste navegador: o mais novo vence; os que só existem aqui sobem para a conta */
+async function nuvemSincronizar(){if(!NUVEM.user)return;try{projMsg("Buscando os seus projetos na nuvem…");const snap=await nuvemCol().get();const nuv=new Map();snap.forEach(d=>nuv.set(d.id,d.data()));
+    const lista=projLista();const porId=new Map(lista.map(p=>[p.id,p]));let baixou=0,subiu=0;
+    nuv.forEach((d,id)=>{const loc=porId.get(id);if(!loc||(d.t||0)>(loc.t||0)){let dados={};try{dados=JSON.parse(d.dados||"{}")}catch(e){}const p={id,nome:d.nome||"Projeto",t:d.t||Date.now(),dados};if(loc)Object.assign(loc,p);else lista.push(p);baixou++}});
+    lista.sort((a,b)=>(b.t||0)-(a.t||0));projGravarLocal(lista);
+    for(const p of lista){const d=nuv.get(p.id);if(!d||(p.t||0)>(d.t||0)||d.nome!==p.nome){await nuvemCol().doc(p.id).set(nuvemDoc(p).doc);subiu++}}
+    NUVEM.ult=Object.fromEntries(lista.map(p=>[p.id,p.nome+"|"+p.t]));projUI();
+    projMsg(`Conectado à nuvem: ${lista.length} projeto(s) na sua conta${baixou?`, ${baixou} trazido(s) para este computador`:""}${subiu?`, ${subiu} enviado(s) deste computador`:""}.`)}
+  catch(e){projMsg("Não consegui falar com a nuvem: "+(e.message||e)+". Os projetos continuam salvos neste navegador.",true)}}
+/* depois de cada gravação local, manda para a conta o que mudou e apaga o que foi excluído */
+async function nuvemEnviar(lista){if(!NUVEM.user)return;const agora=Object.fromEntries(lista.map(p=>[p.id,p.nome+"|"+p.t]));
+  try{let aviso="";for(const p of lista)if(NUVEM.ult[p.id]!==agora[p.id]){const r=nuvemDoc(p);await nuvemCol().doc(p.id).set(r.doc);if(r.semLei)aviso=" O texto da lei não coube na nuvem: carregue a lei de novo no outro computador."}
+    for(const id of Object.keys(NUVEM.ult))if(!(id in agora))await nuvemCol().doc(id).delete();NUVEM.ult=agora;if(aviso)projMsg(aviso.trim(),true);else{const m=$("projMsg");if(m&&/salvo neste navegador/.test(m.textContent))m.textContent=m.textContent.replace("salvo neste navegador","salvo na sua conta (nuvem) e neste navegador")}}
+  catch(e){projMsg("O projeto ficou salvo neste navegador, mas não subiu para a nuvem: "+(e.message||e),true)}}
+async function nuvemEntrar(){try{if(!(await nuvemCarregar()))return;const pr=new firebase.auth.GoogleAuthProvider();pr.setCustomParameters({prompt:"select_account"});
+    try{await firebase.auth().signInWithPopup(pr)}catch(e){if(/popup/i.test(e.code||e.message||""))await firebase.auth().signInWithRedirect(pr);else throw e}}
+  catch(e){projMsg("Não consegui entrar com o Google: "+(e.message||e),true)}}
 function projAtual(){return store("lot-proj-atual")||{id:null,nome:""}}
 function projLista(){const l=store("lot-projetos");return Array.isArray(l)?l:[]}
 function projSnap(){saveState();const S=store("lot-estado")||{};const pid=$("perfil").value;const pf=perfis.find(p=>p.id===pid);
@@ -2072,7 +2106,8 @@ function projSnap(){saveState();const S=store("lot-estado")||{};const pid=$("per
     perfil:pf&&String(pf.id).startsWith("u-")?pf:null,mem:gleba&&typeof glebaKey==="function"?((store("lot-glebas-mem")||{})[glebaKey()]||null):null}}
 function projResumo(d){const g=d.gleba,pf=d.perfil;return[g&&g.nome?g.nome:(g?"gleba do KMZ":"retângulo"),pf?pf.nome:(d.estado&&d.estado.perfil||""),d.mat&&d.mat.j&&d.mat.j.matricula?"matrícula "+d.mat.j.matricula:""].filter(Boolean).join(" · ")}
 function projMsg(t,err){const m=$("projMsg");m.className="status"+(err?" err":"");m.textContent=t||""}
-function projGravar(lista){try{localStorage.setItem("lot-projetos",JSON.stringify(lista));return true}catch(e){return false}}
+function projGravarLocal(lista){try{localStorage.setItem("lot-projetos",JSON.stringify(lista));return true}catch(e){return false}}
+function projGravar(lista){const ok=projGravarLocal(lista);if(NUVEM.user)nuvemEnviar(lista);return ok||!!NUVEM.user}
 function projCarregar(d,info){/* grava o projeto como estado atual e recarrega a página */
   try{PJ_KEYS.forEach(k=>localStorage.removeItem(k));
     if(d.perfil&&d.perfil.id){const ps=(store("lot-perfis")||[]).filter(p=>p.id!==d.perfil.id);ps.push(d.perfil);store("lot-perfis",ps.slice(-12))}
@@ -2099,6 +2134,7 @@ function projIniciar(){
   $("btnProjSalvarX").onclick=()=>{$("projSalvarBox").hidden=true;if(projSalvar.depois)projSalvar.depois=null};
   const ok=()=>{if(projSalvar($("projNomeIn").value)){$("projSalvarBox").hidden=true;if(projSalvar.depois){const f=projSalvar.depois;projSalvar.depois=null;f()}}};
   $("btnProjSalvarOk").onclick=ok;$("projNomeIn").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();ok()}});
+  $("btnNuvemEntrar").onclick=nuvemEntrar;$("btnNuvemSair").onclick=async()=>{try{await firebase.auth().signOut()}catch(e){}projMsg("Você saiu da conta. Os projetos continuam neste navegador e na nuvem.")};nuvemUI();if(FB_CFG)nuvemCarregar().catch(e=>projMsg("A nuvem não carregou: "+(e.message||e),true));
   $("btnProjAbrir").onclick=()=>{const L=$("projLista");L.hidden=!L.hidden;projUI()};
   $("btnProjNovo").onclick=()=>{$("projSalvarBox").hidden=true;$("projNovoBox").hidden=false};
   $("btnNovoX").onclick=()=>{$("projNovoBox").hidden=true};
