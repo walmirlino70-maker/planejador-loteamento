@@ -2117,6 +2117,8 @@ aplicarInst();setTipo(tipo,false);
 {const tl=store("lot-lei-texto");if(typeof tl==="string"&&tl){$("textoLei").value=tl;leiTexto=tl;saveState.lei=tl;const st=$("leiStatus");if(st&&!st.textContent)st.textContent=`Texto da lei guardado deste projeto (${fmt(tl.length)} caracteres). A lei já está aplicada no perfil escolhido.`}}
 if(MAT&&MAT.texto&&!$("textoMat").value)$("textoMat").value=MAT.texto;
 projIniciar();render();
+/* projeto importado sem estradas e rios: busca no OpenStreetMap, como ao carregar o KMZ */
+if(gleba&&modo==="kml"&&!gleba.osm)setTimeout(()=>{try{buscarEntorno()}catch(e){}},600);
 })();
 </script>
 </html>
