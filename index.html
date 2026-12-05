@@ -279,6 +279,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <div id="map" role="region" aria-label="Mapa de satélite com a gleba"></div>
         <div class="mapmsg" id="mapMsg" hidden></div>
         <div class="entorno" id="entorno"></div>
+        <div class="entorno" id="fxAjBox" hidden></div>
         <div class="entorno" id="consBox"></div>
         <p class="hint">Dica: clique em um lado da gleba (linha vermelha) para marcar onde fica a estrada de acesso.</p>
         <label class="check"><input type="checkbox" id="verLotes" checked> Mostrar lotes no mapa (desmarque para ver o terreno, a mata e a reserva)</label>
@@ -616,7 +617,7 @@ function tipoLado(n){n=String(n||"");if(/ferro|ferrovi|f[ée]rre/i.test(n))retur
 /* lado da gleba que confronta com rodovia ou ferrovia: a divisa é o fim da faixa de domínio, e a faixa não edificável vai dela para dentro */
 function faixasDosLados(){if(!gleba)return[];const n=gleba.ll.length,out=[];const o=gleba.origin;
   /* eixo conhecido (mapa ou KMZ): a faixa é medida do eixo, sem supor que a divisa é o fim do domínio */
-  const eixos=[].concat(gleba.faixasKml||[],usarOsm()&&gleba.osm&&gleba.osm.faixas?gleba.osm.faixas.filter(f=>f.on!==false):[]);
+  const eixos=[].concat(gleba.faixasKml||[],usarOsm()&&gleba.osm&&gleba.osm.faixas?gleba.osm.faixas.filter(f=>f.on!==false).map(f=>Object.assign({},f,{ll:fxAjLL(f)})):[]);
   for(let i=0;i<n;i++){const nm=nomeLadoBruto(i),tp=tipoLado(nm);if(!tp)continue;
   const dom=tp==="rodovia"?v("fxRod"):v("fxFer"),ne=tp==="rodovia"?v("fxRodNe"):v("fxFerNe");if(!(ne>0))continue;
   const a=toXY(o,gleba.ll[i]),b=toXY(o,gleba.ll[(i+1)%n]),m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
@@ -624,9 +625,43 @@ function faixasDosLados(){if(!gleba)return[];const n=gleba.ll.length,out=[];cons
   if(temEixo)continue;
   /* sem eixo: estima o eixo a "domínio" metros para fora da divisa (a matrícula diz que a divisa confronta com a rodovia) */
   out.push({tipo:tp,nome:nm,ll:[gleba.ll[i],gleba.ll[(i+1)%n]],w:ne,dom,ne,lado:true,estimado:true,i})}return out}
+/* ---------- Ajuste do eixo da rodovia/ferrovia vindo do mapa de ruas ----------
+   O desenho do OpenStreetMap pode estar alguns metros fora da pista real. gleba.fxAj[grupo]={d,r,pv,n}:
+   d = metros deslocados (positivo = para o lado da gleba), r = giro em graus em torno de pv, n = direção da gleba. */
+function fxGrupoLL(g){return gleba&&gleba.osm&&gleba.osm.faixas?gleba.osm.faixas.filter(f=>f.grupo===g):[]}
+function fxAjBase(g){/* ponto do eixo mais perto do centro da gleba e direção (normal) para a gleba */const o=gleba.origin;let cx=0,cy=0;const GP=gleba.ll.map(p=>toXY(o,p));GP.forEach(p=>{cx+=p[0];cy+=p[1]});cx/=GP.length;cy/=GP.length;
+  let best=null;fxGrupoLL(g).forEach(f=>{const P=f.ll.map(p=>toXY(o,p));for(let k=0;k+1<P.length;k++){const a=P[k],b=P[k+1],dx=b[0]-a[0],dy=b[1]-a[1],L2=dx*dx+dy*dy||1;let t=((cx-a[0])*dx+(cy-a[1])*dy)/L2;t=Math.max(0,Math.min(1,t));const q=[a[0]+t*dx,a[1]+t*dy],d=Math.hypot(q[0]-cx,q[1]-cy);if(!best||d<best.d)best={d,q,dir:[dx,dy]}}});
+  if(!best)return null;const l=Math.hypot(best.dir[0],best.dir[1])||1;let n=[-best.dir[1]/l,best.dir[0]/l];if(n[0]*(cx-best.q[0])+n[1]*(cy-best.q[1])<0)n=[-n[0],-n[1]];return{pv:toLL(o,best.q),n}}
+function fxAjGet(g){return(gleba&&gleba.fxAj&&gleba.fxAj[g])||null}
+function fxAjSet(g,d,r){if(!gleba)return;gleba.fxAj=gleba.fxAj||{};let a=gleba.fxAj[g];if(!a){const b=fxAjBase(g);if(!b)return;a=gleba.fxAj[g]={d:0,r:0,pv:b.pv,n:b.n}}
+  if(d!=null)a.d=Math.max(-200,Math.min(200,Math.round(d*10)/10));if(r!=null)a.r=Math.max(-45,Math.min(45,Math.round(r*10)/10));if(!a.d&&!a.r)delete gleba.fxAj[g];saveState();lembrarGleba()}
+function fxAjLL(f){const a=f&&f.grupo?fxAjGet(f.grupo):null;if(!a||(!a.d&&!a.r)||!gleba||!gleba.origin)return f.ll;const o=gleba.origin,pv=toXY(o,a.pv),t=(a.r||0)*Math.PI/180,c=Math.cos(t),sn=Math.sin(t);
+  return f.ll.map(p=>{const q=toXY(o,p),x=q[0]-pv[0],y=q[1]-pv[1];return toLL(o,[pv[0]+x*c-y*sn+a.n[0]*a.d,pv[1]+x*sn+y*c+a.n[1]*a.d])})}
+/* distância do eixo (ajustado) à divisa: a menor e a do ponto do eixo mais perto do centro da gleba */
+function fxAjDist(g){if(!gleba||!gleba.origin)return null;const o=gleba.origin,GP=gleba.ll.map(p=>toXY(o,p));const Ps=fxGrupoLL(g).map(f=>fxAjLL(f).map(p=>toXY(o,p)));if(!Ps.length)return null;
+  let mn=Infinity,mx=0;const ds=[];GP.forEach(p=>{let d=Infinity;Ps.forEach(P=>{for(let k=0;k+1<P.length;k++)d=Math.min(d,ptSeg(p[0],p[1],P[k],P[k+1]))});ds.push(d)});
+  Ps.forEach(P=>P.forEach(q=>{for(let i=0;i<GP.length;i++){const d=ptSeg(q[0],q[1],GP[i],GP[(i+1)%GP.length]);if(d<mn)mn=d}}));ds.forEach(d=>{if(d<mn)mn=d});
+  /* lado da gleba mais perto do eixo: distância do eixo às duas pontas desse lado */let bi=-1,bd=Infinity;for(let i=0;i<GP.length;i++){const a=GP[i],b=GP[(i+1)%GP.length],m=[(a[0]+b[0])/2,(a[1]+b[1])/2];let d=Infinity;Ps.forEach(P=>{for(let k=0;k+1<P.length;k++)d=Math.min(d,ptSeg(m[0],m[1],P[k],P[k+1]))});if(d<bd&&Math.hypot(b[0]-a[0],b[1]-a[1])>15){bd=d;bi=i}}
+  const ponta=bi<0?null:[ds[bi],ds[(bi+1)%GP.length]];return{min:mn,lado:bi,ponta,dentro:Ps.some(P=>P.some(q=>pip(q[0],q[1],GP)))}}
+function fxAjUI(){const box=document.getElementById("fxAjBox");if(!box)return;const gs=gleba&&gleba.osm&&gleba.osm.grupos&&usarOsm()?gleba.osm.grupos.filter(g=>g.tipo==="rodovia"||g.tipo==="ferrovia").filter(g=>fxGrupoLL(g.k).some(f=>f.on!==false)):[];
+  if(!gs.length){box.hidden=true;box.innerHTML="";return}box.hidden=false;
+  const txt=g=>{const r=fxAjDist(g.k);const a=fxAjGet(g.k)||{d:0,r:0};const l=larguraFaixa({tipo:g.tipo});if(!r)return"";
+    return `Eixo ${a.d||a.r?"ajustado":"do mapa de ruas"}${a.d?`, deslocado ${fmt(Math.abs(a.d),1)} m ${a.d>0?"para o lado da gleba":"para longe da gleba"}`:""}${a.r?`, girado ${fmt(a.r,1)}°`:""}. `+
+      (r.dentro?`<b style="color:#c00">O eixo passa por dentro da gleba: confira no satélite.</b> `:`A divisa da gleba fica a <b>${fmt(r.min,1)} m</b> do eixo no ponto mais perto`+(r.ponta?` (nas pontas do lado ${r.lado+1}: ${fmt(r.ponta[0],1)} m e ${fmt(r.ponta[1],1)} m)`:"")+`. `)+
+      `Domínio até ${fmt(l.dom,0)} m do eixo; não edificável de ${fmt(l.dom,0)} a ${fmt(l.w,0)} m do eixo.`+(l.dom>0&&!r.dentro&&r.min>=l.dom-0.5?` Como a divisa está a ${fmt(r.min,1)} m, a gleba começa ${r.min>l.dom+0.5?"depois":"no fim"} do domínio.`:"")};
+  const foco=box.contains(document.activeElement)&&document.activeElement.tagName==="INPUT";
+  if(foco){gs.forEach(g=>{const e=box.querySelector(`[data-fxajtxt="${CSS.escape(g.k)}"]`);if(e)e.innerHTML=txt(g)});return}
+  box.innerHTML=`<span><b>Posição do eixo</b> (linha preta no mapa). O desenho do mapa de ruas pode estar alguns metros fora da pista. Compare com o asfalto no satélite e acerte aqui ou arrastando as alças ⇕ e ↻ no mapa. As faixas são medidas a partir deste eixo.</span>`+
+    gs.map(g=>{const a=fxAjGet(g.k)||{d:0,r:0};return `<div class="fxAj" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:4px 0"><b>${esc(FX_NOME[g.tipo])}${g.nome?" "+esc(g.nome):""}:</b>
+      <label>deslocar <input type="number" step="0.5" style="width:5.5em" data-fxajd="${esc(g.k)}" value="${a.d||0}"> m</label>
+      <button type="button" class="btn" data-fxajb="${esc(g.k)}" data-dd="-1" title="1 m para longe da gleba">− 1 m</button><button type="button" class="btn" data-fxajb="${esc(g.k)}" data-dd="1" title="1 m para o lado da gleba">+ 1 m</button>
+      <label>girar <input type="number" step="0.5" style="width:4.5em" data-fxajr="${esc(g.k)}" value="${a.r||0}"> °</label>
+      <button type="button" class="btn" data-fxajz="${esc(g.k)}">Voltar ao mapa de ruas</button></div><div class="hint" data-fxajtxt="${esc(g.k)}" style="margin:0 0 6px">${txt(g)}</div>`}).join("")+
+    `<span class="hint">+ desloca o eixo para o lado da gleba, − para longe.</span>`}
+window.__fxAj={get:()=>gleba&&gleba.fxAj,dist:g=>fxAjDist(g),grupos:()=>gleba&&gleba.osm&&gleba.osm.grupos};
 function faixasAtivas(){const out=[];if(!gleba)return out;const push=f=>{const l=larguraFaixa(f);if(l.w>0)out.push(Object.assign({ll:f.ll,tipo:f.tipo,nome:f.nome||""},l))};
   (gleba.faixasKml||[]).forEach(push);
-  if(usarOsm()&&gleba.osm&&gleba.osm.faixas)gleba.osm.faixas.forEach(f=>{if(f.on!==false)push(f)});
+  if(usarOsm()&&gleba.osm&&gleba.osm.faixas)gleba.osm.faixas.forEach(f=>{if(f.on!==false)push(Object.assign({},f,{ll:fxAjLL(f)}))});
   (gleba.desenhos||[]).forEach(d=>{if(d.tipo==="faixa")push({tipo:"servidao",nome:d.nome,ll:d.ll,larg:d.larg})});
   try{faixasDosLados().forEach(f=>out.push(f))}catch(e){}
   return out}
@@ -1912,7 +1947,7 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
       if(f.lado){const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];if(!pip(m[0]+nx*0.5,m[1]+ny*0.5,GP)){nx=-nx;ny=-ny}
         L.polygon([a,b,[b[0]+nx*f.w,b[1]+ny*f.w],[a[0]+nx*f.w,a[1]+ny*f.w]].map(toLLp),{color:"#d9480f",weight:1.5,dashArray:"5 4",fillColor:"#ff7a00",fillOpacity:.42}).bindTooltip(tip).addTo(mapG)}
       else L.polygon([[a[0]+nx*f.w,a[1]+ny*f.w],[b[0]+nx*f.w,b[1]+ny*f.w],[b[0]-nx*f.w,b[1]-ny*f.w],[a[0]-nx*f.w,a[1]-ny*f.w]].map(toLLp),{color:"#d9480f",weight:1.5,dashArray:"5 4",fillColor:"#ff7a00",fillOpacity:.32}).bindTooltip(tip).addTo(mapG)}
-    if(!f.lado)L.polyline(P.map(toLLp),{color:"#d9480f",weight:2}).bindTooltip(tip).addTo(mapG);
+    if(!f.lado)L.polyline(P.map(toLLp),{color:"#111",weight:2}).bindTooltip(tip).addTo(mapG);
     fxLinhas(f,GP).forEach(x=>{if(x.k==="eixo"){L.polyline(x.pts.map(toLLp),{color:"#5f5f5f",weight:9,opacity:.85}).bindTooltip((f.nome||"Rodovia")+": eixo estimado pela matrícula (a divisa é o fim do domínio). Clique em Buscar estradas e rios para usar o eixo real do mapa.",{sticky:true}).addTo(mapG);L.polyline(x.pts.map(toLLp),{color:"#fff",weight:1.5,dashArray:"10 8",interactive:false}).addTo(mapG);return}
       if(!map.getPane("fxPane")){map.createPane("fxPane").style.zIndex=450;map.__fxR=L.svg({pane:"fxPane"})}const R=map.__fxR;
       L.polyline(x.pts.map(toLLp),{color:"#ffffff",weight:9,opacity:.9,interactive:false,pane:"fxPane",renderer:R}).addTo(mapG);
@@ -1943,13 +1978,29 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
 function drawOsm(){if(!map||!gleba)return;mapOsm.clearLayers();(gleba.construcoes||[]).forEach((c,i)=>L.polygon(c.ll.map(p=>[p[1],p[0]]),{color:"#ff2d55",weight:2,fillColor:"#ff2d55",fillOpacity:.5}).bindTooltip(`${i+1}. ${c.tipo}${c.nome?" "+c.nome:""} · ${fmt(c.area)} m² · ${c.acao==="fora"?"fora do loteamento":"incluída num lote"}`).addTo(mapOsm));const o=gleba.osm;if(!o)return;
   o.estradas.forEach(r=>L.polyline(r.ll.map(p=>[p[1],p[0]]),{color:"#ff9500",weight:3,opacity:.9}).bindTooltip("Estrada: "+(r.nome||r.tipo)).addTo(mapOsm));
   o.aguas.forEach(w=>L.polyline(w.ll.map(p=>[p[1],p[0]]),{color:"#32ade6",weight:3}).bindTooltip((w.nome||w.tipo)+(o.aguasPerto.includes(w)?" (APP aplicada)":"")).addTo(mapOsm));
-  (o.faixas||[]).forEach(f=>L.polyline(f.ll.map(p=>[p[1],p[0]]),{color:f.tipo==="ferrovia"?"#1c1c1e":f.tipo==="lt"?"#ffd60a":f.tipo==="duto"?"#bf5af2":"#ff9500",weight:f.tipo==="ferrovia"?4:3,dashArray:f.tipo==="ferrovia"?"8 6":null}).bindTooltip(FX_NOME[f.tipo]+(f.nome?" "+f.nome:"")).addTo(mapOsm))}
+  (o.faixas||[]).forEach(f=>{const eixo=(f.tipo==="rodovia"||f.tipo==="ferrovia")&&f.on!==false&&usarOsm();const ll=eixo?fxAjLL(f):f.ll;
+    if(eixo){const aj=fxAjGet(f.grupo);if(aj&&(aj.d||aj.r))L.polyline(f.ll.map(p=>[p[1],p[0]]),{color:"#ff9500",weight:2,opacity:.7,dashArray:"4 6",interactive:false}).addTo(mapOsm);
+      L.polyline(ll.map(p=>[p[1],p[0]]),{color:"#fff",weight:8,opacity:.85,interactive:false}).addTo(mapOsm);L.polyline(ll.map(p=>[p[1],p[0]]),{color:"#111",weight:4,dashArray:f.tipo==="ferrovia"?"8 6":"18 8"}).bindTooltip("Eixo da "+FX_NOME[f.tipo]+(f.nome?" "+f.nome:"")+(aj&&(aj.d||aj.r)?" (ajustado à mão)":" (OpenStreetMap)")+": as faixas são medidas a partir desta linha",{sticky:true}).addTo(mapOsm)}
+    else L.polyline(ll.map(p=>[p[1],p[0]]),{color:f.tipo==="ferrovia"?"#1c1c1e":f.tipo==="lt"?"#ffd60a":f.tipo==="duto"?"#bf5af2":"#ff9500",weight:f.tipo==="ferrovia"?4:3,dashArray:f.tipo==="ferrovia"?"8 6":null}).bindTooltip(FX_NOME[f.tipo]+(f.nome?" "+f.nome:"")).addTo(mapOsm)});
+  fxAjAlcas();fxAjUI()}
+/* alças no mapa: ⇕ desloca o eixo de lado, ↻ gira em torno do ponto mais perto da gleba */
+function fxAjAlcas(){if(!map||!gleba||!gleba.osm||!usarOsm())return;const o=gleba.origin;(gleba.osm.grupos||[]).filter(g=>g.tipo==="rodovia"||g.tipo==="ferrovia").forEach(g=>{
+    if(!fxGrupoLL(g.k).some(f=>f.on!==false))return;const b=fxAjBase(g.k);if(!b)return;const a=fxAjGet(g.k)||{d:0,r:0,pv:b.pv,n:b.n};const pv=toXY(o,a.pv),n=a.n;
+    const tan=[n[1],-n[0]],t=(a.r||0)*Math.PI/180;const rot=v=>[v[0]*Math.cos(t)-v[1]*Math.sin(t),v[0]*Math.sin(t)+v[1]*Math.cos(t)];
+    const c0=[pv[0]+n[0]*(a.d||0),pv[1]+n[1]*(a.d||0)];const tr=rot(tan),R0=70;const c1=[c0[0]+tr[0]*R0,c0[1]+tr[1]*R0];const lat=q=>{const p=toLL(o,q);return[p[1],p[0]]};
+    const ic=s=>L.divIcon({className:"fxAjMk",html:`<div style="width:28px;height:28px;border-radius:50%;background:#111;color:#fff;border:2px solid #fff;font:700 16px/24px sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.6)">${s}</div>`,iconSize:[28,28],iconAnchor:[14,14]});
+    const lbl=L.marker(lat(c0),{interactive:false,keyboard:false,zIndexOffset:700,icon:L.divIcon({className:"fxLbl",html:`<div style="background:#111;color:#fff;transform:translate(-50%,-190%)">eixo da ${esc(FX_NOME[g.tipo])}${g.nome?" "+esc(g.nome):""}${a.d||a.r?" (ajustado)":""}</div>`,iconSize:[0,0],iconAnchor:[0,0]})}).addTo(mapOsm);
+    const mD=L.marker(lat(c0),{draggable:true,zIndexOffset:950,title:"Arraste para encostar o eixo no meio da pista",icon:ic("⇕")}).addTo(mapOsm);
+    mD.on("drag",e=>{const p=e.target.getLatLng(),q=toXY(o,[p.lng,p.lat]);const d=(q[0]-pv[0])*n[0]+(q[1]-pv[1])*n[1];lbl.setLatLng(p);mD._d=d});
+    mD.on("dragend",()=>{fxAjSet(g.k,mD._d,null);render();drawOsm()});
+    const mR=L.marker(lat(c1),{draggable:true,zIndexOffset:950,title:"Arraste para girar o eixo",icon:ic("↻")}).addTo(mapOsm);
+    mR.on("dragend",e=>{const p=e.target.getLatLng(),q=toXY(o,[p.lng,p.lat]);const v=[q[0]-c0[0],q[1]-c0[1]];let ang=Math.atan2(v[1],v[0])-Math.atan2(tan[1],tan[0]);while(ang>Math.PI)ang-=2*Math.PI;while(ang<-Math.PI)ang+=2*Math.PI;if(Math.abs(ang)>Math.PI/2)ang+=ang>0?-Math.PI:Math.PI;fxAjSet(g.k,null,ang*180/Math.PI);render();drawOsm()})})}
 const TIPO_VIA={motorway:"rodovia",trunk:"rodovia",primary:"rodovia",secondary:"estrada",tertiary:"estrada",unclassified:"estrada vicinal",residential:"rua",track:"estrada de terra",service:"acesso",path:"trilha"};
 /* memória por gleba (mesmo KMZ aberto de novo): nomes dos lados e última busca no mapa */
 function glebaKey(){if(!gleba||!gleba.ll)return"";return gleba.ll.length+":"+gleba.ll.slice(0,3).map(p=>p[0].toFixed(5)+","+p[1].toFixed(5)).join(";")}
-function lembrarGleba(){const k=glebaKey();if(!k)return;const m=store("lot-glebas-mem")||{};m[k]=Object.assign(m[k]||{},{nomes:gleba.nomesLados||[],osm:gleba.osm||(m[k]||{}).osm||null,t:Date.now()});
+function lembrarGleba(){const k=glebaKey();if(!k)return;const m=store("lot-glebas-mem")||{};m[k]=Object.assign(m[k]||{},{nomes:gleba.nomesLados||[],osm:gleba.osm||(m[k]||{}).osm||null,fxAj:gleba.fxAj||null,t:Date.now()});
   const ks=Object.keys(m).sort((a,b)=>(m[b].t||0)-(m[a].t||0));ks.slice(6).forEach(x=>delete m[x]);store("lot-glebas-mem",m)}
-function recuperarGleba(){const k=glebaKey();const m=(store("lot-glebas-mem")||{})[k];if(!m)return;if(m.nomes&&m.nomes.some(Boolean)&&!(gleba.nomesLados||[]).some(Boolean))gleba.nomesLados=m.nomes;if(m.osm&&!gleba.osm)gleba.osm=m.osm}
+function recuperarGleba(){const k=glebaKey();const m=(store("lot-glebas-mem")||{})[k];if(!m)return;if(m.nomes&&m.nomes.some(Boolean)&&!(gleba.nomesLados||[]).some(Boolean))gleba.nomesLados=m.nomes;if(m.osm&&!gleba.osm)gleba.osm=m.osm;if(m.fxAj&&!gleba.fxAj)gleba.fxAj=m.fxAj}
 async function buscarEntorno(){
   if(!gleba)return;const box=$("entorno");box.innerHTML=`<span class="hint">Buscando estradas e rios no OpenStreetMap…</span>`;
   const lo=gleba.ll.map(p=>p[0]),la=gleba.ll.map(p=>p[1]);const d=0.006;const bb=[Math.min(...la)-d,Math.min(...lo)-d,Math.max(...la)+d,Math.max(...lo)+d].map(x=>x.toFixed(6)).join(",");
@@ -2010,7 +2061,9 @@ $("dOk").addEventListener("click",finishDraw);$("dCancel").addEventListener("cli
 document.addEventListener("click",e=>{const b=e.target.closest("[data-ed]");if(b){e.preventDefault();edComecar(b.dataset.ed);return}const r=e.target.closest("[data-edreset]");if(r&&gleba){const c=(gleba.construcoes||[]).find(x=>x.id===r.dataset.edreset);if(c){delete c.areaLL;if(EDIT==="c:"+c.id)EDIT=null;saveState();render();edBox()}return}
   if(e.target.id==="edOk"){const W=+$("edW").value,H=+$("edH").value;if(W>0&&H>0)edAplicar(W,H);return}if(e.target.id==="edFim"){EDIT=null;render();edBox()}});
 $("dList").addEventListener("click",e=>{const b=e.target.closest("[data-del]");if(!b||!gleba)return;if(EDIT&&EDIT[0]==="d")EDIT=null;gleba.desenhos.splice(+b.dataset.del,1);listDraw();render()});
-$("entorno").addEventListener("change",e=>{const c=e.target.closest("[data-fx]");if(!c||!gleba||!gleba.osm)return;gleba.osm.faixas.forEach(f=>{if(f.grupo===c.dataset.fx)f.on=c.checked});saveState();render()});
+$("fxAjBox").addEventListener("change",e=>{const d=e.target.closest("[data-fxajd]"),r=e.target.closest("[data-fxajr]");if(d)fxAjSet(d.dataset.fxajd,+d.value||0,null);else if(r)fxAjSet(r.dataset.fxajr,null,+r.value||0);else return;e.target.blur();render();drawOsm()});
+$("fxAjBox").addEventListener("click",e=>{const b=e.target.closest("[data-fxajb]"),z=e.target.closest("[data-fxajz]");if(b){const a=fxAjGet(b.dataset.fxajb);fxAjSet(b.dataset.fxajb,((a&&a.d)||0)+(+b.dataset.dd),null);render();drawOsm()}else if(z){if(gleba&&gleba.fxAj)delete gleba.fxAj[z.dataset.fxajz];saveState();lembrarGleba();render();drawOsm()}});
+$("entorno").addEventListener("change",e=>{const c=e.target.closest("[data-fx]");if(!c||!gleba||!gleba.osm)return;gleba.osm.faixas.forEach(f=>{if(f.grupo===c.dataset.fx)f.on=c.checked});saveState();render();drawOsm()});
 $("svg").addEventListener("click",e=>{if(!DRAW.tipo||!LAST||!LAST.G.origin||!LAST.svgT)return;const s=$("svg"),pt=s.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;const q=pt.matrixTransform(s.getScreenCTM().inverse());
   const u=q.x-LAST.svgT.pad+LAST.minU,vv=LAST.maxV+LAST.svgT.pad-q.y;addDrawPt(toLL(LAST.G.origin,unrot(LAST,[u,vv])))});
 function alternarRedv(l){if(!l||l.kind!=="lot")return;if(l.rk){REDIV[l.rk]=false}else if(l.abaixo){REDIV[lotKey(l)]=true}else return;saveState();render();const t=$("toast");if(t)t.textContent=l.rk?"Junção desfeita":"Lote juntado com o vizinho"}
