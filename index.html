@@ -135,7 +135,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
 .mapLeg{background:rgba(255,255,255,.92);color:#1c1c1e;padding:6px 8px;border-radius:6px;font:12px/1.5 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column;gap:2px;max-width:260px;box-shadow:0 1px 4px rgba(0,0,0,.3)}.mapLeg i{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:middle}
 .edV{background:#fff;border:2px solid #0A84FF;border-radius:2px;cursor:move;box-shadow:0 1px 3px rgba(0,0,0,.5)}.edE{background:#0A84FF;border:2px solid #fff;border-radius:50%;cursor:move;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .mapSemG{background:rgba(255,255,255,.94);color:#1c1c1e;padding:8px 12px;border-radius:8px;font:600 13px/1.35 "IBM Plex Sans",sans-serif;max-width:300px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
-.fxOff .fxLbl,.fxOff .leaflet-fxPane-pane,.fxOff .fxAxis,.fxOff .fxAjMk{display:none}
+.zLow .fxLbl,.zVLow .fxAjMk,.zVLow .simbMk b,.fxOff .fxLbl,.fxOff .leaflet-fxPane-pane,.fxOff .fxAxis,.fxOff .fxAjMk{display:none}
 .fxLbl div{width:max-content;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px/1.2 "IBM Plex Sans",sans-serif;padding:2px 6px;border-radius:4px;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .simbMk{background:none;border:0}.simbMk svg{display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}.simbMk b{position:absolute;left:50%;top:41px;transform:translateX(-50%);white-space:nowrap;font:700 11px/1.2 "IBM Plex Sans",sans-serif;color:#1c1c1e;background:rgba(255,255,255,.88);padding:1px 4px;border-radius:3px}
 .infMk{background:#1c1c1e;color:#fff;border-radius:50%;text-align:center;line-height:26px;font-size:16px;cursor:move;box-shadow:0 1px 4px rgba(0,0,0,.5)}
@@ -1198,8 +1198,9 @@ function simbolos(L){const S=[];if(!L)return S;
   if((L.instPos!=="fundo"||(L.opt&&L.opt.condFechado))&&L.entrada){const pp=portariaPos(L);if(pp)S.push({k:"portaria",p:pp.p,nome:"Portaria",grp:"portaria",i:0,n:1})}
   return S}
 /* símbolos no mapa: se dois ficam colados na tela, afasta o segundo (só o desenho; o ponto real não muda) */
-function simbAfasta(){if(!map||!map.__simb)return;const pos=[];map.__simb.forEach(mk=>{const el=mk._icon;if(!el)return;if(mk.__m0==null)mk.__m0=[parseFloat(el.style.marginLeft)||0,parseFloat(el.style.marginTop)||0];const p=map.latLngToLayerPoint(mk.getLatLng());
-  const cands=[[0,0],[-110,0],[110,0],[0,66],[-110,66],[110,66],[0,-66]];let ok=cands[0];for(const c of cands){const x=p.x+c[0],y=p.y+c[1];if(pos.every(q=>Math.abs(q[0]-x)>105||Math.abs(q[1]-y)>62)){ok=c;break}}
+function simbAfasta(){if(!map||!map.__simb)return;const pos=[];const z=map.getZoom();map.getContainer().classList.toggle("zLow",z<17);map.getContainer().classList.toggle("zVLow",z<16);
+  const ord=map.__simb.slice().sort((a,b)=>(b.options.draggable?1:0)-(a.options.draggable?1:0));ord.forEach(mk=>{const el=mk._icon;if(!el)return;if(mk.__m0==null)mk.__m0=[parseFloat(el.style.marginLeft)||0,parseFloat(el.style.marginTop)||0];const p=map.latLngToLayerPoint(mk.getLatLng());
+  const cands=mk.options.draggable?[[0,0]]:[[0,0],[-46,0],[46,0],[0,46],[0,-46]];let ok=cands[0];for(const c of cands){const x=p.x+c[0],y=p.y+c[1];if(pos.every(q=>Math.abs(q[0]-x)>42||Math.abs(q[1]-y)>42)){ok=c;break}}
   pos.push([p.x+ok[0],p.y+ok[1]]);el.style.marginLeft=(mk.__m0[0]+ok[0])+"px";el.style.marginTop=(mk.__m0[1]+ok[1])+"px"})}
 function simbLegenda(L){const ks=[...new Set(simbolos(L).map(s=>s.k))];return ks.map(k=>`<span><svg viewBox="0 0 24 24" width="16" height="16" style="width:16px;height:16px;vertical-align:-3px;margin-right:4px;display:inline-block">${SIMB_BG}${SIMB[k].s}</svg>${esc(SIMB[k].n)}</span>`).join("")}
 /* ---------- Render ---------- */
@@ -2008,7 +2009,7 @@ const fxNomes=new Set((o.faixas||[]).filter(f=>f.tipo==="rodovia"&&f.on!==false)
   o.aguas.forEach(w=>L.polyline(w.ll.map(p=>[p[1],p[0]]),{color:"#32ade6",weight:3}).bindTooltip((w.nome||w.tipo)+(o.aguasPerto.includes(w)?" (APP aplicada)":"")).addTo(mapOsm));
   const clipG=ll=>{try{const og=gleba.origin,GP=gleba.ll.map(p=>toXY(og,p));return clipXY(ll.map(p=>toXY(og,p)),GP,45).map(q=>toLL(og,q))}catch(e){return ll}};
   (o.faixas||[]).forEach(f=>{const eixo=(f.tipo==="rodovia"||f.tipo==="ferrovia")&&f.on!==false&&usarOsm();const ll=eixo?clipG(fxAjLL(f)):f.ll;
-    if(eixo&&f.tipo==="rodovia"){try{const og=gleba.origin,FL=fxAjLL(f).map(p=>toXY(og,p));const A=offLinha(FL,3.6),B=offLinha(FL,-3.6);if(A.length>1){const lt=q=>{const p=toLL(og,q);return[p[1],p[0]]};
+    if(eixo&&f.tipo==="rodovia"){try{const og=gleba.origin,FL0=fxAjLL(f).map(p=>toXY(og,p));const ext=(a,b)=>{const dx=a[0]-b[0],dy=a[1]-b[1],l=Math.hypot(dx,dy)||1;return[a[0]+dx/l*800,a[1]+dy/l*800]};const FL=FL0.length>1?[ext(FL0[0],FL0[1])].concat(FL0,[ext(FL0[FL0.length-1],FL0[FL0.length-2])]):FL0;const A=offLinha(FL,3.6),B=offLinha(FL,-3.6);if(A.length>1){const lt=q=>{const p=toLL(og,q);return[p[1],p[0]]};
       L.polygon(A.concat(B.slice().reverse()).map(lt),{color:"#2b2b2b",weight:1,fillColor:"#4a4a4a",fillOpacity:.92,interactive:false}).addTo(mapOsm);L.polyline(FL.map(lt),{color:"#FFD60A",weight:1.6,dashArray:"10 10",interactive:false}).addTo(mapOsm);
       L.polyline(FL.map(lt),{opacity:0,weight:14}).bindTooltip("Rodovia "+(f.nome||"")+" (pista com 7,2 m, desenhada pelo eixo)",{sticky:true}).addTo(mapOsm)}}catch(e){}}
     if(eixo){const aj=fxAjGet(f.grupo);if(aj&&(aj.d||aj.r))L.polyline(f.ll.map(p=>[p[1],p[0]]),{color:"#ff9500",weight:2,opacity:.7,dashArray:"4 6",interactive:false}).addTo(mapOsm);
