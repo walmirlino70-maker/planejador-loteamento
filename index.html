@@ -535,7 +535,7 @@ function noDestaque(l){if(!SELF)return null;if(l.kind!=="lot")return false;if(fa
 let REDIV={};/* lote a lote: chave do lote branco → true (juntar e redividir) / false (desfeito) */
 let modo="rect", tipo="res", gleba=null; // gleba = {nome, ll:[[lon,lat]..], lines:[[[lon,lat]..]], restr:[[[lon,lat]..]], origin}
 const ids=["nLong","instUso","instUsoOutro","instCor","fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","qlarg","fmax","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
-function saveState(){try{const tl=$("textoLei").value;if(tl!==saveState.lei){saveState.lei=tl;if(tl)store("lot-lei-texto",tl.slice(0,200000));else localStorage.removeItem("lot-lei-texto")}}catch(e){}const s={modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,verM2:$("verM2").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,condFechado:$("condFechado").checked,juntaInst:$("juntaInst").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,corFaixa:CORF,juntas:JUNT,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
+function saveState(){try{const tl=$("textoLei").value;if(tl!==saveState.lei){saveState.lei=tl;if(tl)store("lot-lei-texto",tl.slice(0,200000));else localStorage.removeItem("lot-lei-texto")}}catch(e){}const s={fxv:3,modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,verM2:$("verM2").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,condFechado:$("condFechado").checked,juntaInst:$("juntaInst").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,corFaixa:CORF,juntas:JUNT,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
 
 /* ---------- Geometria ---------- */
 function areaPoly(P){let a=0;for(let i=0,n=P.length;i<n;i++){const p=P[i],q=P[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return a/2}
@@ -2157,13 +2157,14 @@ const S=store("lot-estado");const g=store("lot-gleba");if(g&&Array.isArray(g.ll)
 if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.verM2===false)$("verM2").checked=false;if(S.fechar===false)$("fechar").checked=false;if(S.juntaInst===false)$("juntaInst").checked=false;$("condFechado").checked=S.condFechado!==undefined?!!S.condFechado:perfilAtual().tipo==="condominio";if(S.fundo===false)$("fundo").checked=false;if(S.redividir)$("redividir").checked=true;if(S.redivMap&&typeof S.redivMap==="object")REDIV=S.redivMap;if(S.corFaixa&&typeof S.corFaixa==="object")CORF=S.corFaixa;if(Array.isArray(S.juntas))JUNT=S.juntas;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
   showGleba();if(S.frente)$("frente").value=S.frente;setModo(S.modo==="kml"&&gleba?"kml":"rect")}
 else{applyPerfil(true);showGleba();setModo("kml");$("qlarg").value=2*v("pr");store("lot-quadra-v2",1)}
-if(!store("lot-fx-v3")){if(v("fxRod")===15)$("fxRod").value=20;store("lot-fx-v3",1)}
+/* projetos salvos antes da regra 20 m de domínio + 15 m não edificável (MS-450) vinham com 15 m de domínio: passam para 20 m */
+if(S&&!S.fxv&&v("fxRod")===15){$("fxRod").value=20;store("lot-fx-msg",1)}else if(!S&&!store("lot-fx-v3")&&v("fxRod")===15)$("fxRod").value=20;store("lot-fx-v3",1);
 if(S&&!store("lot-quadra-v2")){if(v("qlarg")>2*v("pr")+0.01)$("qlarg").value=+(2*v("pr")).toFixed(2);if(v("fmax")>v("pr")+5)$("fmax").value=v("pr")+5;store("lot-quadra-v2",1)}
 if(gleba&&!store("lot-zona-auto-v2")){zonaAuto();store("lot-zona-auto-v2",1)}else if(gleba&&!$("zonaWrap").hidden)zonaAuto();
 aplicarInst();setTipo(tipo,false);
 {const tl=store("lot-lei-texto");if(typeof tl==="string"&&tl){$("textoLei").value=tl;leiTexto=tl;saveState.lei=tl;const st=$("leiStatus");if(st&&!st.textContent)st.textContent=`Texto da lei guardado deste projeto (${fmt(tl.length)} caracteres). A lei já está aplicada no perfil escolhido.`}}
 if(MAT&&MAT.texto&&!$("textoMat").value)$("textoMat").value=MAT.texto;
-projIniciar();render();
+projIniciar();render();if(store("lot-fx-msg")){try{localStorage.removeItem("lot-fx-msg")}catch(e){}projMsg("Este projeto foi salvo com 15 m de faixa de domínio. Atualizei para 20 m de domínio + 15 m não edificável (35 m do eixo), como na regra da MS-450. Confira em Limites da lei, Faixas, e salve de novo.")}
 /* projeto importado sem estradas e rios: busca no OpenStreetMap, como ao carregar o KMZ */
 if(gleba&&modo==="kml"&&!gleba.osm)setTimeout(()=>{try{buscarEntorno()}catch(e){}},600);
 })();
