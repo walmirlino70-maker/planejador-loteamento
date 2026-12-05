@@ -134,6 +134,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
 .juntaBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.juntaBar #juntaOps{display:contents}.juntaBar #juntaOps[hidden]{display:none}#btnJunta[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}#svg.jmode{cursor:crosshair}
 .mapLeg{background:rgba(255,255,255,.92);color:#1c1c1e;padding:6px 8px;border-radius:6px;font:12px/1.5 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column;gap:2px;max-width:260px;box-shadow:0 1px 4px rgba(0,0,0,.3)}.mapLeg i{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:middle}
 .edV{background:#fff;border:2px solid #0A84FF;border-radius:2px;cursor:move;box-shadow:0 1px 3px rgba(0,0,0,.5)}.edE{background:#0A84FF;border:2px solid #fff;border-radius:50%;cursor:move;box-shadow:0 1px 3px rgba(0,0,0,.5)}
+.mapSemG{background:rgba(255,255,255,.94);color:#1c1c1e;padding:8px 12px;border-radius:8px;font:600 13px/1.35 "IBM Plex Sans",sans-serif;max-width:300px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .simbMk{background:none;border:0}.simbMk svg{display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}.simbMk b{position:absolute;left:50%;top:31px;transform:translateX(-50%);white-space:nowrap;font:700 11px/1.2 "IBM Plex Sans",sans-serif;color:#1c1c1e;background:rgba(255,255,255,.88);padding:1px 4px;border-radius:3px}
 .infMk{background:#1c1c1e;color:#fff;border-radius:50%;text-align:center;line-height:26px;font-size:16px;cursor:move;box-shadow:0 1px 4px rgba(0,0,0,.5)}
 </style>
@@ -1370,7 +1371,7 @@ async function onKmlFile(file){if(!file)return;$("glebaInfo").innerHTML=`<span c
     else zonaAuto();
     render()}
   catch(e){$("glebaInfo").innerHTML=`<span class="status err">${esc(e.message||e)}</span>`}}
-function setModo(m){modo=m;$("mapPanel").hidden=!(m==="kml"&&gleba);$("drawPanel").hidden=!(m==="kml"&&gleba);if(m!=="kml"&&DRAW.tipo)setDraw(null);if(!$("mapPanel").hidden)initMap(false);document.querySelectorAll("#modo button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));$("boxKml").hidden=m!=="kml";$("boxRect").hidden=m!=="rect";
+function setModo(m){modo=m;$("mapPanel").hidden=m!=="kml";$("drawPanel").hidden=!(m==="kml"&&gleba);if(m!=="kml"&&DRAW.tipo)setDraw(null);if(!$("mapPanel").hidden)initMap(false);document.querySelectorAll("#modo button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.m===m));$("boxKml").hidden=m!=="kml";$("boxRect").hidden=m!=="rect";
   $("appHint").textContent=m==="kml"?"Faixa aplicada em volta de cada linha (rio ou córrego) do arquivo. Rio com menos de 10 m de largura: 30 m.":"No retângulo, a APP fica no fundo. Rio com menos de 10 m de largura tem APP de 30 m (Código Florestal, art. 4º)."}
 
 /* ---------- Lei: leitura do arquivo ---------- */
@@ -1660,7 +1661,6 @@ function blockedMsg(){const g=gmaps();mapMsg(`<span><b>Dentro do Claude as image
   const b=$("btnStandalone");if(b)b.onclick=baixarStandalone}
 async function baixarStandalone(){try{const r=await fetch("planejador-com-mapa.html");if(!r.ok)throw new Error(r.status);await salvar("planejador-loteamento.html",new Blob([await r.text()],{type:"text/html"}))}catch(e){$("toast").textContent="Não consegui preparar a versão com mapa."}}
 async function initMap(fit){
-  if(!gleba)return;
   if(!map){if(!mapInit)mapInit=(async()=>{try{if(!window.L)await loadScript(LIB.leaflet)}catch(e){blockedMsg();return false}
     map=L.map("map",{preferCanvas:true,zoomControl:true});window.__map=map;
     const sat=L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagens © Esri, Maxar, Earthstar Geographics"});
@@ -1671,7 +1671,11 @@ async function initMap(fit){
     setTimeout(()=>{if(!tilesOk)blockedMsg()},INCLAUDE?2500:9000);
     mapOsm=L.layerGroup().addTo(map);mapG=L.layerGroup().addTo(map);mapD=L.layerGroup().addTo(map);
     map.on("click",e=>{if(DRAW.tipo)addDrawPt([e.latlng.lng,e.latlng.lat])});map.on("dblclick",e=>{if(DRAW.tipo){finishDraw()}});return true})();if(!(await mapInit))return;fit=true}
-  setTimeout(()=>map.invalidateSize(),50);updateMap(fit);drawOsm()}
+  setTimeout(()=>map.invalidateSize(),50);
+  /* sem gleba: mostra o mapa real da região (Aquidauana/MS) e pede o KMZ */
+  if(!gleba){map.setView([-20.4697,-55.7869],12);if(!map.__semG){map.__semG=L.control({position:"topleft"});map.__semG.onAdd=()=>{const d=L.DomUtil.create("div","mapSemG");d.innerHTML="Carregue o arquivo KMZ ou KML da gleba (seção 1) para ver o loteamento sobre o mapa.";return d};map.__semG.addTo(map)}return}
+  if(map.__semG){map.__semG.remove();map.__semG=null}
+  updateMap(fit);drawOsm()}
 /* sobras: partes livres da gleba sem lote, rua ou área verde (miolo da quadra, pontas), em retângulos para o mapa */
 function sobrasRects(L){const st=Math.max(2,Math.sqrt(L.polyA/40000));const out=[];const open=new Map();const usadas=[].concat(L.infraExtra||[],L.instJExtra||[],L.verdeExtra||[]);
   const near=(x,y,P,w)=>{for(let i=0;i<P.length-1;i++)if(ptSeg(x,y,P[i],P[i+1])<w)return true;return false};
@@ -2116,7 +2120,7 @@ fillPerfis();
 const S=store("lot-estado");const g=store("lot-gleba");if(g&&Array.isArray(g.ll))gleba=g;
 if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.verM2===false)$("verM2").checked=false;if(S.fechar===false)$("fechar").checked=false;if(S.juntaInst===false)$("juntaInst").checked=false;$("condFechado").checked=S.condFechado!==undefined?!!S.condFechado:perfilAtual().tipo==="condominio";if(S.fundo===false)$("fundo").checked=false;if(S.redividir)$("redividir").checked=true;if(S.redivMap&&typeof S.redivMap==="object")REDIV=S.redivMap;if(S.corFaixa&&typeof S.corFaixa==="object")CORF=S.corFaixa;if(Array.isArray(S.juntas))JUNT=S.juntas;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
   showGleba();if(S.frente)$("frente").value=S.frente;setModo(S.modo==="kml"&&gleba?"kml":"rect")}
-else{applyPerfil(true);showGleba();setModo("rect");$("qlarg").value=2*v("pr");store("lot-quadra-v2",1)}
+else{applyPerfil(true);showGleba();setModo("kml");$("qlarg").value=2*v("pr");store("lot-quadra-v2",1)}
 if(!store("lot-fx-v3")){if(v("fxRod")===15)$("fxRod").value=20;store("lot-fx-v3",1)}
 if(S&&!store("lot-quadra-v2")){if(v("qlarg")>2*v("pr")+0.01)$("qlarg").value=+(2*v("pr")).toFixed(2);if(v("fmax")>v("pr")+5)$("fmax").value=v("pr")+5;store("lot-quadra-v2",1)}
 if(gleba&&!store("lot-zona-auto-v2")){zonaAuto();store("lot-zona-auto-v2",1)}else if(gleba&&!$("zonaWrap").hidden)zonaAuto();
