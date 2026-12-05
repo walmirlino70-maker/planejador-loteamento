@@ -1264,7 +1264,7 @@ function render(){
   if(L.verdeLotBarr>1)add("warn",`${fmt(L.verdeLotBarr)} m² de tiras verdes entre os lotes ficaram na área verde: juntar aos lotes deixaria a área verde abaixo do mínimo da lei.`);
   if(L.nDivisaLotes)add("ok",`${L.nDivisaLotes} lote(s) junto à divisa ganharam a tira estreita entre eles e a cerca (${fmt(L.divisaLotesA)} m² no total), pelo lado: não sobra viela junto à cerca e o fundo não muda.`);
   if(L.instFillA>0)add("ok",`Faixa estreita entre o ${piNome.toLowerCase()} e a divisa (${fmt(L.instFillA)} m²) juntada ao ${piNome.toLowerCase()}: não fica viela sem uso junto à cerca.`);
-  if(L.instJunt){const j=L.instJunt;add("ok",`${piNome} numa área só: ${fmt(L.instA)} m² (${pct(L.instA,t)}). Entraram ${j.sobA>0?fmt(j.sobA)+" m² de sobras":""}${j.sobA>0&&j.nLotes?" e ":""}${j.nLotes?j.nLotes+" lote(s) abaixo do mínimo ("+fmt(j.lotA)+" m²)":""} que encostavam nele. A parte que estiver na faixa não edificável fica como área de uso comum, sem construção.`)}
+  if(L.instJunt){const j=L.instJunt;add("ok",`${piNome} numa área só: ${fmt(L.instA)} m² (${pct(L.instA,t)}). Entraram ${j.sobA>0?fmt(j.sobA)+" m² de sobras":""}${j.sobA>0&&j.nLotes?" e ":""}${j.nLotes?j.nLotes+" lote(s) abaixo do mínimo ("+fmt(j.lotA)+" m²)":""}${(j.sobA>0||j.nLotes)&&j.nEnc?" e ":""}${j.nEnc?j.nEnc+" lote(s) encaixado(s) no meio dele ("+fmt(j.encA)+" m²)":""} que encostavam nele. A parte que estiver na faixa não edificável fica como área de uso comum, sem construção.`)}
   if(L.instPos!=="fundo"&&L.instA>0)add("warn",`${piNome} na entrada, junto à portaria (${fmt(L.instA)} m²). A faixa não edificável da rodovia não pode ter construção, nem a portaria: use-a para acesso, estacionamento ou paisagismo, e construa a portaria logo depois dela.`);
   if(L.remA>t*0.02){const aj=$("ajustar").checked,fu=$("fundo").checked;const ir=[];if(!aj)ir.push(["ajustar","Ligar Ajuste de lotes"]);if(!fu)ir.push(["fundo","Ligar Fundo variável"]);ir.push(["fmax","Ir para Fundo máximo"],["frente","Ir para Lado com acesso"]);
     add("warn",`${fmt(L.remA)} m² de sobras sem lote, espalhadas, não contam como área verde. ${aj&&fu?`"Ajuste de lotes" e "Fundo variável" já estão ligados (seção 3, Seu projeto). Para aproveitar mais, aumente o "Fundo máximo do lote" ou troque o "Lado com acesso" (seção 1).`:`Para aproveitar, ligue ${[!aj?`"Ajuste de lotes"`:"",!fu?`"Fundo variável"`:""].filter(Boolean).join(" e ")} na seção 3 (Seu projeto), aumente o "Fundo máximo do lote" ou troque o "Lado com acesso".`}`,ir)}
@@ -1884,12 +1884,19 @@ function fechaDivisaInst(L){L.instFill=[];L.instFillA=0;const inst=L.lots.filter
 function juntaAoInst(L){const inst=L.lots.filter(l=>l.kind==="inst");if(!inst.length)return;const toca=(a,b,e)=>a.x<=b.x+b.w+e&&b.x<=a.x+a.w+e&&a.y<=b.y+b.h+e&&b.y<=a.y+a.h+e;
   const grupo=inst.slice();let lotJ=0,nJ=0,mudou=true;
   while(mudou){mudou=false;L.lots.forEach(l=>{if(l.kind!=="lot"||!l.abaixo)return;if(grupo.some(g=>toca(l,g,0.15))){l.kind="inst";l.juntado=true;grupo.push(l);lotJ+=lotArea(l);nJ++;mudou=true}})}
+  /* lote encaixado no lazer (lazer encosta em 2 ou mais lados dele): vira parte do lazer, para a praça ficar uma área só */
+  let encJ=0,nEnc=0;mudou=true;while(mudou){mudou=false;L.lots.forEach(l=>{if(l.kind!=="lot")return;const e=0.3;const lados=new Set();
+    grupo.forEach(g=>{const ox=Math.min(l.x+l.w,g.x+g.w)-Math.max(l.x,g.x),oy=Math.min(l.y+l.h,g.y+g.h)-Math.max(l.y,g.y);
+      if(oy>Math.min(l.h,g.h)*0.3||oy>l.h*0.3){if(Math.abs(g.x+g.w-l.x)<e)lados.add("e");if(Math.abs(l.x+l.w-g.x)<e)lados.add("d")}
+      if(ox>Math.min(l.w,g.w)*0.3||ox>l.w*0.3){if(Math.abs(g.y+g.h-l.y)<e)lados.add("b");if(Math.abs(l.y+l.h-g.y)<e)lados.add("c")}});
+    if(lados.size>=2){l.kind="inst";l.juntado=true;l.encaixado=true;grupo.push(l);encJ+=lotArea(l);nEnc++;mudou=true}})}
+  lotJ+=encJ;
   let SO=null;try{SO=sobrasRects(L)}catch(e){}let sobJ=0;const ext=[];
   if(SO&&SO.comps){const st=SO.st;let pend=SO.comps.slice();mudou=true;const gr=grupo.slice();
     while(mudou){mudou=false;pend=pend.filter(c=>{const hit=c.cells.some(([x,y])=>gr.some(g=>toca({x,y,w:st,h:st},g,st*0.6)));if(!hit)return true;
       c.cells.forEach(([x,y])=>{const r={x,y,w:st,h:st};ext.push(r);gr.push(r)});sobJ+=c.A;mudou=true;return false})}}
-  if(!nJ&&!sobJ)return;
-  L.instExtra=(L.instExtra||[]).concat(ext);L.instJunt={nLotes:nJ,lotA:lotJ,sobA:sobJ};L.instA+=lotJ+sobJ;L.remA=Math.max(0,L.remA-sobJ);
+  if(!nJ&&!sobJ&&!nEnc)return;
+  L.instExtra=(L.instExtra||[]).concat(ext);L.instJunt={nLotes:nJ,nEnc,encA:encJ,lotA:lotJ-encJ,sobA:sobJ};L.instA+=lotJ+sobJ;L.remA=Math.max(0,L.remA-sobJ);
   const real=L.lots.filter(l=>l.kind==="lot");L.nLots=real.length;L.lotA=real.reduce((a,l)=>a+lotArea(l),0);
   if(L.instGrupos&&L.instGrupos.length){const g=L.instGrupos.reduce((m,x)=>x.A>m.A?x:m);g.A+=lotJ+sobJ}}
 window.__sobras=sobrasRects;
