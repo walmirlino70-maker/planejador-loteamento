@@ -997,7 +997,7 @@ function draw(L){
   const MU=muroCond(L);if(MU)MU.segs.forEach(sg=>h+=`<polyline points="${pts(sg)}" fill="none" stroke="var(--muro)" stroke-width="${(sw*4).toFixed(2)}" stroke-linejoin="round" stroke-linecap="butt"><title>Muro do condomínio: entrada só pela portaria</title></polyline>`);
   if(JMODE){JSOB.forEach(c=>{const k=sobKey(c),sel=JSEL.has(k),st=c.st;juntaCelulas(c.cells.map(([x,y])=>({x,y,w:st,h:st})),st).forEach(r=>h+=`<rect x="${X(r.x).toFixed(2)}" y="${Y(r.y+r.h).toFixed(2)}" width="${r.w.toFixed(2)}" height="${r.h.toFixed(2)}" fill="${sel?"var(--accent)":"#ff2d55"}" fill-opacity="${sel?.55:.18}" data-js="${k}" style="cursor:pointer"><title>Sobra de ${fmt(c.A)} m²: clique para selecionar</title></rect>`)})}
   // símbolos: poço, reservatório, casa existente, portaria
-  {const ss=Math.max(9,span*0.04);simbolos(L).forEach(o=>{let px=X(o.p[0])+(o.i-(o.n-1)/2)*ss*1.7,py=Y(o.p[1]);if(o.k==="portaria")py-=ss*0.75;
+  {const ss=Math.max(9,span*0.04);simbolos(L).forEach(o=>{let px=X(o.p[0])+(o.i-(o.n-1)/2)*ss*1.7,py=Y(o.p[1]);
     h+=`<g pointer-events="none"><svg x="${(px-ss/2).toFixed(2)}" y="${(py-ss/2).toFixed(2)}" width="${ss.toFixed(2)}" height="${ss.toFixed(2)}" viewBox="0 0 24 24">${SIMB_BG}${SIMB[o.k].s}</svg><text x="${px.toFixed(2)}" y="${(py+ss*0.5+fs*0.42).toFixed(2)}" font-size="${(fs*.55).toFixed(2)}" text-anchor="middle" fill="var(--fg)" stroke="var(--panel)" stroke-width="${(fs*.16).toFixed(2)}" paint-order="stroke" font-family="IBM Plex Sans, sans-serif" font-weight="700">${esc(o.nome)}</text><title>${esc(o.nome)}</title></g>`})}
   // norte
   const nx=VW-pad*1.2,ny=pad*1.4,len=span*0.045;const dx=-Math.sin(L.th),dy=-Math.cos(L.th);
@@ -1135,13 +1135,17 @@ const SIMB={
   infra:{n:"Infraestrutura",s:`<rect x="6" y="6" width="12" height="12" rx="2" fill="#2E8A96"/><circle cx="12" cy="12" r="2.6" fill="#fff"/>`}};
 function simbSvg(k,px){return `<svg viewBox="0 0 24 24" width="${px}" height="${px}" aria-hidden="true">${SIMB_BG}${SIMB[k].s}</svg>`}
 /* lista de símbolos de um traçado: posição em coordenadas do traçado */
+/* portaria: na rua de entrada, logo depois da faixa não edificável (a rua pode atravessar a faixa, a construção não); ou onde a pessoa arrastou */
+function portariaPos(L){if(!L||!L.entrada)return null;const near=(x,y)=>(L.fx||[]).some(f=>{for(let k=0;k+1<f.pts.length;k++)if(ptSeg(x,y,f.pts[k],f.pts[k+1])<f.w+0.01)return true;return false});
+  if(typeof gleba!=="undefined"&&gleba&&gleba.portariaLL&&L.G&&L.G.origin){const p=layFwd(L,toXY(L.G.origin,gleba.portariaLL));return{p,manual:true,naFaixa:near(p[0],p[1])}}
+  const x=L.entrada[0];let y=L.entrada[1]||0;const ymax=y+150;while(y<ymax&&near(x,y))y+=1;if(y>=ymax)y=L.entrada[1]||0;return{p:[x,y+(near(x,L.entrada[1]||0)?6:0)],manual:false,naFaixa:near(x,y)}}
 function simbolos(L){const S=[];if(!L)return S;
   const infra=(c,uso,A)=>{const u=(uso||"").toLowerCase();const ks=[];if(/po[cç]o/.test(u))ks.push("poco");if(/reserv|caixa/.test(u))ks.push("reserv");if(/\bete\b|esgoto/.test(u))ks.push("ete");if(/subesta|energia/.test(u))ks.push("sub");if(/lix|coleta|res[ií]duo/.test(u))ks.push("lixo");if(!ks.length)ks.push("infra");
     ks.forEach((k,i)=>S.push({k,p:c,i,n:ks.length,nome:k==="infra"?(uso||"Infraestrutura"):SIMB[k].n,grp:"infra"}))};
   (L.infraP||[]).forEach(I=>infra(ctr(I.Q),I.uso,Math.abs(areaPoly(I.Q))));
   (L.juntInfo||[]).filter(x=>x.ok&&x.como==="infra"&&x.c).forEach(x=>infra(x.c,x.uso,x.A));
   if(L.G&&L.G.origin&&typeof gleba!=="undefined"&&gleba&&modo==="kml")(gleba.construcoes||[]).forEach(c=>{if(!c.ll||!c.ll.length)return;let x=0,y=0;c.ll.forEach(q=>{x+=q[0];y+=q[1]});const p=rotL(L,toXY(L.G.origin,[x/c.ll.length,y/c.ll.length]));const nm=c.nome&&!/^constru/i.test(c.nome)?c.nome:(/indust|galp|com[eé]rc/i.test(c.tipo||"")?"Construção existente":"Casa existente");S.push({k:"casa",p,i:0,n:1,nome:nm,grp:"casa"})});
-  if((L.instPos!=="fundo"||(L.opt&&L.opt.condFechado))&&L.entrada)S.push({k:"portaria",p:[L.entrada[0],L.entrada[1]||0],nome:"Portaria",grp:"portaria",i:0,n:1});
+  if((L.instPos!=="fundo"||(L.opt&&L.opt.condFechado))&&L.entrada){const pp=portariaPos(L);if(pp)S.push({k:"portaria",p:pp.p,nome:"Portaria",grp:"portaria",i:0,n:1})}
   return S}
 function simbLegenda(L){const ks=[...new Set(simbolos(L).map(s=>s.k))];return ks.map(k=>`<span><svg viewBox="0 0 24 24" width="16" height="16" style="width:16px;height:16px;vertical-align:-3px;margin-right:4px;display:inline-block">${SIMB_BG}${SIMB[k].s}</svg>${esc(SIMB[k].n)}</span>`).join("")}
 /* ---------- Render ---------- */
@@ -1219,6 +1223,7 @@ function render(){
     else if(x.como==="lote")add(x.abaixo?"bad":"ok",`Junção ${i+1}: ${x.nome} ficou com ${fmt(x.A)} m²${x.abaixo?`, abaixo do mínimo de ${fmt(minA)} m² da lei. Junte mais uma peça ou desfaça`:", dentro do mínimo da lei"}. Confira a testada (mínimo ${fmt(minF)} m) no desenho.`);
     else add("ok",`Junção ${i+1}: ${fmt(x.A)} m² passaram para ${como}.`)});
   (L.juntInfo||[]).filter(x=>x.esticado).forEach(x=>{const e=x.esticado;add(e.vA>1&&L.verdeA<L.needV-1?"warn":"ok",`Lote esticado à mão: ${fmt(e.A)} m²${x.div?`, dividido em ${x.div.length}`:""}.${e.cortA>1?` Os lotes vizinhos perderam ${fmt(e.cortA)} m².`:""}${e.vA>1?` Entraram ${fmt(e.vA)} m² da área verde${L.verdeA<L.needV-1?`: a área verde ficou ${pct(L.verdeA,t)}, abaixo do mínimo da lei. Encolha o lote`:""}.`:""} O lote não entra em rua, faixa não edificável, lazer nem recortes.`)});
+  {const pp=(L.instPos!=="fundo"||(L.opt&&L.opt.condFechado))&&L.entrada?portariaPos(L):null;if(pp&&(L.fx||[]).length)add(pp.naFaixa?"warn":"ok",pp.naFaixa?"A portaria está dentro da faixa de domínio ou não edificável: portaria é construção e não pode ficar ali. Arraste a portaria no mapa para depois da linha rosa (fim da faixa não edificável).":`Portaria na rua de entrada, fora da faixa não edificável${pp.manual?" (posição escolhida por você; arraste no mapa para mudar)":" (a rua atravessa a faixa, a portaria fica logo depois dela; arraste no mapa para mudar)"}.`)}
   if(L.verdeLotN)add("ok",`${L.verdeLotN} lote(s) ganharam as tiras de área verde que sobravam entre eles e atrás deles (${fmt(L.verdeLotA)} m² no total). Nenhum passou do fundo máximo e a área verde continua em ${pct(L.verdeA,t)} (mínimo ${fmt(+v("pv")||0,0)}%).`);
   if(L.verdeLotBarr>1)add("warn",`${fmt(L.verdeLotBarr)} m² de tiras verdes entre os lotes ficaram na área verde: juntar aos lotes deixaria a área verde abaixo do mínimo da lei.`);
   if(L.nDivisaLotes)add("ok",`${L.nDivisaLotes} lote(s) junto à divisa ganharam a tira estreita entre eles e a cerca (${fmt(L.divisaLotesA)} m² no total), pelo lado: não sobra viela junto à cerca e o fundo não muda.`);
@@ -1922,7 +1927,8 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
   {const e=document.getElementById("mapLegFx");if(e)e.innerHTML=fxLegenda(Lo.G.faixas)}
   (Lo.G.restr||[]).forEach(Q=>L.polygon(Q.map(toLLp),{color:"#34c759",weight:1.5,fillOpacity:.3}).bindTooltip("Área não edificável").addTo(mapG));
   {const MU=muroCond(Lo);if(MU)MU.segs.forEach(sg=>L.polyline(sg.map(p=>llOf(Lo,p)),{color:"#7A3B12",weight:4,opacity:.95}).bindTooltip("Muro do condomínio: entrada só pela portaria").addTo(mapG))}
-  simbolos(Lo).forEach(o=>L.marker(llOf(Lo,o.p),{interactive:false,keyboard:false,zIndexOffset:500,icon:L.divIcon({className:"simbMk",html:simbSvg(o.k,30)+`<b>${esc(o.nome)}</b>`,iconSize:[30,30],iconAnchor:[15-(o.i-(o.n-1)/2)*38,15]})}).addTo(mapG));
+  simbolos(Lo).forEach(o=>{const isP=o.k==="portaria";const mk=L.marker(llOf(Lo,o.p),{interactive:isP,draggable:isP,title:isP?"Arraste a portaria para mudar de lugar":"",keyboard:false,zIndexOffset:500,icon:L.divIcon({className:"simbMk",html:simbSvg(o.k,30)+`<b>${esc(o.nome)}</b>`,iconSize:[30,30],iconAnchor:[15-(o.i-(o.n-1)/2)*38,15]})}).addTo(mapG);
+    if(isP)mk.on("dragend",e=>{const q=e.target.getLatLng();gleba.portariaLL=[q.lng,q.lat];saveState();render()})});
   {const e=document.getElementById("mapLegSimb");if(e)e.innerHTML=simbLegenda(Lo)}
   (Lo.G.verde||[]).forEach(Q=>L.polygon(Q.map(toLLp),{color:"#ffffff",weight:2,fillColor:"#34c759",fillOpacity:.45}).bindTooltip("Área verde (reserva)").addTo(mapG));
   {const EX=Lo.G.excl||[];EX.forEach((Q,i)=>{const inf=exclInfo(Q,i,EX.length);L.polygon(Q.map(toLLp),{color:"#ffffff",weight:2,dashArray:"5 4",fillColor:"#8e8e93",fillOpacity:.55}).bindTooltip(inf.txt+(inf.cons?". Fica fora do loteamento (remanescente da matrícula).":"")).addTo(mapG);
