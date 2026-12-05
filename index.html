@@ -131,7 +131,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
 .fonte{display:block;margin-top:3px}.fonte.naolei{color:var(--warn,#9a6b00);font-style:italic}.nomes{margin-top:8px}.nomes summary{cursor:pointer;font-weight:600}#nomesLados{display:grid;gap:8px;margin-top:8px}
 .m2r.inst{font-size:11px;line-height:13px;text-align:center}.m2r.sob{color:#7a2b22;font-style:italic}.m2r{position:absolute;left:0;top:0;white-space:nowrap;font:600 9px/11px "IBM Plex Mono",monospace;color:#1c1c1e;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 2px #fff}.m2lbl{font:600 9px/12px "IBM Plex Mono",monospace;color:#1c1c1e;text-align:center;text-shadow:0 0 2px #fff,0 0 2px #fff;white-space:nowrap;pointer-events:none}.m2big{pointer-events:none}.leaflet-container.zlow .m2lbl{display:none}.leaflet-container.zmid .m2lbl .d{display:none}
 #faixasLotes .fxc{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px}#faixasLotes .fxc:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}#faixasLotes .sel{background:color-mix(in srgb,var(--accent) 22%,transparent);font-weight:700}#faixasLotes tr.selrow td{border-top:1px solid var(--accent);border-bottom:1px solid var(--accent)}#faixasLotes input.corfx{width:30px;height:24px;padding:0;border:1px solid var(--line,#ccc);border-radius:4px;background:none;cursor:pointer}
-.juntaBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.juntaBar #juntaOps{display:contents}.juntaBar #juntaOps[hidden]{display:none}#btnJunta[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}#svg.jmode{cursor:crosshair}
+.juntaBar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.juntaBar #juntaOps{display:contents}.juntaBar #juntaOps[hidden]{display:none}#btnJunta[aria-pressed="true"]{background:var(--accent);color:#fff;border-color:var(--accent)}#svg.jmode{cursor:pointer}
 .mapLeg{background:rgba(255,255,255,.92);color:#1c1c1e;padding:6px 8px;border-radius:6px;font:12px/1.5 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column;gap:2px;max-width:260px;box-shadow:0 1px 4px rgba(0,0,0,.3)}.mapLeg i{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:middle}
 .edV{background:#fff;border:2px solid #0A84FF;border-radius:2px;cursor:move;box-shadow:0 1px 3px rgba(0,0,0,.5)}.edE{background:#0A84FF;border:2px solid #fff;border-radius:50%;cursor:move;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .mapSemG{background:rgba(255,255,255,.94);color:#1c1c1e;padding:8px 12px;border-radius:8px;font:600 13px/1.35 "IBM Plex Sans",sans-serif;max-width:300px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
@@ -311,11 +311,12 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <div class="infBox" id="edBox" hidden style="margin-top:10px;padding:10px 12px;border:2px solid #0A84FF;border-radius:8px"></div>
       </div>
       <div class="panel plan">
-        <div class="juntaBar" id="juntaBar"><button type="button" class="btn" id="btnJunta" aria-pressed="false">✋ Juntar áreas</button>
-          <span id="juntaOps" hidden><span class="hint" id="juntaInfo">Clique nas peças vizinhas (lote, sobra rosa, lote branco, lazer, área verde).</span>
+        <div class="juntaBar" id="juntaBar"><button type="button" class="btn" id="btnJunta" aria-pressed="false">✋ Juntar áreas</button><button type="button" class="btn primary" id="jTodasSobras" title="Cada lote branco (abaixo do mínimo) e cada sobra se junta sozinha ao lote vizinho">Juntar áreas brancas</button><button type="button" class="btn primary" id="jTodasDiv" title="Junta as áreas brancas aos vizinhos e, onde a soma der 2 ou mais lotes da lei, divide de novo">Juntar e dividir de novo</button><span style="display:inline-flex;gap:4px;margin-left:auto"><button type="button" class="btn" id="zMais" title="Aproximar a planta">＋ Aproximar</button><button type="button" class="btn" id="zMenos" title="Afastar a planta" hidden>− Afastar</button></span>
+          <span id="juntaOps" hidden><label class="check" style="font-weight:600"><input type="checkbox" id="j1clique" checked> 1 clique: a sobra branca junta sozinha com o lote vizinho</label><span class="hint" id="juntaInfo">Clique nas peças vizinhas (lote, sobra rosa, lote branco, lazer, área verde).</span>
           <button type="button" class="btn primary" data-como="lote">Juntar como lote</button><button type="button" class="btn" data-como="inst">Juntar ao <span class="piLow">lazer</span></button><button type="button" class="btn" data-como="verde">Juntar à área verde</button><button type="button" class="btn" data-como="infra" title="Usa o uso escolhido em Recortes, Infraestrutura (seção 8)">Marcar como infraestrutura</button><button type="button" class="btn" id="jSeparar" hidden>Separar</button><span id="jDivBox" hidden style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap">Dividir em <input type="number" id="jDivN" min="2" max="20" value="2" style="width:52px"> lotes iguais, ou frente de <input type="number" id="jDivF" min="0" step="0.5" placeholder="m" style="width:64px"> m <button type="button" class="btn primary" id="jDividir">Dividir</button><button type="button" class="btn" id="jSemDiv" hidden>Tirar a divisão</button><button type="button" class="btn" id="jEsticar" title="Mostra alças no mapa para puxar os lados e os cantos">Esticar no mapa</button><button type="button" class="btn" id="jSemEst" hidden>Voltar ao tamanho original</button></span><button type="button" class="btn" id="jLimparSel">Limpar seleção</button></span>
           <button type="button" class="btn" id="jDesfazer" hidden>Desfazer última junção</button><button type="button" class="btn" id="jTodas" hidden>Desfazer todas</button></div>
-        <svg id="svg" role="img" aria-label="Planta esquemática do loteamento"></svg>
+        <div class="infBox" id="jAutoBox" hidden style="margin:0 0 10px;padding:10px 12px;border:2px solid #0A84FF;border-radius:8px;background:#eef6ff;color:#111"></div>
+        <div id="svgWrap" style="overflow:auto;max-height:80vh"><svg id="svg" role="img" aria-label="Planta esquemática do loteamento"></svg></div>
         <div class="legend">
           <span><i style="background:var(--lot)"></i>Lotes</span>
           <span><i style="background:var(--lotadj)"></i>Lotes ajustados (menores, com fundo maior ou irregulares na divisa)</span>
@@ -2103,10 +2104,82 @@ $("infList").addEventListener("click",e=>{const d=e.target.closest("[data-infdel
 $("infList").addEventListener("change",e=>{const s=e.target.closest("[data-infuso]");if(!s)return;const I=(gleba.infra||[]).find(i=>i.id===s.dataset.infuso);if(I){I.uso=s.value;saveState();render();infList()}});$("juntaInst").addEventListener("change",()=>{saveState();render()});
 function jInfo(){const L=LAST;if(!L)return;let A=0,n=0;JSEL.forEach(k=>{n++;if(k==="V")A+=L.stripA||0;else if(k[0]==="S"){const c=JSOB.find(c=>sobKey(c)===k);if(c)A+=c.A}else{const l=L.lots.find(o=>chaveLote(o)===k);if(l)A+=lotArea(l)}});
   const jsep=[...JSEL].map(k=>{if(k[0]==="J")return parseInt(k.slice(2),10);const l=L.lots.find(o=>chaveLote(o)===k);return l&&l.junta?l.junta:null}).find(Boolean);
-  $("juntaInfo").textContent=n?`${n} peça(s) selecionada(s), ${fmt(A)} m². Escolha em que a junção vira:`:"Clique nas peças vizinhas (lote, sobra rosa, lote branco, lazer, área verde). Clique de novo para tirar.";
+  $("juntaInfo").textContent=n?`${n} peça(s) selecionada(s), ${fmt(A)} m². Escolha em que a junção vira:`:($("j1clique")&&$("j1clique").checked?"Clique numa sobra ou lote branco: ele se junta sozinho ao lote vizinho. Para juntar à mão, clique primeiro num lote normal e depois nas outras peças.":"Clique nas peças vizinhas (lote, sobra rosa, lote branco, lazer, área verde). Clique de novo para tirar.");
   document.querySelectorAll("#juntaOps [data-como]").forEach(b=>b.disabled=n<(b.dataset.como==="infra"||b.dataset.como==="lote"?1:2));$("jSeparar").hidden=!jsep;$("jSeparar").dataset.id=jsep||"";const Jd=jsep&&JUNT.find(j=>j.id===jsep&&j.como==="lote");$("jDivBox").hidden=!Jd;$("jDivBox").style.display=Jd?"inline-flex":"none";$("jSemDiv").hidden=!(Jd&&Jd.div);$("jSemEst").hidden=!(Jd&&Jd.ret);
   $("jDesfazer").hidden=!JUNT.length;$("jTodas").hidden=JUNT.length<2}
-function jToggle(k){if(!k)return;if(JSEL.has(k))JSEL.delete(k);else JSEL.add(k);render()}
+function jToggle(k){if(!k)return;if(!JSEL.size&&LAST&&$("j1clique")&&$("j1clique").checked&&jBranca(LAST,k)){jAutoJunta(k);return}if(JSEL.has(k))JSEL.delete(k);else JSEL.add(k);render()}
+/* ---------- Juntar a sobra branca ao lote vizinho com um clique ---------- */
+let JAUTO=null;/* {id} da última junção automática, para a caixa "dividir de novo?" */
+function jBB(Q){let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;Q.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});return{x:x0,y:y0,w:x1-x0,h:y1-y0}}
+function jSobras(L){if(JMODE&&JSOB.length)return JSOB;try{return sobrasRects(L).comps||[]}catch(e){return[]}}
+function jPeca(L,k){if(!L||!k||k==="V")return null;if(k[0]==="S"){const c=jSobras(L).find(c=>sobKey(c)===k);if(!c)return null;const st=c.st||Math.sqrt(c.A/c.cells.length);return{rects:c.cells.map(([x,y])=>({x,y,w:st,h:st})),A:c.A,sob:true}}
+  const l=L.lots.find(o=>chaveLote(o)===k);if(!l)return null;return{rects:[jBB(lotPts(l))],A:lotArea(l),lot:l}}
+function jBranca(L,k){if(!k||k==="V")return false;if(k[0]==="S")return true;const l=L.lots.find(o=>chaveLote(o)===k);return!!(l&&l.kind==="lot"&&l.abaixo)}
+/* vizinho: lote que encosta na peça pelo lado mais comprido, sem passar do fundo máximo; lote normal antes de lote branco */
+function jVizinho(L,k,sem){const P=jPeca(L,k);if(!P)return null;const fmax=v("fmax");let best=null;
+  L.lots.forEach(l=>{if(l.kind!=="lot")return;const kk=chaveLote(l);if(kk===k||(sem&&sem.has(kk)))return;const b=jBB(lotPts(l));let sh=0;
+    P.rects.forEach(r=>{const ox=Math.min(r.x+r.w,b.x+b.w)-Math.max(r.x,b.x),oy=Math.min(r.y+r.h,b.y+b.h)-Math.max(r.y,b.y);if(ox>0.3&&oy>-0.8&&oy<0.8)sh+=ox;else if(oy>0.3&&ox>-0.8&&ox<0.8)sh+=oy});
+    if(sh<1)return;const B=jBB([].concat(...P.rects.map(r=>[[r.x,r.y],[r.x+r.w,r.y+r.h]]),[[b.x,b.y],[b.x+b.w,b.y+b.h]]));const dep=l.lado?B.w:B.h;const okF=!(fmax>0)||dep<=fmax+0.5;
+    const sc=(okF?1e6:0)+(l.abaixo?0:1e5)+sh;if(!best||sc>best.sc)best={l,k:kk,sh,okF,dep,sc}});return best}
+function jMedidas(l,lado){const f=lado?l.h:l.w,d=lado?l.w:l.h,A=lotArea(l);return{f,d,A,irr:!!(l.parts&&l.parts.length>1)||Math.abs(f*d-A)>A*0.04}}
+function jNMax(A,f){const minA=v("minA"),minF=v("minF");return Math.max(1,Math.floor(Math.min(minA>0?A/minA:99,minF>0?f/minF:99)+1e-6))}
+/* depois de dividir: se algum pedaço ficou abaixo do mínimo (frente torta), divide em menos partes */
+function jCorrigeDiv(ids){for(let it=0;it<4;it++){let mud=false;JUNT.forEach(J=>{if(!ids.includes(J.id)||!J.div||!J.div.n)return;if(LAST.lots.some(l=>l.junta===J.id&&l.kind==="lot"&&l.abaixo)){if(J.div.n>2)J.div.n--;else delete J.div;mud=true}});if(!mud)break;render()}}
+function jAutoJunta(k){const L=LAST;const vz=jVizinho(L,k);const t=$("toast");
+  if(!vz){if(t)t.textContent="Não achei lote encostado nesta sobra. Selecione as peças à mão (desmarque \"1 clique\").";return false}
+  if(!vz.okF){if(t)t.textContent=`Juntar com o lote vizinho deixaria o fundo com ${fmt(vz.dep,1)} m, mais que o fundo máximo (${fmt(v("fmax"),1)} m).`;return false}
+  const id=Date.now();JUNT.push({id,membros:[k,vz.k],como:"lote",lado:!!vz.l.lado,auto:true});JSEL.clear();saveState();render();
+  const inf=(LAST.juntInfo||[]).find(x=>x.id===id);if(!inf||!inf.ok){JUNT=JUNT.filter(j=>j.id!==id);saveState();render();if(t)t.textContent="Não deu para juntar"+(inf&&inf.motivo?": "+inf.motivo:"")+".";return false}
+  JAUTO={id,de:vz.l.quadra?`Q${vz.l.quadra} L${vz.l.lote}`:"o lote vizinho"};jAutoBox();return true}
+function jAutoBox(){const box=$("jAutoBox");if(!box)return;
+  if(JAUTO&&JAUTO.multi&&LAST){const Js=JUNT.filter(j=>JAUTO.multi.includes(j.id));if(!Js.length){box.hidden=true;box.innerHTML="";return}box.hidden=false;let tot=0;
+    const linhas=Js.map(J=>LAST.lots.filter(l=>l.junta===J.id&&l.kind==="lot").map(l=>{tot++;const m=jMedidas(l,!!J.lado);return `<li>${l.quadra?`Q${l.quadra} L${esc(String(l.lote))}`:"Lote"}: <b>${fmt(m.f,1)} m de frente × ${m.irr?"cerca de ":""}${fmt(m.irr?m.A/m.f:m.d,1)} m de fundo = ${fmt(m.A)} m²</b>${l.abaixo?` <span style="color:#b3261e">(abaixo do mínimo)</span>`:""}</li>`}).join("")).join("");
+    box.innerHTML=`<b>Lotes que mudaram (${tot}):</b><ul style="margin:4px 0 6px 18px;padding:0;max-height:220px;overflow:auto">${linhas}</ul><button type="button" class="btn primary" data-ja="ok">OK</button> <button type="button" class="btn" data-ja="desfTodas">Desfazer estas junções</button>`;return}const J=JAUTO&&JUNT.find(j=>j.id===JAUTO.id);if(!J||!LAST){box.hidden=true;box.innerHTML="";return}
+  const ls=LAST.lots.filter(l=>l.junta===J.id&&l.kind==="lot");if(!ls.length){box.hidden=true;return}box.hidden=false;const lado=!!J.lado;const minA=v("minA"),minF=v("minF");
+  const med=l=>{const m=jMedidas(l,lado);return `<b>${fmt(m.f,1)} m de frente × ${m.irr?"cerca de ":""}${fmt(m.irr?m.A/m.f:m.d,1)} m de fundo = ${fmt(m.A)} m²</b>${l.abaixo?` <span style="color:#b3261e">(abaixo do mínimo)</span>`:""}`};
+  let h="";if(J.div&&ls.length>1){h=`<b>Pronto: ${ls.length} lotes.</b><ul style="margin:4px 0 6px 18px;padding:0">`+ls.map(l=>`<li>${l.quadra?`Q${l.quadra} L${esc(String(l.lote))}`:"Lote"}: ${med(l)}</li>`).join("")+`</ul><button type="button" class="btn primary" data-ja="ok">OK</button> <button type="button" class="btn" data-ja="semdiv">Tirar a divisão</button> <button type="button" class="btn" data-ja="desf">Desfazer a junção</button>`}
+  else{const l=ls[0];const m=jMedidas(l,lado);const nM=jNMax(m.A,m.f);
+    h=`<b>Juntei a sobra com ${esc(JAUTO.de)}.</b> O lote ficou com ${med(l)}.<br>`+(nM>=2?`Dividir de novo? Dá até <b>${nM} lotes</b> com pelo menos ${fmt(minA)} m² e ${fmt(minF,1)} m de frente. <span style="display:inline-flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px">Dividir em <input type="number" id="jaN" min="2" max="${nM}" value="${nM}" style="width:56px"> lotes <button type="button" class="btn primary" data-ja="div">Dividir</button><button type="button" class="btn" data-ja="ok">Manter um lote só</button><button type="button" class="btn" data-ja="desf">Desfazer</button></span>`
+      :`Não dá para dividir de novo: cada parte ficaria com menos de ${fmt(minA)} m² ou ${fmt(minF,1)} m de frente. <span style="display:inline-flex;gap:6px;margin-top:6px"><button type="button" class="btn primary" data-ja="ok">OK</button><button type="button" class="btn" data-ja="desf">Desfazer</button></span>`)}
+  box.innerHTML=h}
+$("jAutoBox").addEventListener("click",e=>{const b=e.target.closest("[data-ja]");if(!b||!JAUTO)return;const J=JUNT.find(j=>j.id===JAUTO.id);const a=b.dataset.ja;
+  if(a==="desfTodas"&&JAUTO.multi){JUNT=JUNT.filter(j=>!JAUTO.multi.includes(j.id)||!j.auto);JAUTO=null;saveState();render();jAutoBox();return}
+  if(a==="ok"||!J){JAUTO=null;jAutoBox();return}
+  if(a==="desf"){JUNT=JUNT.filter(j=>j.id!==J.id);JAUTO=null;saveState();render();jAutoBox();return}
+  if(a==="semdiv"){delete J.div;saveState();render();jAutoBox();return}
+  if(a==="div"){const n=Math.max(2,Math.round(+($("jaN")||{}).value||2));J.div={n};render();jCorrigeDiv([J.id]);saveState();jAutoBox()}});
+/* todas as sobras e lotes brancos de uma vez: cada um vai para o vizinho; onde a soma der 2 ou mais lotes da lei, divide de novo */
+function jTodasSobras(dividir){if(!LAST)return;const t=$("toast");let nJ=0,nDiv=0,nLot=0;const pulou=new Set();const ids=[];
+  if(dividir)JUNT.filter(j=>j.auto&&j.como==="lote"&&!j.div).forEach(J=>{const nl=LAST.lots.find(l=>l.junta===J.id&&l.kind==="lot");if(!nl)return;const m=jMedidas(nl,!!J.lado);const n=jNMax(m.A,m.f);if(n>=2){J.div={n};nDiv++;ids.push(J.id)}});
+  if(nDiv)render();
+  /* em rodadas: escolhe de uma vez um vizinho para cada peça branca (cada lote recebe uma peça por rodada) e desenha uma vez só */
+  let base=Date.now();for(let rd=0;rd<4;rd++){const L=LAST;const cand=[];L.lots.forEach(l=>{if(l.kind==="lot"&&l.abaixo){const k=chaveLote(l);if(!pulou.has(k))cand.push({k,A:lotArea(l)})}});
+    jSobras(L).forEach(c=>{const k=sobKey(c);if(!pulou.has(k)&&c.A>=1)cand.push({k,A:c.A})});if(!cand.length)break;cand.sort((a,b)=>a.A-b.A);
+    const usados=new Set(),novos=[];for(const c of cand){if(usados.has(c.k))continue;const vz=jVizinho(L,c.k,usados);if(!vz||!vz.okF){pulou.add(c.k);continue}
+      usados.add(c.k);usados.add(vz.k);const id=base++;const J={id,membros:[c.k,vz.k],como:"lote",lado:!!vz.l.lado,auto:true};
+      if(dividir){const P=jPeca(L,c.k),b=jBB(lotPts(vz.l));const B=jBB([].concat(...P.rects.map(r=>[[r.x,r.y],[r.x+r.w,r.y+r.h]]),[[b.x,b.y],[b.x+b.w,b.y+b.h]]));const n=jNMax(P.A+lotArea(vz.l),vz.l.lado?B.h:B.w);if(n>=2){J.div={n};nDiv++}}
+      JUNT.push(J);novos.push({id,k:c.k,lado:!!vz.l.lado})}
+    if(!novos.length)break;render();
+    const falhou=novos.filter(x=>{const inf=(LAST.juntInfo||[]).find(i=>i.id===x.id);return!inf||!inf.ok});if(falhou.length){JUNT=JUNT.filter(j=>!falhou.some(x=>x.id===j.id));falhou.forEach(x=>pulou.add(x.k));render()}
+    novos.filter(x=>!falhou.includes(x)).forEach(x=>{if(x.k[0]==="S")nJ++;else nLot++;ids.push(x.id)})}
+  if(dividir)jCorrigeDiv(ids);nDiv=JUNT.filter(j=>ids.includes(j.id)&&j.div).length;
+  saveState();render();JAUTO=ids.length?{multi:ids}:null;jAutoBox();
+  const resto=LAST.lots.filter(l=>l.kind==="lot"&&l.abaixo).length;
+  if(t)t.textContent=(nJ+nLot?`Juntei ${nLot} lote(s) branco(s) e ${nJ} sobra(s) aos lotes vizinhos${nDiv?`; ${nDiv} junção(ões) foram divididas de novo em lotes dentro da lei`:""}.`:"Nenhuma sobra pôde ser juntada.")+(resto?` Ainda há ${resto} lote(s) branco(s) sem vizinho que caiba no fundo máximo: junte à mão ou ao lazer.`:"")+(ids.length?" Use \"Desfazer última junção\" ou \"Desfazer todas\" para voltar.":"")}
+$("jTodasSobras").addEventListener("click",()=>{const t=$("toast");if(t)t.textContent="Juntando as sobras… pode levar alguns segundos";setTimeout(()=>jTodasSobras(false),30)});
+$("jTodasDiv").addEventListener("click",()=>{const t=$("toast");if(t)t.textContent="Juntando as sobras e dividindo… pode levar alguns segundos";setTimeout(()=>jTodasSobras(true),30)});
+/* zoom da planta */
+let ZPL=1;function zPlanta(z){const old=ZPL;ZPL=Math.max(1,Math.min(5,z));const w=$("svgWrap"),s=$("svg");const cx=(w.scrollLeft+w.clientWidth/2)/(w.scrollWidth||1),cy=(w.scrollTop+w.clientHeight/2)/(w.scrollHeight||1);
+  s.style.width=ZPL*100+"%";s.style.maxHeight=ZPL>1?"none":"";$("zMenos").hidden=ZPL<=1;w.scrollLeft=cx*w.scrollWidth-w.clientWidth/2;w.scrollTop=cy*w.scrollHeight-w.clientHeight/2}
+$("zMais").addEventListener("click",()=>zPlanta(ZPL*1.6));
+/* roda do mouse aproxima no ponto do mouse; arrastar com o botão apertado move a planta */
+$("svgWrap").addEventListener("wheel",e=>{if(!LAST)return;e.preventDefault();const w=$("svgWrap"),r=w.getBoundingClientRect();const px=(w.scrollLeft+e.clientX-r.left)/w.scrollWidth,py=(w.scrollTop+e.clientY-r.top)/w.scrollHeight;
+  const z=Math.max(1,Math.min(5,ZPL*(e.deltaY<0?1.25:0.8)));if(z===ZPL)return;ZPL=z;$("svg").style.width=ZPL*100+"%";$("svg").style.maxHeight=ZPL>1?"none":"";$("zMenos").hidden=ZPL<=1;
+  w.scrollLeft=px*w.scrollWidth-(e.clientX-r.left);w.scrollTop=py*w.scrollHeight-(e.clientY-r.top)},{passive:false});
+{let dr=null;const w=$("svgWrap");w.addEventListener("mousedown",e=>{if(ZPL<=1||e.button!==0||DRAW.tipo)return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop,m:false}});
+  window.addEventListener("mousemove",e=>{if(!dr)return;const dx=e.clientX-dr.x,dy=e.clientY-dr.y;if(Math.abs(dx)+Math.abs(dy)>5){dr.m=true;w.style.cursor="grabbing"}if(dr.m){w.scrollLeft=dr.l-dx;w.scrollTop=dr.t-dy}});
+  window.addEventListener("mouseup",()=>{if(dr&&dr.m){const st=e=>{e.stopPropagation();e.preventDefault()};w.addEventListener("click",st,{capture:true,once:true});setTimeout(()=>w.removeEventListener("click",st,{capture:true}),50)}dr=null;w.style.cursor=""})}$("zMenos").addEventListener("click",()=>zPlanta(ZPL<1.7?1:ZPL/1.6));
+
 $("btnJunta").addEventListener("click",()=>{JMODE=!JMODE;JSEL.clear();$("btnJunta").setAttribute("aria-pressed",JMODE);$("juntaOps").hidden=!JMODE;$("svg").classList.toggle("jmode",JMODE);render()});
 $("jLimparSel").addEventListener("click",()=>{JSEL.clear();render()});
 $("juntaBar").addEventListener("click",e=>{const b=e.target.closest("[data-como]");if(!b||JSEL.size<(b.dataset.como==="infra"||b.dataset.como==="lote"?1:2))return;const id=Date.now();JUNT.push(Object.assign({id,membros:[...JSEL],como:b.dataset.como},b.dataset.como==="infra"?{uso:infUso()}:{}));JSEL.clear();saveState();render();
@@ -2114,10 +2187,10 @@ $("juntaBar").addEventListener("click",e=>{const b=e.target.closest("[data-como]
 $("jSeparar").addEventListener("click",()=>{const id=+$("jSeparar").dataset.id;JUNT=JUNT.filter(j=>j.id!==id);JSEL.clear();saveState();render()});
 $("jDividir").addEventListener("click",()=>{const id=+$("jSeparar").dataset.id;const J=JUNT.find(j=>j.id===id);if(!J)return;const n=Math.max(2,Math.min(20,Math.round(+$("jDivN").value||2))),f=+$("jDivF").value||0;J.div=f>0?{frente:f}:{n};JSEL.clear();saveState();render();const t=$("toast");if(t)t.textContent="Área dividida"+(f>0?" com frente de "+fmt(f,1)+" m":" em "+n+" lotes iguais")});
 $("jSemDiv").addEventListener("click",()=>{const id=+$("jSeparar").dataset.id;const J=JUNT.find(j=>j.id===id);if(J){delete J.div;JSEL.clear();saveState();render()}});
-$("jDesfazer").addEventListener("click",()=>{JUNT.pop();JSEL.clear();saveState();render()});
+$("jDesfazer").addEventListener("click",()=>{JUNT.pop();JSEL.clear();saveState();render();jAutoBox()});
 $("jEsticar").addEventListener("click",()=>{const id=$("jSeparar").dataset.id;if(id)edComecar("j:"+id)});
 $("jSemEst").addEventListener("click",()=>{const id=$("jSeparar").dataset.id;const J=JUNT.find(j=>String(j.id)===id);if(J){delete J.ret;if(EDIT==="j:"+id)EDIT=null;saveState();render();edBox()}});
-$("jTodas").addEventListener("click",()=>{JUNT=[];JSEL.clear();saveState();render()});
+$("jTodas").addEventListener("click",()=>{JUNT=[];JSEL.clear();JAUTO=null;saveState();render();jAutoBox()});
 $("svg").addEventListener("click",e=>{if(!JMODE||!LAST)return;e.stopPropagation();const s=e.target.closest("[data-js]");if(s){jToggle(s.dataset.js);return}const li=e.target.closest("[data-li]");if(li){jToggle(chaveLote(LAST.lots[+li.dataset.li]));return}if(e.target.closest("[data-jv]"))jToggle("V")},true);
 $("faixasLotes").addEventListener("click",e=>{const c=e.target.closest("[data-fk]");if(!c)return;const k=+c.dataset.fk,cat=c.dataset.fc||"";SELF=SELF&&SELF.k===k&&(SELF.cat||"")===cat?null:{k,cat};render()});
 $("faixasLotes").addEventListener("input",e=>{const c=e.target.closest("[data-cork]");if(!c)return;CORF[+c.dataset.cork]=c.value;saveState();render()});
