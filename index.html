@@ -211,6 +211,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <div class="row2">
           <label>Testada do lote (m)<input type="number" id="fr" min="1" step="0.1" value="12"><span class="err" id="e_fr"></span></label>
           <label>Profundidade do lote (m)<input type="number" id="pr" min="1" step="0.1" value="30"><span class="err" id="e_pr"></span></label>
+          <div style="grid-column:1/-1;display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap"><label style="flex:0 1 150px">Área do lote (m²)<input type="number" id="loteM2" min="1" step="1" placeholder="ex.: 600"></label><button type="button" class="btn primary" id="loteM2Ap" title="Mantém a profundidade e as ruas, acerta a testada para dar essa área, marca o poço na esquina e junta e divide as sobras">Ajustar lotes para essa área</button></div>
           <label>Pista de rolamento (m)<input type="number" id="pista" min="1" step="0.1" value="8"><span class="err" id="e_pista"></span></label>
           <label>Calçada, cada lado (m)<input type="number" id="calc" min="0" step="0.1" value="2"><span class="err" id="e_calc"></span></label>
           <label>Comprimento da quadra (m)<input type="number" id="qlen" min="10" step="1" value="200"><span class="err" id="e_qlen"></span></label>
@@ -2235,6 +2236,13 @@ $("jEsquina").addEventListener("click",()=>{const t=$("toast");if(!LAST)return;l
   else{const e=jEsquinaSobra(LAST);if(e){const uso=$("infUso").value==="outro"?infUso():"Poço artesiano e reservatório";JUNT.push({id:Date.now(),membros:[sobKey(e.c)],como:"infra",uso});saveState();render();try{infList()}catch(_){}msg=`A sobra da esquina (${fmt(e.c.A)} m²) virou "${uso}". `}
     else msg="Não achei sobra na esquina entre duas estradas (confira os nomes dos lados). "}
   if(t)t.textContent=msg+"Juntando as sobras… pode levar alguns segundos";setTimeout(()=>{jTodasSobras(true);if(t)t.textContent=msg+t.textContent},30)});
+/* um clique: lote com a área pedida (mesma profundidade e mesmas ruas) + poço na esquina + juntar e dividir sobras */
+function ajustaLoteM2(A){const t=$("toast");A=+A;const pr=v("pr");if(!(A>0)||!(pr>0)||!LAST){if(t)t.textContent="Digite a área do lote em m².";return}
+  const fr=Math.round(A/pr*10)/10;if(fr<v("minF")){if(t)t.textContent=`Com ${fmt(pr)} m de profundidade, ${fmt(A)} m² dá testada de ${fmt(fr)} m, abaixo do mínimo da lei (${fmt(v("minF"))} m).`;return}
+  $("fr").value=fr;$("loteM2").value=A;JUNT=JUNT.filter(j=>!j.auto);JSEL.clear();JAUTO=null;saveState();render();
+  if(t)t.textContent=`Lotes de ${fmt(fr)} × ${fmt(pr)} m (${fmt(fr*pr)} m²). Juntando as sobras…`;setTimeout(()=>$("jEsquina").click(),60)}
+$("loteM2Ap").addEventListener("click",()=>ajustaLoteM2($("loteM2").value));
+try{const q=new URLSearchParams(location.search).get("lote");if(q&&+q>0){let n=0;const go=()=>{if(LAST&&gleba){history.replaceState(null,"",location.pathname+location.hash);ajustaLoteM2(+q)}else if(n++<60)setTimeout(go,500)};setTimeout(go,1500)}}catch(e){}
 $("jTodasSobras").addEventListener("click",()=>{const t=$("toast");if(t)t.textContent="Juntando as sobras… pode levar alguns segundos";setTimeout(()=>jTodasSobras(false),30)});
 $("jTodasDiv").addEventListener("click",()=>{const t=$("toast");if(t)t.textContent="Juntando as sobras e dividindo… pode levar alguns segundos";setTimeout(()=>jTodasSobras(true),30)});
 /* zoom da planta */
