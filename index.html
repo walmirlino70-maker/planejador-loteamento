@@ -1217,7 +1217,7 @@ function render(){
   if(G.frontFixed!==undefined)fi=G.frontFixed;
   else if(fi==="auto"){let bc=-1;let er=modo==="kml"&&usarOsm()&&gleba&&gleba.osm?gleba.osm.ladosEstrada:null;if(!(er&&er.some(Boolean))&&modo==="kml"&&gleba)er=ladosEstradaMat();const temEr=er&&er.some(Boolean);for(let i=0;i<n;i++){const a=G.P[i],b=G.P[(i+1)%n];if(Math.hypot(b[0]-a[0],b[1]-a[1])<20)continue;if(temEr&&!er[i])continue;const c=layout(G,opt,i,true);if(c>bc){bc=c;fi=i}}if(fi==="auto")fi=0}
   else fi=parseInt(fi,10);
-  const L=layout(G,opt,fi);L.G=G;L.opt=opt;try{aplicarJuntas(L)}catch(e){console.warn(e)}if($("ajustar").checked){try{fechaDivisaLotes(L)}catch(e){console.warn(e)}try{fechaVerdeLotes(L)}catch(e){console.warn(e)}}if($("juntaInst").checked){try{fechaDivisaInst(L)}catch(e){console.warn(e)}try{juntaAoInst(L)}catch(e){console.warn(e)}}try{aparaInst(L)}catch(e){console.warn(e)}if(JMODE){try{JSOB=sobrasRects(L).comps||[]}catch(e){JSOB=[]}}LAST=L;window.__last=L;$("legMuro").hidden=!opt.condFechado;$("legInfra").hidden=!((L.infraP&&L.infraP.length)||(L.infraExtra&&L.infraExtra.length));try{$("legSimb").innerHTML=simbLegenda(L);$("legFx").innerHTML=fxLegenda(L.fx)}catch(e){};try{if(!render.__inf||render.__inf!==(gleba&&gleba.nome)){render.__inf=gleba&&gleba.nome;infList()}}catch(e){}$("legSobra").textContent=opt.condFechado?"Sobras sem lote: área comum do condomínio (jardim)":"Sobras sem lote (miolo e pontas)";
+  const L=layout(G,opt,fi);L.G=G;L.opt=opt;/* lotes encostados na divisa ganham a tira antes das junções, para a junção levar a tira junto */if($("ajustar").checked){try{ruaSemSaida(L)}catch(e){console.warn(e)}try{fechaDivisaLotes(L)}catch(e){console.warn(e)}}try{aplicarJuntas(L)}catch(e){console.warn(e)}if($("ajustar").checked){try{fechaVerdeLotes(L)}catch(e){console.warn(e)}}if($("juntaInst").checked){try{fechaDivisaInst(L)}catch(e){console.warn(e)}try{juntaAoInst(L)}catch(e){console.warn(e)}}try{aparaInst(L)}catch(e){console.warn(e)}if(JMODE){try{JSOB=sobrasRects(L).comps||[]}catch(e){JSOB=[]}}LAST=L;window.__last=L;$("legMuro").hidden=!opt.condFechado;$("legInfra").hidden=!((L.infraP&&L.infraP.length)||(L.infraExtra&&L.infraExtra.length));try{$("legSimb").innerHTML=simbLegenda(L);$("legFx").innerHTML=fxLegenda(L.fx)}catch(e){};try{if(!render.__inf||render.__inf!==(gleba&&gleba.nome)){render.__inf=gleba&&gleba.nome;infList()}}catch(e){}$("legSobra").textContent=opt.condFechado?"Sobras sem lote: área comum do condomínio (jardim)":"Sobras sem lote (miolo e pontas)";
   if(modo==="kml"){const o=$("frente").querySelector('option[value="auto"]');if(o)o.textContent=(gleba&&gleba.osm&&usarOsm()&&gleba.osm.ladosEstrada.some(Boolean)?"Automático (lado com estrada)":ladosEstradaMat()?"Automático (lado com estrada, pela matrícula)":"Automático (mais lotes)")+" · usando lado "+(fi+1)}
   updateMap(false);draw(L);saveState();
   const t=L.baseA,custo=v("custo"),pf=perfilAtual(),piNome=pf.piNome||"Institucional";
@@ -1840,12 +1840,22 @@ function faixaLivre(L,R,ign,Rf){const Q=clipRect(L.P,R);if(Q.length<3)return nul
 function ladosFaixa(l,G,dirs){const F=3;const o=[];
   if(dirs.includes("x")){o.push([{x:l.x-G,y:l.y,w:G,h:l.h},{x:l.x-G-F,y:l.y,w:F,h:l.h}]);o.push([{x:l.x+l.w,y:l.y,w:G,h:l.h},{x:l.x+l.w+G,y:l.y,w:F,h:l.h}])}
   if(dirs.includes("y")){o.push([{x:l.x,y:l.y-G,w:l.w,h:G},{x:l.x,y:l.y-G-F,w:l.w,h:F}]);o.push([{x:l.x,y:l.y+l.h,w:l.w,h:G},{x:l.x,y:l.y+l.h+G,w:l.w,h:F}])}return o}
-function fechaDivisaLotes(L){let n=0,add=0;const G=8;
-  L.lots.forEach(l=>{if(l.kind!=="lot"||l.poly||l.parts)return;ladosFaixa(l,G,l.lado?"y":"x").forEach(([R,Rf])=>{if(l.poly)return;const f=faixaLivre(L,R,l,Rf);if(!f)return;const B={x:Math.min(l.x,R.x),y:Math.min(l.y,R.y),w:0,h:0};B.w=Math.max(l.x+l.w,R.x+R.w)-B.x;B.h=Math.max(l.y+l.h,R.y+R.h)-B.y;
+/* rua lateral sem saída: trecho de rua (no sentido do fundo dos lotes) entre a última fileira de lotes e a divisa, que não dá acesso a nenhum lote (os lotes têm a frente para outra rua). Sai da rua e a terra entra nos lotes do lado */
+function ruaSemSaida(L){const rem=[];L.streets.forEach(c=>{if(c.spine)return;const vert=c.h>c.w*1.5,horz=c.w>c.h*1.5;if(!vert&&!horz)return;
+    const fora=(pts)=>pts.every(([x,y])=>!pip(x,y,L.P));const ts=[0.2,0.5,0.8];let A,B;
+    if(vert){A=ts.map(t=>[c.x-1.5,c.y+c.h*t]);B=ts.map(t=>[c.x+c.w+1.5,c.y+c.h*t])}else{A=ts.map(t=>[c.x+c.w*t,c.y-1.5]);B=ts.map(t=>[c.x+c.w*t,c.y+c.h+1.5])}
+    const fA=fora(A),fB=fora(B);if(fA===fB)return;
+    /* lotes do lado de dentro: nenhum pode ter a frente para esta rua */const dentro=vert?(fA?{x:c.x+c.w,y:c.y,w:2,h:c.h}:{x:c.x-2,y:c.y,w:2,h:c.h}):(fA?{x:c.x,y:c.y+c.h,w:c.w,h:2}:{x:c.x,y:c.y-2,w:c.w,h:2});
+    const viz=L.lots.filter(l=>l.kind==="lot"&&l.x<dentro.x+dentro.w&&dentro.x<l.x+l.w&&l.y<dentro.y+dentro.h&&dentro.y<l.y+l.h);if(!viz.length)return;
+    if(viz.some(l=>vert?!!l.lado:!l.lado))return;rem.push({c,viz,G:(vert?c.w:c.h)+3})});
+  if(!rem.length)return;rem.forEach(({c})=>{const i=L.streets.indexOf(c);if(i>=0)L.streets.splice(i,1);const Q=clipRect(L.P,c);const a=Q.length>=3?Math.abs(areaPoly(Q)):0;L.viaA-=a;L.remA+=a});L.ruasSemSaida=rem.length;
+  rem.forEach(({viz,G})=>fechaDivisaLotes(L,G,viz))}
+function fechaDivisaLotes(L,G0,so){let n=0,add=0;const G=G0||8;
+  L.lots.forEach(l=>{if(l.kind!=="lot"||l.poly||l.parts)return;if(so&&!so.includes(l))return;ladosFaixa(l,G,l.lado?"y":"x").forEach(([R,Rf])=>{if(l.poly)return;const f=faixaLivre(L,R,l,Rf);if(!f)return;const B={x:Math.min(l.x,R.x),y:Math.min(l.y,R.y),w:0,h:0};B.w=Math.max(l.x+l.w,R.x+R.w)-B.x;B.h=Math.max(l.y+l.h,R.y+R.h)-B.y;
       const Q=clipRect(L.P,B);if(Q.length<3)return;const A=Math.abs(areaPoly(Q));const a0=lotArea(l);if(A<=a0+0.5)return;
       let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;Q.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});
       l.poly=Q;l.A=A;l.x=x0;l.y=y0;l.w=x1-x0;l.h=y1-y0;l.irr=true;l.divisa=true;l.front=l.lado?l.h:l.w;if(l.abaixo&&A>=v("minA")-0.5&&(l.lado?l.h:l.w)>=v("minF")-0.01)l.abaixo=false;add+=A-a0;n++})});
-  if(add>0){L.lotA+=add;L.remA=Math.max(0,L.remA-add);L.nDivisaLotes=n;L.divisaLotesA=add}}
+  if(add>0){L.lotA+=add;L.remA=Math.max(0,L.remA-add);L.nDivisaLotes=(L.nDivisaLotes||0)+n;L.divisaLotesA=(L.divisaLotesA||0)+add}}
 /* lote (ou grupo de lotes) esticado à mão: o retângulo J.ret, alinhado com os lotes, vira o contorno. Lotes com o centro dentro entram;
    lotes cortados pela borda ficam com o pedaço de fora; nunca entra em rua, faixa, recorte, lazer ou infraestrutura */
 function ladoFrente(L,x0,x1,y0,y1){let best="y0",bd=1e9;const ed={x0:[[x0,y0],[x0,y1]],x1:[[x1,y0],[x1,y1]],y0:[[x0,y0],[x1,y0]],y1:[[x0,y1],[x1,y1]]};
@@ -1937,7 +1947,7 @@ function aparaInst(L){if(!(L.needI>0)||!(L.instA>L.needI))return;const minA=v("m
     if(!borda.length)break;const l=borda[0];const a=lotArea(l);l.kind="lot";l.devolvido=true;l.abaixo=false;L.instA-=a;dev+=a;nDev++;
     if(L.instGrupos&&L.instGrupos.length){const g=L.instGrupos.reduce((m,x)=>x.A>m.A?x:m);g.A-=a}}
   if(nDev){L.instDev={n:nDev,A:dev};const real=L.lots.filter(l=>l.kind==="lot");L.nLots=real.length;L.lotA=real.reduce((a,l)=>a+lotArea(l),0)}}
-window.__sobras=sobrasRects;window.toXY=toXY;window.__g=()=>gleba;window.__dbgN=()=>({nomes:LADOS.edges.map((_,i)=>nomeLado(i)),J:JUNT,gP:gleba.ll.map(q=>toXY(gleba.origin,q).map(Math.round))});
+window.__sobras=sobrasRects;window.toXY=toXY;window.__g=()=>gleba;window.__fl=(L,R,l,Rf)=>faixaLivre(L,R,l,Rf);window.__oc=(L,x,y,l)=>ocupDivisa(L,x,y,l);window.__dbgN=()=>({nomes:LADOS.edges.map((_,i)=>nomeLado(i)),J:JUNT,gP:gleba.ll.map(q=>toXY(gleba.origin,q).map(Math.round))});
 /* área fora do loteamento: medidas (lados de um quadrilátero) e se é a área de uma construção existente */
 function exclInfo(Q,i,nTot){const nC=(gleba&&modo==="kml"?(gleba.construcoes||[]).filter(c=>c.acao==="fora").length:0);const cons=i>=nTot-nC;const A=Math.abs(areaPoly(Q));let dim="";
   if(Q.length===4){const l=k=>Math.hypot(Q[(k+1)%4][0]-Q[k][0],Q[(k+1)%4][1]-Q[k][1]);dim=`${fmt((l(0)+l(2))/2,1)} × ${fmt((l(1)+l(3))/2,1)} m`}
