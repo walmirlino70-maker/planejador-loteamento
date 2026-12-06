@@ -2244,7 +2244,20 @@ $("jEsquina").addEventListener("click",()=>{const t=$("toast");if(!LAST)return;l
     if(ant.length&&(jEsquinaSobra.cant||[]).length){gleba.infra=gleba.infra.filter(i=>!ant.includes(i));saveState();render();msg+=`O poço/reservatório que estava marcado fora da esquina foi tirado. `}
     const e=jEsquinaSobra(LAST);if(e){const uso=$("infUso").value==="outro"?infUso():"Poço artesiano e reservatório";JUNT.push({id:Date.now(),membros:[sobKey(e.c)],como:"infra",uso,esq:e.i});saveState();render();try{infList()}catch(_){}msg+=`A sobra da esquina (${fmt(e.c.A)} m²) virou "${uso}". `}
     else msg="Não achei sobra na esquina entre duas estradas (confira os nomes dos lados). "}
-  if(t)t.textContent=msg+"Juntando as sobras… pode levar alguns segundos";setTimeout(()=>{jTodasSobras(true);const est=jEstacionamento();if(t)t.textContent=msg+t.textContent+est},30)});
+  if(t)t.textContent=msg+"Juntando as sobras… pode levar alguns segundos";setTimeout(()=>{jTodasSobras(true);const t1=t?t.textContent:"";const nG=jDivideGrandes();const est=jEstacionamento();if(t)t.textContent=msg+t1+(nG?` Os lotes grandes demais foram redivididos, ficando ${nG} lotes perto de ${fmt(v("fr")*v("pr"))} m².`:"")+est},30)});
+/* lotes bem maiores que o padrão: divide em 2 ou mais; se não der sozinho, junta com o vizinho do lado (mesma fileira) e divide a soma, ficando o mais perto do padrão */
+function jDivideGrandes(){const L0=LAST;if(!L0)return 0;const alvo=v("fr")*v("pr");if(!(alvo>0))return 0;const ids=[];let base=Date.now()+900,nOk=0;const usados=new Set();
+  const melhorN=(A,f)=>{const nm=jNMax(A,f);let bn=1,bd=Infinity;for(let n=2;n<=nm;n++){const d=Math.abs(A/n-alvo);if(d<bd){bd=d;bn=n}}return bn};
+  L0.lots.filter(l=>l.kind==="lot"&&!l.abaixo&&lotArea(l)>alvo*1.15).forEach(l=>{const k=chaveLote(l);if(usados.has(k))return;const m=jMedidas(l,!!l.lado);let J=l.junta?JUNT.find(j=>j.id===l.junta):null;if(J&&J.div)return;
+    let n=melhorN(m.A,m.f);const atual=Math.abs(m.A-alvo);
+    if(n>=2&&Math.abs(m.A/n-alvo)<atual){if(J)J.div={n};else{J={id:base++,membros:[k],como:"lote",lado:!!l.lado,auto:true,div:{n}};JUNT.push(J)}ids.push(J.id);usados.add(k);return}
+    /* vizinho do lado, na mesma fileira */const b=jBB(lotPts(l));let vz=null,vs=0;L0.lots.forEach(o=>{if(o===l||o.kind!=="lot"||o.abaixo||o.junta||!!o.lado!==!!l.lado)return;const ko=chaveLote(o);if(usados.has(ko))return;const c=jBB(lotPts(o));
+      const ox=Math.min(b.x+b.w,c.x+c.w)-Math.max(b.x,c.x),oy=Math.min(b.y+b.h,c.y+c.h)-Math.max(b.y,c.y);const sh=l.lado?(Math.abs(ox)<0.6&&oy>-0.6?0:(Math.abs(oy)<0.8&&ox>0.6*Math.min(b.w,c.w)?ox:0)):(oy>0.6*Math.min(b.h,c.h)&&ox>-0.8&&ox<0.8?oy:0);if(sh>vs){vs=sh;vz=o}});
+    if(!vz)return;const mv=jMedidas(vz,!!l.lado);const A2=m.A+mv.A,f2=m.f+mv.f;const n2=melhorN(A2,f2);if(n2<2)return;const pior=Math.max(atual,Math.abs(mv.A-alvo));if(!(Math.abs(A2/n2-alvo)<pior))return;
+    const kv=chaveLote(vz);if(J){J.membros=J.membros.concat([kv]);J.div={n:n2}}else{J={id:base++,membros:[k,kv],como:"lote",lado:!!l.lado,auto:true,div:{n:n2}};JUNT.push(J)}ids.push(J.id);usados.add(k);usados.add(kv)});
+  if(!ids.length)return 0;render();
+  /* o que não deu certo volta como estava */const ruins=ids.filter(id=>{const inf=(LAST.juntInfo||[]).find(i=>i.id===id);return!inf||!inf.ok});if(ruins.length){JUNT=JUNT.filter(j=>!(ruins.includes(j.id)&&j.membros.length&&!L0.lots.some(l=>l.junta===j.id)));render()}
+  jCorrigeDiv(ids);saveState();render();return LAST.lots.filter(l=>l.kind==="lot"&&ids.includes(l.junta)).length}
 /* sobra da frente (entre a faixa da estrada e os primeiros lotes) que não virou lote: estacionamento */
 function jEstacionamento(){const L=LAST;if(!L)return"";const ls=L.lots.filter(l=>l.kind==="lot"||l.kind==="inst");if(!ls.length)return"";const y0=Math.min(...ls.map(l=>l.y));let n=0,A=0;const base=Date.now()+500;
   jSobras(L).forEach(c=>{if(c.A<100)return;const st=c.st||Math.sqrt(c.A/c.cells.length);if(Math.min(...c.cells.map(q=>q[1]))>y0+2*st)return;const k=sobKey(c);if(JUNT.some(j=>j.membros.includes(k)))return;JUNT.push({id:base+n,membros:[k],como:"infra",uso:"Estacionamento"});n++;A+=c.A});
