@@ -135,6 +135,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
 .mapLeg{background:rgba(255,255,255,.92);color:#1c1c1e;padding:6px 8px;border-radius:6px;font:12px/1.5 "IBM Plex Sans",system-ui,sans-serif;display:flex;flex-direction:column;gap:2px;max-width:260px;box-shadow:0 1px 4px rgba(0,0,0,.3)}.mapLeg i{display:inline-block;width:14px;height:10px;margin-right:6px;vertical-align:middle}
 .edV{background:#fff;border:2px solid #0A84FF;border-radius:2px;cursor:move;box-shadow:0 1px 3px rgba(0,0,0,.5)}.edE{background:#0A84FF;border:2px solid #fff;border-radius:50%;cursor:move;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .mapSemG{background:rgba(255,255,255,.94);color:#1c1c1e;padding:8px 12px;border-radius:8px;font:600 13px/1.35 "IBM Plex Sans",sans-serif;max-width:300px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.zLow .simbMk svg{transform:scale(.6);transform-origin:50% 50%}.zLow .simbMk b{top:32px;font-size:10px}.zVLow .simbMk svg{transform:scale(.45)}
 .zLow .fxLbl,.zVLow .fxAjMk,.zVLow .simbMk b,.fxOff .fxLbl,.fxOff .leaflet-fxPane-pane,.fxOff .fxAxis,.fxOff .fxAjMk{display:none}
 .fxLbl div{width:max-content;transform:translate(-50%,-50%);white-space:nowrap;font:700 11px/1.2 "IBM Plex Sans",sans-serif;padding:2px 6px;border-radius:4px;border:1.5px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.5)}
 .simbMk{background:none;border:0}.simbMk svg{display:block;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}.simbMk b{position:absolute;left:50%;top:41px;transform:translateX(-50%);white-space:nowrap;font:700 11px/1.2 "IBM Plex Sans",sans-serif;color:#1c1c1e;background:rgba(255,255,255,.88);padding:1px 4px;border-radius:3px}
@@ -1200,7 +1201,7 @@ function simbolos(L){const S=[];if(!L)return S;
 /* símbolos no mapa: se dois ficam colados na tela, afasta o segundo (só o desenho; o ponto real não muda) */
 function simbAfasta(){if(!map||!map.__simb)return;const pos=[];const z=map.getZoom();map.getContainer().classList.toggle("zLow",z<17);map.getContainer().classList.toggle("zVLow",z<16);
   const ord=map.__simb.slice().sort((a,b)=>(b.options.draggable?1:0)-(a.options.draggable?1:0));ord.forEach(mk=>{const el=mk._icon;if(!el)return;if(mk.__m0==null)mk.__m0=[parseFloat(el.style.marginLeft)||0,parseFloat(el.style.marginTop)||0];const p=map.latLngToLayerPoint(mk.getLatLng());
-  const cands=mk.options.draggable?[[0,0]]:[[0,0],[-46,0],[46,0],[0,46],[0,-46]];let ok=cands[0];for(const c of cands){const x=p.x+c[0],y=p.y+c[1];if(pos.every(q=>Math.abs(q[0]-x)>42||Math.abs(q[1]-y)>42)){ok=c;break}}
+  const k=z<16?0.45:z<17?0.6:1;const cands=mk.options.draggable?[[0,0]]:[[0,0],[-46*k,0],[46*k,0],[0,46*k],[0,-46*k]];let ok=cands[0];for(const c of cands){const x=p.x+c[0],y=p.y+c[1];if(pos.every(q=>Math.abs(q[0]-x)>42*k||Math.abs(q[1]-y)>42*k)){ok=c;break}}
   pos.push([p.x+ok[0],p.y+ok[1]]);el.style.marginLeft=(mk.__m0[0]+ok[0])+"px";el.style.marginTop=(mk.__m0[1]+ok[1])+"px"})}
 function simbLegenda(L){const ks=[...new Set(simbolos(L).map(s=>s.k))];return ks.map(k=>`<span><svg viewBox="0 0 24 24" width="16" height="16" style="width:16px;height:16px;vertical-align:-3px;margin-right:4px;display:inline-block">${SIMB_BG}${SIMB[k].s}</svg>${esc(SIMB[k].n)}</span>`).join("")}
 /* ---------- Render ---------- */
