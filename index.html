@@ -1812,7 +1812,9 @@ function aplicarJuntas(L){L.juntInfo=[];if(!JUNT.length)return;const toca=(a,b,e
     else if(J.como==="infra"){let add=0;lots.forEach(l=>{if(l.kind==="infra")return;tira(l);l.kind="infra";l.uso=J.uso;l.junta=J.id;add+=lotArea(l)});add+=sobA;cells.forEach(r=>r.uso=J.uso);
       L.infraJ=(L.infraJ||0)+add;L.infraExtra=(L.infraExtra||[]).concat(cells);L.infraJUsos=(L.infraJUsos||[]).concat([J.uso||"Infraestrutura"]);L.remA=Math.max(0,L.remA-sobA);info.ok=true;info.A=add;info.uso=J.uso;
       const pcs=lots.map(l=>({x:l.x,y:l.y,w:l.w,h:l.h})).concat(cells);info.acesso=L.streets.some(c=>pcs.some(r=>r.x<=c.x+c.w+1&&c.x<=r.x+r.w+1&&r.y<=c.y+c.h+1&&c.y<=r.y+r.h+1));
-      let sx=0,sy=0,sa=0;pcs.forEach(r=>{const a=r.w*r.h;sx+=(r.x+r.w/2)*a;sy+=(r.y+r.h/2)*a;sa+=a});info.c=sa?[sx/sa,sy/sa]:null}
+      let sx=0,sy=0,sa=0;pcs.forEach(r=>{const a=r.w*r.h;sx+=(r.x+r.w/2)*a;sy+=(r.y+r.h/2)*a;sa+=a});info.c=sa?[sx/sa,sy/sa]:null;
+      /* área da esquina: o símbolo fica na ponta da esquina, não no meio da tira */
+      const V=J.esq!=null&&L.P[J.esq];if(V&&pcs.length){const dc=r=>Math.hypot(r.x+r.w/2-V[0],r.y+r.h/2-V[1]);let m=pcs[0];pcs.forEach(r=>{if(dc(r)<dc(m))m=r});const mx=m.x+m.w/2,my=m.y+m.h/2;let ax=0,ay=0,aa=0;pcs.forEach(r=>{const cx=r.x+r.w/2,cy=r.y+r.h/2;if(Math.hypot(cx-mx,cy-my)<=30){const q=r.w*r.h;ax+=cx*q;ay+=cy*q;aa+=q}});if(aa)info.c=[ax/aa,ay/aa]}}
     else{const kind=J.como==="inst"?"inst":"verde";let add=0;lots.forEach(l=>{if(l.kind===kind)return;tira(l);l.kind=kind;l.junta=J.id;add+=lotArea(l)});add+=sobA;
       if(kind==="inst"){L.instA+=add;L.instExtra=(L.instExtra||[]).concat(cells);L.instJExtra=(L.instJExtra||[]).concat(cells);if(L.instGrupos&&L.instGrupos.length){const g=L.instGrupos.reduce((m,x)=>x.A>m.A?x:m);g.A+=add}else{const B=bb([].concat(...lots.map(lotPts),...cells.map(r=>[[r.x,r.y],[r.x+r.w,r.y+r.h]])));L.instGrupos=[{A:L.instA,c:[B.x+B.w/2,B.y+B.h/2],lots}]}}
       else{L.verdeA+=add;L.verdeJunt=(L.verdeJunt||0)+add;L.verdeExtra=(L.verdeExtra||[]).concat(cells)}
@@ -1918,6 +1920,7 @@ function juntaAoInst(L){const inst=L.lots.filter(l=>l.kind==="inst");if(!inst.le
   let SO=null;try{SO=sobrasRects(L)}catch(e){}let sobJ=0;const ext=[];
   if(SO&&SO.comps){const st=SO.st;let pend=SO.comps.slice();mudou=true;const gr=grupo.slice();
     while(mudou){mudou=false;pend=pend.filter(c=>{const hit=c.cells.some(([x,y])=>gr.some(g=>toca({x,y,w:st,h:st},g,st*0.6)));if(!hit)return true;
+      /* sobra grande (dá um lote ou mais) não engorda o lazer que já tem a área da lei */if(L.needI>0&&c.A>=v("minA")&&L.instA+lotJ+sobJ>=L.needI)return true;
       c.cells.forEach(([x,y])=>{const r={x,y,w:st,h:st};ext.push(r);gr.push(r)});sobJ+=c.A;mudou=true;return false})}}
   if(!nJ&&!sobJ&&!nEnc)return;
   L.instExtra=(L.instExtra||[]).concat(ext);L.instJunt={nLotes:nJ,nEnc,encA:encJ,lotA:lotJ-encJ,sobA:sobJ};L.instA+=lotJ+sobJ;L.remA=Math.max(0,L.remA-sobJ);
@@ -1934,7 +1937,7 @@ function aparaInst(L){if(!(L.needI>0)||!(L.instA>L.needI))return;const minA=v("m
     if(!borda.length)break;const l=borda[0];const a=lotArea(l);l.kind="lot";l.devolvido=true;l.abaixo=false;L.instA-=a;dev+=a;nDev++;
     if(L.instGrupos&&L.instGrupos.length){const g=L.instGrupos.reduce((m,x)=>x.A>m.A?x:m);g.A-=a}}
   if(nDev){L.instDev={n:nDev,A:dev};const real=L.lots.filter(l=>l.kind==="lot");L.nLots=real.length;L.lotA=real.reduce((a,l)=>a+lotArea(l),0)}}
-window.__sobras=sobrasRects;window.__dbgN=()=>({nomes:LADOS.edges.map((_,i)=>nomeLado(i)),J:JUNT,gP:gleba.ll.map(q=>toXY(gleba.origin,q).map(Math.round))});
+window.__sobras=sobrasRects;window.toXY=toXY;window.__g=()=>gleba;window.__dbgN=()=>({nomes:LADOS.edges.map((_,i)=>nomeLado(i)),J:JUNT,gP:gleba.ll.map(q=>toXY(gleba.origin,q).map(Math.round))});
 /* área fora do loteamento: medidas (lados de um quadrilátero) e se é a área de uma construção existente */
 function exclInfo(Q,i,nTot){const nC=(gleba&&modo==="kml"?(gleba.construcoes||[]).filter(c=>c.acao==="fora").length:0);const cons=i>=nTot-nC;const A=Math.abs(areaPoly(Q));let dim="";
   if(Q.length===4){const l=k=>Math.hypot(Q[(k+1)%4][0]-Q[k][0],Q[(k+1)%4][1]-Q[k][1]);dim=`${fmt((l(0)+l(2))/2,1)} × ${fmt((l(1)+l(3))/2,1)} m`}
@@ -2230,16 +2233,18 @@ function jTodasSobras(dividir){if(!LAST)return;const t=$("toast");let nJ=0,nDiv=
 /* esquina entre duas estradas/rodovias (pelos nomes dos lados): a maior sobra junto dela vira área de poço e reservatório */
 function jEsquinaSobra(L){const P=L.P,n=P.length;if(!n)return null;const rua=s=>/rodovia|estrada|\b(ms|br|sp|pr|go|mt|mg|ba|rs|sc)[- ]?\d|\brua\b|avenida|\bav\.|acesso/i.test(s||"")&&!/ferro|ferrovia|f[eé]rrea/i.test(s||"");
   const nm=i=>{try{return nomeLado(i)||""}catch(e){return""}};const cant=[];for(let i=0;i<n;i++){const a=nm((i-1+n)%n),b=nm(i);if(rua(a)&&rua(b)&&a.trim().toLowerCase()!==b.trim().toLowerCase())cant.push(i)}
-  if(!cant.length)return null;let best=null;jSobras(L).forEach(c=>{if(c.A<50)return;const st=c.st||Math.sqrt(c.A/c.cells.length);cant.forEach(i=>{const v=P[i];let d=Infinity;c.cells.forEach(([x,y])=>{d=Math.min(d,Math.hypot(x+st/2-v[0],y+st/2-v[1]))});if(d<=45&&(!best||c.A>best.c.A))best={c,i}})});return best}
+  jEsquinaSobra.cant=cant;if(!cant.length)return null;let best=null;jSobras(L).forEach(c=>{if(c.A<50)return;const st=c.st||Math.sqrt(c.A/c.cells.length);cant.forEach(i=>{const v=P[i];let d=Infinity;c.cells.forEach(([x,y])=>{d=Math.min(d,Math.hypot(x+st/2-v[0],y+st/2-v[1]))});if(d<=45&&(!best||c.A>best.c.A))best={c,i}})});return best}
 $("jEsquina").addEventListener("click",()=>{const t=$("toast");if(!LAST)return;let msg="";
+  const okI=new Set((LAST.juntInfo||[]).filter(x=>x.ok&&x.como==="infra").map(x=>x.id));JUNT=JUNT.filter(j=>j.como!=="infra"||okI.has(j.id));
+  jEsquinaSobra(LAST);const cant=jEsquinaSobra.cant||[];let fixou=false;JUNT.forEach(j=>{if(j.como!=="infra"||j.esq!=null)return;const x=(LAST.juntInfo||[]).find(i=>i.id===j.id);if(!x||!x.c)return;let bi=null,bd=80;cant.forEach(i=>{const V=LAST.P[i];const d=Math.hypot(x.c[0]-V[0],x.c[1]-V[1]);if(d<bd){bd=d;bi=i}});if(bi!=null){j.esq=bi;fixou=true}});if(fixou){saveState();render()}
   if(JUNT.some(j=>j.como==="infra"))msg="A área de infraestrutura já está marcada. ";
-  else{const e=jEsquinaSobra(LAST);if(e){const uso=$("infUso").value==="outro"?infUso():"Poço artesiano e reservatório";JUNT.push({id:Date.now(),membros:[sobKey(e.c)],como:"infra",uso});saveState();render();try{infList()}catch(_){}msg=`A sobra da esquina (${fmt(e.c.A)} m²) virou "${uso}". `}
+  else{const e=jEsquinaSobra(LAST);if(e){const uso=$("infUso").value==="outro"?infUso():"Poço artesiano e reservatório";JUNT.push({id:Date.now(),membros:[sobKey(e.c)],como:"infra",uso,esq:e.i});saveState();render();try{infList()}catch(_){}msg=`A sobra da esquina (${fmt(e.c.A)} m²) virou "${uso}". `}
     else msg="Não achei sobra na esquina entre duas estradas (confira os nomes dos lados). "}
   if(t)t.textContent=msg+"Juntando as sobras… pode levar alguns segundos";setTimeout(()=>{jTodasSobras(true);if(t)t.textContent=msg+t.textContent},30)});
 /* um clique: lote com a área pedida (mesma profundidade e mesmas ruas) + poço na esquina + juntar e dividir sobras */
 function ajustaLoteM2(A){const t=$("toast");A=+A;const pr=v("pr");if(!(A>0)||!(pr>0)||!LAST){if(t)t.textContent="Digite a área do lote em m².";return}
   const fr=Math.round(A/pr*10)/10;if(fr<v("minF")){if(t)t.textContent=`Com ${fmt(pr)} m de profundidade, ${fmt(A)} m² dá testada de ${fmt(fr)} m, abaixo do mínimo da lei (${fmt(v("minF"))} m).`;return}
-  $("fr").value=fr;$("loteM2").value=A;JUNT=JUNT.filter(j=>!j.auto);JSEL.clear();JAUTO=null;saveState();render();
+  $("fr").value=fr;$("loteM2").value=A;JUNT=JUNT.filter(j=>j.como==="infra");JSEL.clear();JAUTO=null;saveState();render();
   if(t)t.textContent=`Lotes de ${fmt(fr)} × ${fmt(pr)} m (${fmt(fr*pr)} m²). Juntando as sobras…`;setTimeout(()=>$("jEsquina").click(),60)}
 $("loteM2Ap").addEventListener("click",()=>ajustaLoteM2($("loteM2").value));
 try{const q=new URLSearchParams(location.search).get("lote");if(q&&+q>0){let n=0;const go=()=>{if(LAST&&gleba){history.replaceState(null,"",location.pathname+location.hash);ajustaLoteM2(+q)}else if(n++<60)setTimeout(go,500)};setTimeout(go,1500)}}catch(e){}
