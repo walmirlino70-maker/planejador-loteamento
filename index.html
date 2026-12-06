@@ -661,6 +661,7 @@ function fxAjUI(){const box=document.getElementById("fxAjBox");if(!box)return;co
       <label>girar <input type="number" step="0.5" style="width:4.5em" data-fxajr="${esc(g.k)}" value="${a.r||0}"> °</label>
       <button type="button" class="btn" data-fxajed="1">${FXAJ_ED?"Esconder as alças do mapa":"Ajustar arrastando no mapa"}</button><button type="button" class="btn${a.d||a.r?" primary":""}" data-fxajz="${esc(g.k)}">Voltar ao mapa de ruas</button></div><div class="hint" data-fxajtxt="${esc(g.k)}" style="margin:0 0 6px">${txt(g)}</div>`}).join("")+
     `<span class="hint">+ desloca o eixo para o lado da gleba, − para longe.</span>`}
+window.__jdbg=()=>{const L=LAST;return(__sobras(L).comps||[]).map(c=>{const k=sobKey(c);const v=jVizinho(L,k);return{A:Math.round(c.A),k,cells:c.cells.length,v:v?{k:v.k,sh:Math.round(v.sh),okF:v.okF,dep:Math.round(v.dep)}:null}})};
 window.__fxAj={get:()=>gleba&&gleba.fxAj,dist:g=>fxAjDist(g),grupos:()=>gleba&&gleba.osm&&gleba.osm.grupos};
 function faixasAtivas(){const out=[];if(!gleba)return out;const push=f=>{const l=larguraFaixa(f);if(l.w>0)out.push(Object.assign({ll:f.ll,tipo:f.tipo,nome:f.nome||""},l))};
   (gleba.faixasKml||[]).forEach(push);
@@ -2155,15 +2156,18 @@ function contornoPartes(parts){const E=[];parts.forEach(Q=>{for(let i=0;i<Q.leng
     seg.forEach(([u,w])=>out.push([[a[0]+ux*u,a[1]+uy*u],[a[0]+ux*w,a[1]+uy*w]]))});return out}
 function jBB(Q){let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;Q.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});return{x:x0,y:y0,w:x1-x0,h:y1-y0}}
 function jSobras(L){if(JMODE&&JSOB.length)return JSOB;try{return sobrasRects(L).comps||[]}catch(e){return[]}}
-function jPeca(L,k){if(!L||!k||k==="V")return null;if(k[0]==="S"){const c=jSobras(L).find(c=>sobKey(c)===k);if(!c)return null;const st=c.st||Math.sqrt(c.A/c.cells.length);return{rects:c.cells.map(([x,y])=>({x,y,w:st,h:st})),A:c.A,sob:true}}
+function jPeca(L,k){if(!L||!k||k==="V")return null;if(k[0]==="S"){const c=jSobras(L).find(c=>sobKey(c)===k);if(!c)return null;const st=c.st||Math.sqrt(c.A/c.cells.length);return{rects:c.cells.map(([x,y])=>({x,y,w:st,h:st})),A:c.A,sob:true,st}}
   const l=L.lots.find(o=>chaveLote(o)===k);if(!l)return null;return{rects:[jBB(lotPts(l))],A:lotArea(l),lot:l}}
 function jBranca(L,k){if(!k||k==="V")return false;if(k[0]==="S")return true;const l=L.lots.find(o=>chaveLote(o)===k);return!!(l&&l.kind==="lot"&&l.abaixo)}
 /* vizinho: lote que encosta na peça pelo lado mais comprido, sem passar do fundo máximo; lote normal antes de lote branco */
 function jVizinho(L,k,sem){const P=jPeca(L,k);if(!P)return null;const fmax=v("fmax");let best=null;
-  L.lots.forEach(l=>{if(l.kind!=="lot")return;const kk=chaveLote(l);if(kk===k||(sem&&sem.has(kk)))return;const b=jBB(lotPts(l));let sh=0;
-    P.rects.forEach(r=>{const ox=Math.min(r.x+r.w,b.x+b.w)-Math.max(r.x,b.x),oy=Math.min(r.y+r.h,b.y+b.h)-Math.max(r.y,b.y);if(ox>0.3&&oy>-0.8&&oy<0.8)sh+=ox;else if(oy>0.3&&ox>-0.8&&ox<0.8)sh+=oy});
+  L.lots.forEach(l=>{if(l.kind!=="lot")return;const kk=chaveLote(l);if(kk===k||(sem&&sem.has(kk)))return;const b=jBB(lotPts(l));let sh=0,shX=0,shY=0;
+    P.rects.forEach(r=>{const ox=Math.min(r.x+r.w,b.x+b.w)-Math.max(r.x,b.x),oy=Math.min(r.y+r.h,b.y+b.h)-Math.max(r.y,b.y);const tl=P.st?Math.max(0.8,P.st*1.1):0.8;if(ox>0.3&&oy>-tl&&oy<tl){sh+=ox;shX+=ox}else if(oy>0.3&&ox>-tl&&ox<tl){sh+=oy;shY+=oy}});
     if(sh<1)return;const B=jBB([].concat(...P.rects.map(r=>[[r.x,r.y],[r.x+r.w,r.y+r.h]]),[[b.x,b.y],[b.x+b.w,b.y+b.h]]));const dep=l.lado?B.w:B.h;
-    /* forma regular: o retângulo que envolve a junção não pode ser muito maior que a soma das áreas (senão vira tira ou "L") */const reg=B.w*B.h<=(P.A+lotArea(l))*1.22;const okF=(!(fmax>0)||dep<=fmax+0.5)&&reg;
+    /* forma regular: o retângulo que envolve a junção não pode ser muito maior que a soma das áreas (senão vira tira ou "L") */let reg=B.w*B.h<=(P.A+lotArea(l))*1.22;
+    /* tira ou triângulo encostado ao longo de um lado do lote (entre o lote e a divisa): pode juntar se não passar das pontas desse lado */
+    if(!reg){const Pb=jBB([].concat(...P.rects.map(r=>[[r.x,r.y],[r.x+r.w,r.y+r.h]])));const sob=(a0,a1,c0,c1)=>Math.max(0,c0-a0)+Math.max(0,a1-c1);
+      if(shY>=shX&&shY>0)reg=sob(Pb.y,Pb.y+Pb.h,b.y,b.y+b.h)<=2&&shY>=0.6*Pb.h;else if(shX>0)reg=sob(Pb.x,Pb.x+Pb.w,b.x,b.x+b.w)<=2&&shX>=0.6*Pb.w}const okF=(!(fmax>0)||dep<=fmax+0.5)&&reg;
     const sc=(okF?1e6:0)+(l.abaixo?0:1e5)+sh;if(!best||sc>best.sc)best={l,k:kk,sh,okF,dep,sc}});return best}
 function jMedidas(l,lado){const f=lado?l.h:l.w,d=lado?l.w:l.h,A=lotArea(l);return{f,d,A,irr:!!(l.parts&&l.parts.length>1)||Math.abs(f*d-A)>A*0.04}}
 function jNMax(A,f){const minA=v("minA"),minF=v("minF");return Math.max(1,Math.floor(Math.min(minA>0?A/minA:99,minF>0?f/minF:99)+1e-6))}
@@ -2197,9 +2201,9 @@ function jTodasSobras(dividir){if(!LAST)return;const t=$("toast");let nJ=0,nDiv=
   if(dividir)JUNT.filter(j=>j.auto&&j.como==="lote"&&!j.div).forEach(J=>{const nl=LAST.lots.find(l=>l.junta===J.id&&l.kind==="lot");if(!nl)return;const m=jMedidas(nl,!!J.lado);const n=jNMax(m.A,m.f);if(n>=2){J.div={n};nDiv++;ids.push(J.id)}});
   if(nDiv)render();
   /* em rodadas: escolhe de uma vez um vizinho para cada peça branca (cada lote recebe uma peça por rodada) e desenha uma vez só */
-  let base=Date.now();for(let rd=0;rd<4;rd++){const L=LAST;const cand=[];L.lots.forEach(l=>{if(l.kind==="lot"&&l.abaixo){const k=chaveLote(l);if(!pulou.has(k))cand.push({k,A:lotArea(l)})}});
+  let base=Date.now();for(let rd=0;rd<8;rd++){const L=LAST;const cand=[];L.lots.forEach(l=>{if(l.kind==="lot"&&l.abaixo){const k=chaveLote(l);if(!pulou.has(k))cand.push({k,A:lotArea(l)})}});
     jSobras(L).forEach(c=>{const k=sobKey(c);if(!pulou.has(k)&&c.A>=1&&c.A<v("minA"))cand.push({k,A:c.A})});if(!cand.length)break;cand.sort((a,b)=>a.A-b.A);
-    const usados=new Set(),novos=[];for(const c of cand){if(usados.has(c.k))continue;const vz=jVizinho(L,c.k,usados);if(!vz||!vz.okF){pulou.add(c.k);continue}
+    const usados=new Set(),novos=[];for(const c of cand){if(usados.has(c.k))continue;const v0=jVizinho(L,c.k);if(!v0||!v0.okF){pulou.add(c.k);continue}if(usados.has(v0.k))continue;/* vizinho já usado nesta rodada: tenta na próxima */const vz=v0;
       usados.add(c.k);usados.add(vz.k);const id=base++;const J={id,membros:[c.k,vz.k],como:"lote",lado:!!vz.l.lado,auto:true};
       if(dividir){const P=jPeca(L,c.k),b=jBB(lotPts(vz.l));const B=jBB([].concat(...P.rects.map(r=>[[r.x,r.y],[r.x+r.w,r.y+r.h]]),[[b.x,b.y],[b.x+b.w,b.y+b.h]]));const n=jNMax(P.A+lotArea(vz.l),vz.l.lado?B.h:B.w);if(n>=2){J.div={n};nDiv++}}
       JUNT.push(J);novos.push({id,k:c.k,lado:!!vz.l.lado})}
