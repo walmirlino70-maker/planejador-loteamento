@@ -100,7 +100,7 @@ ol.steps li::marker{font-family:var(--mono);color:var(--accent)}
 .actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 footer{font-size:12px;color:var(--muted);max-width:95ch}
 .toast{font-size:12px;color:var(--ok)}
-@media print{body.imprimindo>*:not(#printBox){display:none!important}body.imprimindo{padding:0;background:#fff}#printBox{display:block!important;color:#000;font:12px var(--body)}#printBox *{-webkit-print-color-adjust:exact;print-color-adjust:exact}#printBox>svg{display:block;width:100%;height:300mm;max-height:none;page-break-inside:avoid}#printBox .stats{display:flex;gap:16px;border:0}#printBox .stat{padding:4px 0}#printBox .stat b{font-size:16px}#printBox .legend{color:#000}#printBox table{font-size:11px;page-break-inside:avoid}@page{size:A3 portrait;margin:12mm}}#printBox{display:none}
+@media print{body.imprimindo>*:not(#printBox){display:none!important}body.imprimindo{padding:0;background:#fff}#printBox{display:block!important;color:#000;font:12px var(--body)}#printBox *{-webkit-print-color-adjust:exact;print-color-adjust:exact}#printBox .legend{color:#000}}#printBox{display:none}body.medindo #printBox{display:block!important;position:absolute;left:-9999px;top:0}
 [hidden]{display:none!important}
 .err{font-size:12px;color:var(--bad);font-weight:600;min-height:0}
 .err:empty{display:none}
@@ -348,10 +348,23 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           <div class="tablewrap"><table id="faixasLotes"></table></div>
           <div class="actions" style="margin-top:8px"><button type="button" class="btn" id="btnCoresNormais">Cores normais</button><button type="button" class="btn" id="btnVerTodos" hidden>Ver todos os lotes</button><span class="hint" id="fxSelInfo"></span></div>
           <div class="actions" style="margin-top:14px">
-            <button type="button" class="btn primary" id="btnZip">Baixar projeto (.zip)</button><button type="button" class="btn" id="btnImprimir2">🖨 Imprimir planta / salvar PDF</button>
+            <button type="button" class="btn primary" id="btnZip">Baixar projeto (.zip)</button><button type="button" class="btn" id="btnImprimir2">🖨 Planta para a prefeitura (imprimir / PDF)</button>
             <button type="button" class="btn" id="btnCsv">Tabela de lotes (.csv)</button>
             <button type="button" class="btn" id="copy">Copiar resumo</button>
           </div>
+          <details id="carimboBox" style="margin-top:8px"><summary><b>Dados do carimbo da planta</b> (proprietário, responsável técnico, ART)</summary>
+            <p class="hint" style="margin:6px 0">Saem no carimbo da prancha impressa e ficam salvos no projeto. O que estiver em branco sai como campo para preencher à mão.</p>
+            <div class="row2">
+              <label>Proprietário / loteador<input type="text" data-carimbo="prop" maxlength="120"></label>
+              <label>CPF ou CNPJ<input type="text" data-carimbo="doc" maxlength="40"></label>
+              <label>Nome do empreendimento<input type="text" data-carimbo="emp" maxlength="120"></label>
+              <label>Matrícula nº<input type="text" data-carimbo="mat" maxlength="40"></label>
+              <label>Responsável técnico<input type="text" data-carimbo="rt" maxlength="120"></label>
+              <label>CREA / CAU nº<input type="text" data-carimbo="reg" maxlength="40"></label>
+              <label>ART / RRT nº<input type="text" data-carimbo="art" maxlength="40"></label>
+              <label>Tamanho do papel<select data-carimbo="papel"><option value="A3">A3 (impressora comum)</option><option value="A2">A2</option><option value="A1">A1 (gráfica / plotter)</option><option value="A0">A0</option></select></label>
+            </div>
+          </details>
           <h3 style="margin-top:18px">Quantos lotes cabem em cada metragem</h3>
           <p class="hint">Desenha o loteamento de novo com cada tamanho de lote (quadra com largura de 2 × o fundo, mesma rua principal, mesmas leis) e conta os lotes.</p>
           <div class="actions"><button type="button" class="btn" id="btnComparar">Comparar metragens</button></div>
@@ -2471,11 +2484,64 @@ $("faixasLotes").addEventListener("click",e=>{const b=e.target.closest("[data-co
   const c=e.target.closest("[data-corset]");if(c){const k=+c.dataset.corset;if(c.dataset.cor)CORF[k]=c.dataset.cor;else delete CORF[k];saveState();render();e.stopPropagation()}},true);
 document.addEventListener("click",e=>{if(!e.target.closest(".corPal,[data-corbtn]"))document.querySelectorAll("#faixasLotes .corPal").forEach(x=>x.hidden=true)});
 /* imprimir a planta (folha A3 com legenda e quadro de áreas; "Salvar como PDF" na janela de impressão) e salvar imagem */
-function imprimirPlanta(){if(!LAST)return;let box=$("printBox");if(box)box.remove();box=document.createElement("div");box.id="printBox";const nome=($("projNome").textContent||"").trim();const hoje=new Date().toLocaleDateString("pt-BR");
+function carimbo(){return(gleba&&gleba.carimbo)||{}}
+function imprimirPlanta(){if(!LAST)return;const L=LAST;let box=$("printBox");if(box)box.remove();box=document.createElement("div");box.id="printBox";
+  const C=carimbo(),pf=perfilAtual(),FT=pf.fontes||{};const hoje=new Date().toLocaleDateString("pt-BR");const papel=C.papel||"A3";
+  const PAP={A3:[420,297],A2:[594,420],A1:[841,594],A0:[1189,841]}[papel]||[420,297];const mg=10,colW=Math.min(150,Math.max(120,PAP[0]*0.3));
+  const fw=PAP[0]-2*mg-colW-6,fh=PAP[1]-2*mg-3;
+  /* escala: a maior escala padrão em que a planta cabe na folha */
+  const sv=$("svg");const vb=(sv.getAttribute("viewBox")||"0 0 1000 1000").split(/\s+/).map(Number);const VW=vb[2],VH=vb[3];
+  const ESC=[250,500,750,1000,1250,1500,2000,2500,3000,4000,5000,7500,10000,15000,20000,25000];const N=ESC.find(n=>VW*1000/n<=fw-6&&VH*1000/n<=fh-6)||25000;const k=N/1000;/* metros por mm de papel */
+  const span=Math.max(L.maxU-L.minU,L.maxV-L.bminY,50),pad=span*0.04;const X=u=>u-L.minU+pad,Y=v2=>L.maxV-v2+pad;
+  /* numeração de quadras e lotes, vértices */
+  let ov="";const fz=k*1.5,fq=k*2.4;const qs=new Map();
+  L.lots.filter(l=>l.kind==="lot").forEach(l=>{if(l.lote!=null)ov+=`<text x="${X(l.x+l.w/2).toFixed(2)}" y="${Y(l.y+l.h*0.82).toFixed(2)}" font-size="${fz.toFixed(2)}" text-anchor="middle" font-weight="700" fill="#000">${l.lote}</text>`;
+    if(l.quadra!=null){const q=qs.get(l.quadra)||{x0:1e9,x1:-1e9,y0:1e9,y1:-1e9};q.x0=Math.min(q.x0,l.x);q.x1=Math.max(q.x1,l.x+l.w);q.y0=Math.min(q.y0,l.y);q.y1=Math.max(q.y1,l.y+l.h);qs.set(l.quadra,q)}});
+  qs.forEach((q,n)=>{const cx=X((q.x0+q.x1)/2),cy=Y((q.y0+q.y1)/2);const t=`QUADRA ${n}`;const w=t.length*fq*0.62;ov+=`<rect x="${(cx-w/2).toFixed(2)}" y="${(cy-fq*0.85).toFixed(2)}" width="${w.toFixed(2)}" height="${(fq*1.2).toFixed(2)}" fill="#fff" stroke="#000" stroke-width="${(k*0.2).toFixed(2)}" rx="${(k*0.6).toFixed(2)}"/><text x="${cx.toFixed(2)}" y="${cy.toFixed(2)}" font-size="${fq.toFixed(2)}" text-anchor="middle" font-weight="700" fill="#000">${t}</text>`});
+  const o=gleba&&gleba.origin,ll=(modo==="kml"&&gleba&&gleba.ll)||null;const V=[];
+  if(ll&&o){ll.forEach((p,i)=>{const q=layFwd(L,toXY(o,p));const u=utm(p[0],p[1]);V.push({i,u,q});ov+=`<circle cx="${X(q[0]).toFixed(2)}" cy="${Y(q[1]).toFixed(2)}" r="${(k*0.7).toFixed(2)}" fill="#b3261e"/><text x="${(X(q[0])+k*1.2).toFixed(2)}" y="${(Y(q[1])-k*1).toFixed(2)}" font-size="${(k*2).toFixed(2)}" font-weight="700" fill="#b3261e" stroke="#fff" stroke-width="${(k*0.5).toFixed(2)}" paint-order="stroke">V${i+1}</text>`})}
+  let svgTxt=sv.outerHTML.replace('id="svg"','').replace(/id="([^"]+)"/g,'id="$1-pr"').replace(/url\(#([^)]+)\)/g,'url(#$1-pr)').replace(/href="#([^"]+)"/g,'href="#$1-pr"');
+  svgTxt=svgTxt.replace(/<svg([^>]*)>/,(m0,a)=>`<svg${a.replace(/\s(width|height|style)="[^"]*"/g,"")} width="${(VW/k).toFixed(1)}mm" height="${(VH/k).toFixed(1)}mm">`).replace(/<\/svg>\s*$/,ov+"</svg>");
+  /* confrontações e coordenadas */
+  let conf="",coord="";const fz2=V.length&&V[0].u.zone;
+  if(V.length){const n=V.length;V.forEach((a,i)=>{const b=V[(i+1)%n];const dE=b.u.x-a.u.x,dN=b.u.y-a.u.y;const d=Math.hypot(dE,dN);const az=(Math.atan2(dE,dN)*180/Math.PI+360)%360;const g=Math.floor(az),mi=Math.floor((az-g)*60),se=Math.round(((az-g)*60-mi)*60);
+      let nm="";try{nm=nomeLado(i)||""}catch(e){}conf+=`<tr><td>V${i+1}</td><td class="n">${fmt(a.u.x,2)}</td><td class="n">${fmt(a.u.y,2)}</td><td>V${i+1}–V${(i+1)%n+1}</td><td class="n">${fmt(d,2)}</td><td class="n">${g}°${String(mi).padStart(2,"0")}'${String(se%60).padStart(2,"0")}"</td><td>${esc(nm)||"—"}</td></tr>`})}
+  /* exigências da lei */
+  const lots=L.lots.filter(l=>l.kind==="lot"),base=L.baseA||1;const minAp=lots.length?Math.min(...lots.map(lotArea)):0;const frs=lots.map(l=>l.irr?(l.front||l.w):l.lado?l.h:l.w);const minFp=frs.length?Math.min(...frs):0;const nAb=lots.filter(l=>l.abaixo).length;
+  const via=v("pista")+2*v("calc");const pV=100*(L.verdeA||0)/base,pI=100*(L.instA||0)/base;
+  const ok=b=>b?'<b style="color:#2E7D4F">atende</b>':'<b style="color:#B23A2E">não atende</b>';
+  const ex=[["Área mínima do lote",fmt(v("minA"))+" m²",fmt(minAp,1)+" m²"+(nAb?` (${nAb} abaixo)`:""),!nAb&&minAp>=v("minA")-0.5,FT.minA],["Testada mínima",fmt(v("minF"),1)+" m",fmt(minFp,1)+" m",nAb===0||minFp>=v("minF")-0.01,FT.minF],["Largura da via (muro a muro)",v("rua")?fmt(v("rua"),1)+" m":"—",fmt(via,1)+" m",!(v("rua")>0)||via>=v("rua")-0.01,FT.rua],["Área verde",fmt(v("pv"),1)+"%",fmt(pV,1)+"%",pV>=v("pv")-0.05,FT.pv],[(pf.piNome||"Institucional"),fmt(v("pi"),1)+"%",fmt(pI,1)+"%",pI>=v("pi")-0.05,FT.pi]];
+  const exT=ex.map(r=>`<tr><td>${esc(r[0])}${r[4]?`<br><span class="pz">${esc(r[4])}</span>`:""}</td><td class="n">${r[1]}</td><td class="n">${r[2]}</td><td>${ok(r[3])}</td></tr>`).join("");
+  /* seção-tipo da via */
+  const ca=v("calc"),pi2=v("pista"),tot=pi2+2*ca;const sw=colW-8,sc=sw/Math.max(tot,1);const sec=`<svg width="${sw}mm" height="22mm" viewBox="0 0 ${sw} 22"><rect x="0" y="9" width="${(ca*sc).toFixed(2)}" height="3" fill="#cfcfcf" stroke="#000" stroke-width=".2"/><rect x="${(ca*sc).toFixed(2)}" y="10" width="${(pi2*sc).toFixed(2)}" height="2" fill="#888" stroke="#000" stroke-width=".2"/><rect x="${((ca+pi2)*sc).toFixed(2)}" y="9" width="${(ca*sc).toFixed(2)}" height="3" fill="#cfcfcf" stroke="#000" stroke-width=".2"/>
+    <line x1="${(sw/2).toFixed(2)}" y1="10" x2="${(sw/2).toFixed(2)}" y2="12" stroke="#fff" stroke-width=".4" stroke-dasharray="1 1"/>
+    <g font-size="2.6" text-anchor="middle" font-family="Arial"><text x="${(ca*sc/2).toFixed(2)}" y="7">calçada ${fmt(ca,1)} m</text><text x="${((ca+pi2/2)*sc).toFixed(2)}" y="7">pista ${fmt(pi2,1)} m</text><text x="${((ca*1.5+pi2)*sc).toFixed(2)}" y="7">calçada ${fmt(ca,1)} m</text><text x="${(sw/2).toFixed(2)}" y="18">largura total ${fmt(tot,1)} m (muro a muro)</text></g></svg>`;
   const leg=document.querySelector("#svg").closest(".panel").querySelector(".legend");
-  box.innerHTML=`<h1 style="font:700 20px var(--display);margin:0 0 4px">Planta do loteamento${nome&&nome!=="Sem nome"?" · "+esc(nome):""}</h1><p style="margin:0 0 8px">${esc(perfilAtual().nome||"")} · ${hoje} · estudo preliminar, sem valor de projeto oficial</p><div class="stats">${$("stats").innerHTML}</div>${$("svg").outerHTML.replace('id="svg"','').replace(/id="([^"]+)"/g,'id="$1-pr"').replace(/url\(#([^)]+)\)/g,'url(#$1-pr)').replace(/href="#([^"]+)"/g,'href="#$1-pr"')}${leg?leg.outerHTML:""}<h2 style="font:600 15px var(--display);margin:10px 0 4px;page-break-before:always">Quadro de áreas</h2><table>${$("areas").innerHTML}</table>`;
+  const mun=(gleba&&gleba.municipio)||(MAT&&MAT.j&&MAT.j.municipio)||"";const matN=C.mat||(MAT&&MAT.j&&MAT.j.matricula)||"";
+  const cell=(t,vv,w)=>`<td${w?` style="width:${w}"`:""}><span class="pz">${t}</span><br><b>${vv?esc(vv):"&nbsp;"}</b></td>`;
+  const st=`<style>@page{size:${PAP[0]}mm ${PAP[1]}mm;margin:${mg}mm}#printBox{--bg:#F3F5F4;--panel:#FFFFFF;--fg:#1B2523;--muted:#5D6B68;--line:#D5DCDA;--accent:#0F5C55;--accent-soft:#DCEBE8;--on-accent:#FFFFFF;--lot:#E8DCC2;--lot2:#DDCDAA;--lotline:#9C8A64;--road:#B5BCBD;--road-ext:#8E9798;--muro:#7A3B12;--infra:#4FB3BF;--green:#8DBE86;--inst:#7D8FD0;--app:#4F8F6A;--water:#3C7FB8;--rem:#F2C6C0;--lotadj:#F0C98A;--faixa:#D9A25F;--excl:#A3A8AD;--ok:#2E7D4F;--ok-bg:#DFF1E5;--warn:#9A6400;--warn-bg:#FBEFD6;--bad:#B23A2E;--bad-bg:#F8E0DC;--todo:#4A5A8C;--todo-bg:#E3E8F6;color-scheme:light}#printBox .fl{display:flex;page-break-inside:avoid;break-inside:avoid;overflow:hidden;gap:6mm;width:${PAP[0]-2*mg}mm;height:${fh}mm;box-sizing:border-box}#printBox .pl{border:.5mm solid #000;width:${fw}mm;height:${fh}mm;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden}#printBox .pl svg{display:block;max-height:none}#printBox .cl{width:${colW}mm;height:${fh}mm;display:flex;flex-direction:column;gap:2mm;font:7.5pt Arial,sans-serif;overflow:hidden}#printBox h3{font:700 8pt Arial;margin:1mm 0 .5mm;color:#000;text-transform:uppercase;letter-spacing:0}#printBox table{width:100%;border-collapse:collapse;font-size:6pt;font-family:Arial,sans-serif}#printBox td,#printBox th{border:.2mm solid #000;padding:.2mm .8mm;vertical-align:top;font-size:6pt;font-family:Arial,sans-serif;color:#000;line-height:1.2}#printBox .pz{font-size:5.5pt;color:#333}#printBox .legend{font-size:6pt;gap:1mm 3mm}#printBox .legend i{width:3mm;height:2.2mm}#printBox .carimbo td{font-size:7pt}#printBox .ttl{font:700 11pt Arial;text-align:center}</style>`;
+  box.innerHTML=st+`<div class="fl"><div class="pl">${svgTxt}</div><div class="cl">
+    <div><h3>Quadro de áreas</h3><table>${$("areas").innerHTML}</table></div>
+    <div><h3>Exigências da lei (${esc(pf.nome||"")})</h3><table><tr><th>Item</th><th>Lei</th><th>Projeto</th><th></th></tr>${exT}</table></div>
+    <div><h3>Seção-tipo das vias</h3>${sec}</div>
+    ${conf?`<div><h3>Vértices e confrontações · SIRGAS 2000 · UTM fuso ${fz2} S</h3><table><tr><th>Vért.</th><th>E (m)</th><th>N (m)</th><th>Lado</th><th>Dist. (m)</th><th>Azimute</th><th>Confrontante</th></tr>${conf}</table></div>`:""}
+    <div><h3>Legenda</h3>${leg?leg.outerHTML:""}</div>
+    <div style="margin-top:auto"><table class="carimbo">
+      <tr><td colspan="2" class="ttl">PLANTA DE LOTEAMENTO · ESTUDO PRELIMINAR</td></tr>
+      <tr>${cell("Empreendimento",C.emp||(gleba&&gleba.nome)||"")}${cell("Município",mun)}</tr>
+      <tr>${cell("Proprietário / loteador",C.prop)}${cell("CPF / CNPJ",C.doc)}</tr>
+      <tr>${cell("Matrícula nº",matN)}${cell("Área da gleba",fmt(base,2)+" m² ("+fmt(base/1e4,4)+" ha)")}</tr>
+      <tr>${cell("Responsável técnico",C.rt)}${cell("CREA / CAU nº",C.reg)}</tr>
+      <tr>${cell("ART / RRT nº",C.art)}${cell("Escala",`1:${fmt(N)} (em papel ${papel})`)}</tr>
+      <tr>${cell("Data",hoje)}${cell("Folha","01/01")}</tr>
+      <tr><td colspan="2" style="height:12mm"><span class="pz">Assinaturas: proprietário e responsável técnico</span></td></tr>
+      <tr><td colspan="2"><span class="pz">Lei 6.766/79, arts. 6º e 9º: este estudo serve para consulta prévia e pedido de diretrizes. O projeto para aprovação precisa de levantamento planialtimétrico com curvas de nível, memorial descritivo, cronograma de obras e ART/RRT. Medidas da planta em metros.</span></td></tr></table></div>
+  </div></div>`;
   document.body.appendChild(box);document.body.classList.add("imprimindo");const fim=()=>{document.body.classList.remove("imprimindo");box.remove();window.removeEventListener("afterprint",fim)};window.addEventListener("afterprint",fim);
-  setTimeout(()=>{try{window.print()}catch(e){fim()}},50)}
+  /* a coluna da direita cabe na folha: diminui o conteúdo se precisar */const cl=box.querySelector(".cl");document.body.classList.add("medindo");const H=cl.clientHeight;let z=1;for(let t=0;t<12&&cl.scrollHeight>H+1;t++){z*=Math.max(0.6,H/cl.scrollHeight);cl.style.zoom=z;cl.style.height=(H/z)+"px"}document.body.classList.remove("medindo");
+  setTimeout(()=>{try{window.print()}catch(e){fim()}},80)}
+(function(){const bx=$("carimboBox");if(!bx)return;const fill=()=>{const C=carimbo();bx.querySelectorAll("[data-carimbo]").forEach(el=>{const k=el.dataset.carimbo;el.value=C[k]||(k==="papel"?"A3":"")})};bx.addEventListener("toggle",fill);
+  bx.addEventListener("input",e=>{const k=e.target.dataset.carimbo;if(!k||!gleba)return;gleba.carimbo=Object.assign({},gleba.carimbo,{[k]:e.target.value});saveState()});bx.addEventListener("change",e=>{const k=e.target.dataset.carimbo;if(!k||!gleba)return;gleba.carimbo=Object.assign({},gleba.carimbo,{[k]:e.target.value});saveState()})})();
 function salvarPng(){const sv=$("svg");if(!sv)return;const cs=getComputedStyle(document.documentElement);const vars=["--bg","--panel","--fg","--muted","--line","--accent","--lot","--lot2","--lotline","--road","--road-ext","--muro","--infra","--green","--inst","--app","--water","--rem","--lotadj","--faixa","--excl"];
   const c=sv.cloneNode(true);const vb=(sv.getAttribute("viewBox")||"0 0 1000 1000").split(/\s+/).map(Number);const W=3000,H=Math.round(W*vb[3]/vb[2]);c.setAttribute("width",W);c.setAttribute("height",H);c.setAttribute("xmlns","http://www.w3.org/2000/svg");
   const st=document.createElementNS("http://www.w3.org/2000/svg","style");st.textContent=":root,svg{"+vars.map(k=>k+":"+cs.getPropertyValue(k).trim()).join(";")+";font-family:'IBM Plex Sans',Arial,sans-serif}";c.insertBefore(st,c.firstChild);
