@@ -2054,7 +2054,10 @@ function juntaAoInst(L){const inst=L.lots.filter(l=>l.kind==="inst");if(!inst.le
 /* lazer acima do pedido na lei: devolve como lote os lotes inteiros da borda do lazer, que dão para a rua, até ficar o mais perto possível do pedido (sem ficar abaixo) */
 function aparaInst(L){if(!(L.needI>0)||!(L.instA>L.needI))return;const minA=v("minA"),minF=v("minF");const toca=(a,b,e)=>a.x<=b.x+b.w+e&&b.x<=a.x+a.w+e&&a.y<=b.y+b.h+e&&b.y<=a.y+a.h+e;
   let dev=0,nDev=0;for(let it=0;it<60;it++){const inst=L.lots.filter(l=>l.kind==="inst");const sobra=L.instA-L.needI;
-    const cand=inst.filter(l=>(!l.juntado||(l.encaixado&&!l.abaixo))&&!l.poly&&!l.parts&&lotArea(l)>=minA-0.5&&Math.min(l.w,l.h)>=minF-0.01&&lotArea(l)<=sobra+0.5&&L.streets.some(c=>toca(l,c,0.3)));
+    /* lados do lote encostados no lazer: o lote devolvido só pode encostar no lazer por 1 lado (senão fica "dentro" da praça) */
+    const ladosLz=l=>{const e=0.3,ls=new Set();inst.forEach(g=>{if(g===l)return;const ox=Math.min(l.x+l.w,g.x+g.w)-Math.max(l.x,g.x),oy=Math.min(l.y+l.h,g.y+g.h)-Math.max(l.y,g.y);
+      if(oy>0.5){if(Math.abs(g.x+g.w-l.x)<e)ls.add("e");if(Math.abs(l.x+l.w-g.x)<e)ls.add("d")}if(ox>0.5){if(Math.abs(g.y+g.h-l.y)<e)ls.add("b");if(Math.abs(l.y+l.h-g.y)<e)ls.add("c")}});return ls.size};
+    const cand=inst.filter(l=>!l.juntado&&ladosLz(l)<=1&&!l.poly&&!l.parts&&lotArea(l)>=minA-0.5&&Math.min(l.w,l.h)>=minF-0.01&&lotArea(l)<=sobra+0.5&&L.streets.some(c=>toca(l,c,0.3)));
     /* só a borda: tirar o lote não pode partir o lazer em dois (continua uma área só) */
     const viz=(a,b)=>{const ox=Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x),oy=Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);return(ox>0.5&&oy>-0.3)||(oy>0.5&&ox>-0.3)};
     const liga=sem=>{const R=inst.filter(g=>g!==sem);if(R.length<2)return true;const vis=new Set([0]);const q=[0];while(q.length){const i=q.pop();R.forEach((g,j)=>{if(!vis.has(j)&&viz(R[i],g)){vis.add(j);q.push(j)}})}return vis.size===R.length};
