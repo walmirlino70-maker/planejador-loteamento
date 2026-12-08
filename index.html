@@ -41,7 +41,7 @@ form.panel{display:flex;flex-direction:column;gap:20px}
 fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:10px;min-width:0}
 legend{font-family:var(--display);font-weight:600;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
 legend b{color:var(--accent);font-family:var(--mono);margin-right:6px}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}@media (max-width:700px){.row3{grid-template-columns:1fr 1fr}}
 label{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--muted);min-width:0}
 label.check{flex-direction:row;align-items:flex-start;gap:8px;color:var(--fg)}
 input[type=number],select,textarea{font:500 15px var(--mono);color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:5px;padding:7px 9px;width:100%;font-variant-numeric:tabular-nums;min-width:0}
@@ -444,6 +444,43 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
       <li><b>Área fora do loteamento (casa, sede).</b> Fica como área remanescente da matrícula e não entra no cálculo das áreas públicas. A prefeitura e o cartório podem pedir que ela seja desmembrada antes ou que apareça na planta como "área remanescente". <span class="law">Lei 6.766/79, arts. 9º e 18</span></li>
     </ul>
   </section>
+  <section class="panel" id="drenPanel" aria-labelledby="hDren" style="margin-top:20px">
+    <h2 id="hDren"><b class="num">18</b>Drenagem e água por gravidade</h2>
+    <p class="hint" style="margin-bottom:10px">A altitude vem do satélite (SRTM 30 m, erro de 2 a 3 m). Com ruas de pavimento primário (cascalho), a água da chuva desce pelas valetas ao lado das ruas até a área verde, sem galeria de tubos. O poço e o reservatório no ponto alto abastecem os lotes por gravidade. Quando tiver a topografia, digite as cotas: os campos vazios usam o satélite.</p>
+    <div class="actions" style="margin-bottom:10px"><button type="button" class="btn" id="drenBuscar">Buscar altitude por satélite</button><span class="hint" id="drenMsg"></span></div>
+    <div class="row3" id="drenCotas">
+      <label>Cota da entrada (m)<input type="number" step="0.1" data-d="ent" placeholder="satélite"></label>
+      <label>Cota do fundo, área verde (m)<input type="number" step="0.1" data-d="fun" placeholder="satélite"></label>
+      <label>Cota do reservatório (m)<input type="number" step="0.1" data-d="res" placeholder="satélite"></label>
+    </div>
+    <details style="margin:10px 0"><summary>Parâmetros e preços (editáveis)</summary>
+      <div class="row3" style="margin-top:8px">
+        <label>Escoamento antes (pasto)<input type="number" step="0.01" data-d="cAnt"></label>
+        <label>Escoamento depois (casas + cascalho)<input type="number" step="0.01" data-d="cDep"></label>
+        <label>Chuva de 10 anos (mm/h)<input type="number" step="1" data-d="chuva"></label>
+        <label>Profundidade da bacia (m)<input type="number" step="0.1" data-d="prof"></label>
+        <label>Pessoas por lote<input type="number" step="0.1" data-d="hab"></label>
+        <label>Consumo (litros por pessoa por dia)<input type="number" step="10" data-d="lpd"></label>
+        <label>Valeta em terra (R$/m)<input type="number" step="0.5" data-d="pValeta"></label>
+        <label>Grama em leivas (R$/m²)<input type="number" step="0.5" data-d="pGrama"></label>
+        <label>Sarjetão de concreto (R$/un)<input type="number" step="50" data-d="pSarj"></label>
+        <label>Bueiro no acesso da rodovia (R$/un)<input type="number" step="100" data-d="pBueiro"></label>
+        <label>Dissipador de pedra (R$/un)<input type="number" step="100" data-d="pDiss"></label>
+        <label>Escavação da bacia (R$/m³)<input type="number" step="0.5" data-d="pEscav"></label>
+        <label>Extravasor da bacia (R$)<input type="number" step="100" data-d="pExtrav"></label>
+        <label>Grama por semeadura (R$/m²)<input type="number" step="0.5" data-d="pSemeio"></label>
+        <label>Galeria de tubos, só comparação (R$/m)<input type="number" step="10" data-d="pGaleria"></label>
+      </div>
+      <p class="hint" style="margin-top:6px">Preços são ordem de grandeza (dez/2026), não cotação. Peça orçamento local.</p>
+    </details>
+    <div class="cols">
+      <div><h3>Drenagem</h3><div class="tablewrap"><table id="drenTab"></table></div>
+        <h3>Custo da drenagem</h3><div class="tablewrap"><table id="drenCusto"></table></div></div>
+      <div><h3>Água: poço e reservatório no ponto alto</h3><div class="tablewrap"><table id="aguaTab"></table></div>
+        <p class="hint" id="drenNota" style="margin-top:10px"></p></div>
+    </div>
+  </section>
+
 
   <footer>
     Ferramenta gratuita de estudo preliminar. O traçado é uma grade de quadras alinhada ao lado de acesso; lotes que cruzam a divisa, a APP ou áreas não edificáveis são descartados e as sobras viram área verde remanescente. Áreas verdes e institucionais são reservadas no fundo. Coordenadas convertidas por projeção local (erro desprezível para glebas de poucos km). Desde a Lei 9.785/99 não há percentual federal fixo de áreas públicas: vale a lei municipal. Chácaras em zona rural seguem a fração mínima do INCRA. Confirme tudo com a prefeitura e um responsável técnico.
@@ -541,7 +578,8 @@ function noDestaque(l){if(!SELF)return null;if(l.kind!=="lot")return false;if(fa
 let REDIV={};/* lote a lote: chave do lote branco → true (juntar e redividir) / false (desfeito) */
 let modo="rect", tipo="res", gleba=null; // gleba = {nome, ll:[[lon,lat]..], lines:[[[lon,lat]..]], restr:[[[lon,lat]..]], origin}
 const ids=["nLong","instUso","instUsoOutro","instCor","fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","qlarg","fmax","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
-function saveState(){try{const tl=$("textoLei").value;if(tl!==saveState.lei){saveState.lei=tl;if(tl)store("lot-lei-texto",tl.slice(0,200000));else localStorage.removeItem("lot-lei-texto")}}catch(e){}const s={fxv:3,modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,verM2:$("verM2").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,condFechado:$("condFechado").checked,juntaInst:$("juntaInst").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,corFaixa:CORF,juntas:JUNT,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
+let DREN={};
+function saveState(){try{const tl=$("textoLei").value;if(tl!==saveState.lei){saveState.lei=tl;if(tl)store("lot-lei-texto",tl.slice(0,200000));else localStorage.removeItem("lot-lei-texto")}}catch(e){}const s={fxv:3,modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,verM2:$("verM2").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,condFechado:$("condFechado").checked,juntaInst:$("juntaInst").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,corFaixa:CORF,juntas:JUNT,dren:DREN,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
 
 /* ---------- Geometria ---------- */
 function areaPoly(P){let a=0;for(let i=0,n=P.length;i<n;i++){const p=P[i],q=P[(i+1)%n];a+=p[0]*q[1]-q[0]*p[1]}return a/2}
@@ -1335,6 +1373,7 @@ function render(){
   $("btnZip").disabled=$("btnCsv").disabled=!L.nLots||VIOL.length>0;
   const bq=$("bloqueio");bq.hidden=!VIOL.length;bq.innerHTML=VIOL.length?`<b>NÃO PERMITIDO PELA LEI</b><ul>${VIOL.map(x=>`<li>${esc(x.msg)}</li>`).join("")}</ul><span class="hint">Ajuste as medidas indicadas. A exportação fica bloqueada até corrigir.</span>`:"";
   $("expHint").textContent=L.G.origin?"O .zip traz KML para o Google Earth, DXF para CAD em UTM SIRGAS 2000, CSV dos lotes e a planta em SVG.":"O .zip traz DXF para CAD (coordenadas locais), CSV dos lotes e a planta em SVG. Carregue um KMZ para ter KML e UTM.";
+  try{renderDren(L)}catch(e){console.warn(e)}
 }
 
 /* ---------- Exigências da lei ---------- */
@@ -2410,9 +2449,83 @@ function projIniciar(){
     else if(a==="renok"){const nv=tr.cells[0].querySelector("input").value.trim();if(!nv)return;p.nome=nv;projGravar(lista);const at=projAtual();if(at.id===p.id)store("lot-proj-atual",{id:p.id,nome:nv});projUI();projMsg(`Renomeado para "${nv}".`)}
     else if(a==="del"){if(b.dataset.conf!=="1"){b.dataset.conf="1";b.textContent="Confirmar exclusão";return}projGravar(lista.filter(x=>x.id!==p.id));const at=projAtual();if(at.id===p.id)store("lot-proj-atual",{id:null,nome:""});projUI();projMsg(`Projeto "${p.nome}" excluído.`)}});
   projUI()}
+/* ---------- Drenagem e água por gravidade (altitude do satélite: SRTM em tiles Terrarium, AWS Open Data) ---------- */
+const DREN_DEF={cAnt:0.30,cDep:0.50,chuva:130,prof:0.8,hab:3.5,lpd:200,pValeta:3,pGrama:12,pSarj:1500,pBueiro:7000,pDiss:3500,pEscav:10,pExtrav:8000,pSemeio:3,pGaleria:350};
+const ELEV={tiles:{},load:{},z:14,key:"",err:""};
+function elevTile(x,y){const k=ELEV.z+"/"+x+"/"+y;if(ELEV.tiles[k]||ELEV.load[k])return ELEV.load[k]||Promise.resolve(ELEV.tiles[k]);
+  ELEV.load[k]=new Promise((ok,no)=>{const im=new Image();im.crossOrigin="anonymous";im.onload=()=>{try{const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d");g.drawImage(im,0,0);ELEV.tiles[k]=g.getImageData(0,0,256,256).data;ok(ELEV.tiles[k])}catch(e){no(e)}finally{delete ELEV.load[k]}};im.onerror=()=>{delete ELEV.load[k];no(new Error("tile"))};im.src=`https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${k}.png`});return ELEV.load[k]}
+function elevPx(lon,lat){const n=2**ELEV.z,x=(lon+180)/360*n,r=lat*Math.PI/180,y=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n;return[x*256,y*256]}
+function elevAt(lon,lat){const[px,py]=elevPx(lon,lat);const f=(X,Y)=>{const tx=Math.floor(X/256),ty=Math.floor(Y/256),d=ELEV.tiles[ELEV.z+"/"+tx+"/"+ty];if(!d)return NaN;const i=((Math.floor(Y)-ty*256)*256+(Math.floor(X)-tx*256))*4;return d[i]*256+d[i+1]+d[i+2]/256-32768};
+  const x0=Math.floor(px-0.5),y0=Math.floor(py-0.5),fx=px-0.5-x0,fy=py-0.5-y0;const v=f(x0,y0)*(1-fx)*(1-fy)+f(x0+1,y0)*fx*(1-fy)+f(x0,y0+1)*(1-fx)*fy+f(x0+1,y0+1)*fx*fy;return isFinite(v)?v:null}
+async function elevCarregar(ll){let a=[Infinity,Infinity,-Infinity,-Infinity];ll.forEach(p=>{a=[Math.min(a[0],p[0]),Math.min(a[1],p[1]),Math.max(a[2],p[0]),Math.max(a[3],p[1])]});
+  const p0=elevPx(a[0],a[3]),p1=elevPx(a[2],a[1]);const js=[];for(let tx=Math.floor((p0[0]-2)/256);tx<=Math.floor((p1[0]+2)/256);tx++)for(let ty=Math.floor((p0[1]-2)/256);ty<=Math.floor((p1[1]+2)/256);ty++)js.push(elevTile(tx,ty));await Promise.all(js)}
+function drenKey(){return typeof gleba!=="undefined"&&gleba&&gleba.ll?glebaKey():""}
+function drenBuscar(forcar){const L=LAST;if(!L||!L.G||!L.G.origin||modo!=="kml"||!gleba||!gleba.ll){$("drenMsg").textContent="Altitude por satélite só com a gleba do KMZ. Digite as cotas.";return}
+  const k=drenKey();if(!forcar&&(ELEV.key===k||ELEV.busy===k))return;ELEV.busy=k;$("drenMsg").textContent="Buscando altitude…";
+  elevCarregar(gleba.ll).then(()=>{ELEV.key=k;ELEV.err="";ELEV.busy="";$("drenMsg").textContent="Altitude carregada (SRTM 30 m).";renderDren(LAST)}).catch(()=>{ELEV.busy="";ELEV.err="Não consegui buscar a altitude agora. Digite as cotas ou tente de novo.";$("drenMsg").textContent=ELEV.err;renderDren(LAST)})}
+function drenUI(){const box=$("drenPanel");if(!box)return;box.querySelectorAll("[data-d]").forEach(el=>{const k=el.dataset.d;const val=DREN[k];el.value=val==null||val===""?(k in DREN_DEF?DREN_DEF[k]:""):val})}
+function drenCalc(L){const D=Object.assign({},DREN_DEF,DREN);const num=x=>x===""||x==null||!isFinite(+x)?null:+x;
+  const sat=modo==="kml"&&L.G&&L.G.origin&&ELEV.key===drenKey()&&ELEV.key;const eAt=p=>{if(!sat)return null;const q=llOf(L,p);return elevAt(q[1],q[0])};
+  const pp=typeof portariaPos==="function"?portariaPos(L):null;const pEnt=pp?pp.p:(L.entrada||null);
+  /* pontos da gleba em grade de ~12 m */
+  const P=L.P;let bx=[Infinity,Infinity,-Infinity,-Infinity];P.forEach(p=>{bx=[Math.min(bx[0],p[0]),Math.min(bx[1],p[1]),Math.max(bx[2],p[0]),Math.max(bx[3],p[1])]});
+  const st=Math.max(8,Math.sqrt((bx[2]-bx[0])*(bx[3]-bx[1])/2500));const grid=[];for(let x=bx[0]+st/2;x<bx[2];x+=st)for(let y=bx[1]+st/2;y<bx[3];y+=st)if(pip(x,y,P))grid.push([x,y]);
+  const S=L.stripPoly&&L.stripPoly.length>2?L.stripPoly:null;let pFun=null,eFun=null,eMin=null,eMax=null,pMax=null;
+  const naFx=(x,y)=>(L.fx||[]).some(f=>{for(let k=0;k+1<f.pts.length;k++)if(ptSeg(x,y,f.pts[k],f.pts[k+1])<f.w+0.01)return true;return false});
+  if(sat){grid.forEach(q=>{const e=eAt(q);if(e==null)return;if(eMin==null||e<eMin)eMin=e;if(!naFx(q[0],q[1])&&(eMax==null||e>eMax)){eMax=e;pMax=q}if(S&&pip(q[0],q[1],S)&&(eFun==null||e<eFun)){eFun=e;pFun=q}});if(!S)grid.forEach(q=>{const e=eAt(q);if(e!=null&&e===eMin)pFun=q})}
+  if(!pFun)pFun=S?ctr(S):null;
+  const eEntS=pEnt?eAt(pEnt):null;const ent=num(D.ent)!=null?num(D.ent):eEntS,fun=num(D.fun)!=null?num(D.fun):eFun!=null?eFun:eMin;
+  const dist=pEnt&&pFun?Math.hypot(pFun[0]-pEnt[0],pFun[1]-pEnt[1]):null;
+  /* poço / reservatório: símbolo marcado; sem ele, na entrada */
+  const sb=simbolos(L);const sr=sb.find(s=>s.k==="reserv")||sb.find(s=>s.k==="poco");const pRes=sr?sr.p:pEnt;const eResS=pRes?eAt(pRes):null;const res=num(D.res)!=null?num(D.res):eResS!=null?eResS:ent;
+  /* lotes */
+  const lots=L.lots.filter(l=>l.kind==="lot");let lMax=null,lMin=null,dMax=0;lots.forEach(l=>{const c=ctr(lotPts(l));if(pRes)dMax=Math.max(dMax,Math.hypot(c[0]-pRes[0],c[1]-pRes[1]));const e=eAt(c);if(e==null)return;if(lMax==null||e>lMax)lMax=e;if(lMin==null||e<lMin)lMin=e});
+  if(lMax==null&&ent!=null)lMax=Math.max(ent,fun!=null?fun:ent);if(lMin==null&&fun!=null)lMin=fun;
+  /* ruas: as que descem (paralelas à linha entrada→fundo) e os cruzamentos com as transversais */
+  /* trecho de rua que virou lote (junções, sobras) não conta */const LQ=L.lots.filter(l=>l.kind!=="verde").map(l=>l.parts||[lotPts(l)]);const coberta=s=>{const c=[s.x+s.w/2,s.y+s.h/2];return LQ.some(ps=>ps.some(Q=>pip(c[0],c[1],Q)))};let compRua=0;
+  let nDesc=0,nCruz=0;if(pEnt&&pFun){const dv=[pFun[0]-pEnt[0],pFun[1]-pEnt[1]],dn=Math.hypot(dv[0],dv[1])||1;const desc=[],tr=[];
+    (L.streets||[]).forEach(s=>{const ax=s.w>=s.h?[1,0]:[0,1];const len=Math.max(s.w,s.h);if(len<20||coberta(s))return;const Qc=clipRect(L.P,s),fr=Qc.length>=3?Math.abs(areaPoly(Qc))/(s.w*s.h):0;if(fr<0.3)return;compRua+=len*fr;(Math.abs(ax[0]*dv[0]+ax[1]*dv[1])/dn>0.6?desc:tr).push(s)});
+    const ck=s=>{const vert=s.h>s.w;return(vert?"v":"h")+Math.round((vert?s.x+s.w/2:s.y+s.h/2)/8)};const tot={};desc.forEach(s=>{const k=ck(s);tot[k]=(tot[k]||0)+Math.max(s.w,s.h)});nDesc=Object.keys(tot).filter(k=>tot[k]>=Math.max(60,0.3*dn)).length;
+    const cz=new Set();desc.forEach(a=>{if(!(tot[ck(a)]>=Math.max(60,0.3*dn)))return;tr.forEach(b=>{if(a.x<b.x+b.w+2&&b.x<a.x+a.w+2&&a.y<b.y+b.h+2&&b.y<a.y+a.h+2)cz.add(ck(a)+":"+ck(b))})});nCruz=cz.size}
+  const R={dAlto:pMax&&pRes?Math.hypot(pMax[0]-pRes[0],pMax[1]-pRes[1]):null,sat:!!sat,ent,fun,dist,res,eMax,eMin,lMax,lMin,dMax,nDesc,nCruz,D,eEntS,eFunS:eFun,eResS,temRes:!!sr};
+  if(ent!=null&&fun!=null&&dist>0){R.desn=ent-fun;R.decl=R.desn/dist}
+  const A=L.baseA/1e4;R.A=A;
+  if(R.decl>0.0005){R.tc=0.0195*Math.pow(dist,0.77)*Math.pow(R.decl,-0.385);R.q0=D.cAnt*D.chuva*A/360;R.q1=D.cDep*D.chuva*A/360;R.vol=Math.max(0,(R.q1-R.q0)*R.tc*60*1.3);R.aBac=R.vol/Math.max(D.prof,0.1);
+    R.nVal=Math.max(2,2*nDesc);R.qv=R.q1/R.nVal;const z=3,n=0.035;R.y=Math.pow(R.qv*n/(Math.sqrt(R.decl)*z*Math.pow(z/(2*Math.sqrt(1+z*z)),2/3)),3/8);R.vel=R.qv/(z*R.y*R.y)}
+  R.verde=(L.stripA||0)+(L.verdeFixA||0)+(L.verdeJunt||0);
+  const nV=R.nVal||Math.max(2,2*nDesc);R.itens=[["Valetas em terra nos 2 lados das ruas (motoniveladora)",2*(compRua||L.viaLen),"m",D.pValeta],["Grama em leivas no trecho final das valetas que descem (300 m × 1,5 m)",nV*300*1.5,"m²",D.pGrama],["Sarjetões de concreto nos cruzamentos ("+nCruz+" cruzamentos × 2)",nCruz*2,"un",D.pSarj],["Bueiro no acesso da rodovia (tubo Ø 60 cm)",1,"un",D.pBueiro],["Dissipadores de pedra na chegada à área verde",nV,"un",D.pDiss],["Bacia de detenção escavada na área verde",R.vol||0,"m³",D.pEscav],["Extravasor da bacia",1,"vb",D.pExtrav],["Grama por semeadura na bacia",R.aBac||0,"m²",D.pSemeio]];
+  R.total=R.itens.reduce((s,i)=>s+i[1]*i[3],0);R.galeria=L.viaLen*D.pGaleria;
+  /* água */
+  const cons=lots.length*D.hab*D.lpd*1.2/1000;R.nL=lots.length;R.volRes=cons/3;R.vazPoco=cons/20;
+  if(res!=null&&lMax!=null){const perda=0.005*dMax*1.3;R.perda=perda;R.torre=Math.max(0,lMax+10+perda-res);R.est=lMin!=null?res+R.torre+3-lMin:null}
+  return R}
+function renderDren(L){if(!$("drenPanel")||!L)return;if(modo==="kml"&&gleba&&gleba.ll&&L.G&&L.G.origin&&ELEV.key!==drenKey()&&!ELEV.err)drenBuscar(false);
+  const R=drenCalc(L),f1=x=>x==null?"–":fmt(x,1),m=x=>x==null?"–":"R$ "+fmt(x);
+  const ph=(k,val)=>{const el=$("drenPanel").querySelector(`[data-d="${k}"]`);if(el)el.placeholder=val!=null?"satélite: "+fmt(val,1):"digite"};ph("ent",R.eEntS);ph("fun",R.eFunS!=null?R.eFunS:R.eMin);ph("res",R.eResS);
+  const rows=[];const tr=(a,b)=>rows.push(`<tr><td>${a}</td><td class="n">${b}</td></tr>`);
+  if(R.desn==null){$("drenTab").innerHTML=`<tbody><tr><td>${R.sat?"Falta a área verde ou a entrada no traçado.":"Busque a altitude por satélite ou digite as cotas da entrada e do fundo."}</td></tr></tbody>`;$("drenCusto").innerHTML="";}
+  else{tr("Cota da entrada",f1(R.ent)+" m");tr("Cota do fundo (ponto mais baixo da área verde)",f1(R.fun)+" m");tr("Desnível",f1(R.desn)+" m em "+fmt(R.dist)+" m");
+    const sit=R.decl<0.005?"plano demais: dar mais caimento às valetas":R.decl>0.06?"íngreme: prever degraus e lombadas de desvio":"bom: a água desce sozinha sem abrir vala";tr("Declividade média",fmt(R.decl*100,1)+"% ("+sit+")");
+    if(R.desn<0)tr("⚠ Atenção","O fundo está mais alto que a entrada: a água vai para a entrada. Confira as cotas.");
+    if(R.sat&&R.eMin!=null&&R.fun!=null&&R.fun-R.eMin>1.5)tr("⚠ Ponto mais baixo fora da área verde",f1(R.eMin)+" m: parte da água vai para lá. Confira na topografia.");
+    if(R.tc){tr("Tempo da chuva chegar ao fundo",fmt(R.tc,0)+" min");tr("Vazão antes da obra",fmt(R.q0,2)+" m³/s");tr("Vazão depois, sem bacia",fmt(R.q1,2)+" m³/s");tr("Bacia na área verde (vazão depois ≤ antes)",fmt(R.vol)+" m³ = "+fmt(R.aBac)+" m² × "+fmt(R.D.prof,1)+" m");
+      if(R.verde>0)tr("Parte da área verde usada pela bacia",fmt(100*R.aBac/R.verde)+"%");tr("Ruas que descem até o fundo / valetas principais",R.nDesc+" / "+R.nVal);
+      tr("Água em cada valeta no trecho final",fmt(R.y*100)+" cm, "+fmt(R.vel,1)+" m/s"+(R.vel>1.8?" (rápida: revestir com pedra)":" (a grama segura)"))}
+    $("drenTab").innerHTML="<tbody>"+rows.join("")+"</tbody>";
+    $("drenCusto").innerHTML="<tbody>"+R.itens.map(i=>`<tr><td>${esc(i[0])}<br><span class="hint">${fmt(i[1])} ${i[2]} × R$ ${fmt(i[3],i[3]<100?2:0)}</span></td><td class="n">${m(i[1]*i[3])}</td></tr>`).join("")+`<tr><td><b>Total da drenagem</b></td><td class="n"><b>${m(R.total)}</b></td></tr><tr><td>Por lote (${fmt(R.nL)} lotes)</td><td class="n">${m(R.nL?R.total/R.nL:0)}</td></tr><tr><td class="hint">Só para comparar: galeria de tubos com bocas de lobo (rua asfaltada)</td><td class="n hint">${m(R.galeria)}</td></tr></tbody>`}
+  const ag=[];const ta=(a,b)=>ag.push(`<tr><td>${a}</td><td class="n">${b}</td></tr>`);
+  ta("Reservatório",R.temRes?"no símbolo do mapa":"sem símbolo: usei a entrada");ta("Cota do reservatório (chão)",f1(R.res)+" m");if(R.sat&&R.eMax!=null)ta("Ponto mais alto da gleba (fora das faixas)",f1(R.eMax)+" m"+(R.res!=null&&R.eMax-R.res>2?" (há lugar "+fmt(R.eMax-R.res,1)+" m mais alto, a "+fmt(R.dAlto||0)+" m do reservatório: ali a torre ficaria "+fmt(R.eMax-R.res,1)+" m menor)":" (o reservatório está no alto)"));
+  ta("Lote mais alto / mais baixo",f1(R.lMax)+" / "+f1(R.lMin)+" m");
+  if(R.torre!=null){ta("Altura da torre (até o fundo da caixa)",fmt(R.torre,1)+" m");ta("Pressão no lote mais alto","10 mca (mínimo da NBR 12218)");if(R.est!=null)ta("Pressão parada no lote mais baixo",fmt(R.est,0)+" mca"+(R.est>40?" ⚠ acima de 40: válvula redutora na parte baixa":" (até 40: OK)"))}
+  ta("Reservatório (1/3 do consumo do dia)",fmt(R.volRes)+" m³");ta("Vazão do poço (20 h de bomba)",fmt(R.vazPoco,1)+" m³/h");
+  $("aguaTab").innerHTML="<tbody>"+ag.join("")+"</tbody>";
+  $("drenNota").textContent="Só a bomba do poço gasta energia: ela enche a caixa no alto e daí a água desce sozinha para os lotes. Consumo de "+fmt(R.D.hab,1)+" pessoas × "+fmt(R.D.lpd)+" L/dia por lote, dia de maior consumo +20%. Perda na rede estimada em "+(R.perda!=null?fmt(R.perda,1):"–")+" m. O projeto de água e o memorial de drenagem (vazão depois ≤ antes) são do engenheiro."}
+$("drenPanel").addEventListener("input",e=>{const k=e.target.dataset&&e.target.dataset.d;if(!k)return;const x=e.target.value;DREN[k]=x===""?null:+x;saveState();try{renderDren(LAST)}catch(er){console.warn(er)}});
+$("drenBuscar").addEventListener("click",()=>{ELEV.err="";drenBuscar(true)});
 /* ---------- Início ---------- */
 fillPerfis();
 const S=store("lot-estado");const g=store("lot-gleba");if(g&&Array.isArray(g.ll))gleba=g;
+if(S&&S.dren&&typeof S.dren==="object")DREN=Object.assign({},S.dren);drenUI();
 if(S){if(S.perfil&&perfis.some(p=>p.id===S.perfil))$("perfil").value=S.perfil;applyPerfil(false);ids.forEach(k=>{if(S[k]!=null)$(k).value=S[k]});if(S.qlarg==null)$("qlarg").value=2*v("pr");if(S.fmax==null)$("fmax").value=v("pr")+5;if(S.zona!=null&&!$("zonaWrap").hidden)$("zona").value=S.zona;reaplicarLimites();$("appConta").checked=!!S.appConta;if(S.ajustar===false)$("ajustar").checked=false;if(S.central===false)$("central").checked=false;if(S.verM2===false)$("verM2").checked=false;if(S.fechar===false)$("fechar").checked=false;if(S.juntaInst===false)$("juntaInst").checked=false;$("condFechado").checked=S.condFechado!==undefined?!!S.condFechado:perfilAtual().tipo==="condominio";if(S.fundo===false)$("fundo").checked=false;if(S.redividir)$("redividir").checked=true;if(S.redivMap&&typeof S.redivMap==="object")REDIV=S.redivMap;if(S.corFaixa&&typeof S.corFaixa==="object")CORF=S.corFaixa;if(Array.isArray(S.juntas))JUNT=S.juntas;if(S.instPos)$("instPos").value=S.instPos;tipo=S.tipo||"res";
   showGleba();if(S.frente)$("frente").value=S.frente;setModo(S.modo==="kml"&&gleba?"kml":"rect")}
 else{applyPerfil(true);showGleba();setModo("kml");$("qlarg").value=2*v("pr");store("lot-quadra-v2",1)}
