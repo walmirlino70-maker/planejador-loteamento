@@ -325,7 +325,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
         <div class="legend">
           <span><i style="background:var(--lot)"></i>Lotes</span>
           <span><i style="background:var(--lotadj)"></i>Lotes ajustados (menores, com fundo maior ou irregulares na divisa)</span>
-          <span><i style="background:#ffffff;box-shadow:inset 0 0 0 1.5px #b3261e"></i>⚠ Lotes abaixo do mínimo da lei</span>
+          <span id="legAbx"><i style="background:#ffffff;box-shadow:inset 0 0 0 1.5px #b3261e"></i>⚠ Lotes abaixo do mínimo da lei</span>
           <span><i style="background:var(--road)"></i>Vias novas</span>
           <span><i style="background:var(--road-ext)"></i>Acesso existente</span>
           <span id="legCores" style="display:contents"></span>
@@ -1107,7 +1107,7 @@ function layout(G,opt,fiArg,quick){
   let nRedv=0,nJunt=0,nSemJ=0;
   {const RD=opt.redivMap||{},mA=Math.max(opt.minA||0,0),mF=Math.max(opt.minF||0,0);const used=new Set();
     const cand=best.lots.filter(l=>l.kind==="lot"&&l.abaixo).sort((a,b)=>lotArea(a)-lotArea(b));
-    for(const a of cand){if(used.has(a))continue;const k=lotKey(a);const on=RD[k]!==undefined?!!RD[k]:!!opt.redividir;if(!on)continue;
+    for(const a of cand){if(used.has(a))continue;const k=lotKey(a);const on=RD[k]!==false;/* regra geral: lote abaixo do mínimo sempre junta com o vizinho (só não junta se o usuário desfez nesse lote) */if(!on)continue;
       const viz=best.lots.filter(n=>n!==a&&n.kind==="lot"&&!used.has(n)&&n.row===a.row&&(Math.abs(n.x+n.w-a.x)<0.15||Math.abs(a.x+a.w-n.x)<0.15));
       const par=a.row%2===0;
       const ccw=Q=>areaPoly(Q)<0?Q.slice().reverse():Q;
@@ -1376,7 +1376,7 @@ function render(){
   if(G.frontFixed!==undefined)fi=G.frontFixed;
   else if(fi==="auto"){let bc=-1;let er=modo==="kml"&&usarOsm()&&gleba&&gleba.osm?gleba.osm.ladosEstrada:null;if(!(er&&er.some(Boolean))&&modo==="kml"&&gleba)er=ladosEstradaMat();const temEr=er&&er.some(Boolean);for(let i=0;i<n;i++){const a=G.P[i],b=G.P[(i+1)%n];if(Math.hypot(b[0]-a[0],b[1]-a[1])<20)continue;if(temEr&&!er[i])continue;const c=layout(G,opt,i,true);if(c>bc){bc=c;fi=i}}if(fi==="auto")fi=0}
   else fi=parseInt(fi,10);
-  const L=layout(G,opt,fi);L.G=G;L.opt=opt;/* lotes encostados na divisa ganham a tira antes das junções, para a junção levar a tira junto */if($("ajustar").checked){try{ruaSemSaida(L)}catch(e){console.warn(e)}try{fechaDivisaLotes(L)}catch(e){console.warn(e)}}try{aplicarJuntas(L)}catch(e){console.warn(e)}if($("ajustar").checked){try{fechaVerdeLotes(L)}catch(e){console.warn(e)}}if($("juntaInst").checked){try{fechaDivisaInst(L)}catch(e){console.warn(e)}try{juntaAoInst(L)}catch(e){console.warn(e)}}try{aparaInst(L)}catch(e){console.warn(e)}try{tapaEntalhe(L)}catch(e){console.warn(e)}if(JMODE){try{JSOB=sobrasRects(L).comps||[]}catch(e){JSOB=[]}}LAST=L;window.__last=L;$("legMuro").hidden=!opt.condFechado;$("legInfra").hidden=!((L.infraP&&L.infraP.length)||(L.infraExtra&&L.infraExtra.length));try{$("legSimb").innerHTML=simbLegenda(L);$("legFx").innerHTML=fxLegenda(L.fx)}catch(e){};try{if(!render.__inf||render.__inf!==(gleba&&gleba.nome)){render.__inf=gleba&&gleba.nome;infList()}}catch(e){}$("legSobra").textContent=opt.condFechado?"Sobras sem lote: área comum do condomínio (jardim)":"Sobras sem lote (miolo e pontas)";
+  const L=layout(G,opt,fi);L.G=G;L.opt=opt;/* lotes encostados na divisa ganham a tira antes das junções, para a junção levar a tira junto */if($("ajustar").checked){try{ruaSemSaida(L)}catch(e){console.warn(e)}try{fechaDivisaLotes(L)}catch(e){console.warn(e)}}try{aplicarJuntas(L)}catch(e){console.warn(e)}if($("ajustar").checked){try{fechaVerdeLotes(L)}catch(e){console.warn(e)}}if($("juntaInst").checked){try{fechaDivisaInst(L)}catch(e){console.warn(e)}try{juntaAoInst(L)}catch(e){console.warn(e)}}try{aparaInst(L)}catch(e){console.warn(e)}try{tapaEntalhe(L)}catch(e){console.warn(e)}L.nAbxAntes=L.lots.filter(l=>l.kind==="lot"&&l.abaixo).length;if(!AB_KEEP){try{semAbaixo(L)}catch(e){console.warn(e)}}if(JMODE){try{JSOB=sobrasRects(L).comps||[]}catch(e){JSOB=[]}}LAST=L;window.__last=L;try{$("legAbx").hidden=!L.lots.some(l=>l.kind==="lot"&&l.abaixo)}catch(e){}$("legMuro").hidden=!opt.condFechado;$("legInfra").hidden=!((L.infraP&&L.infraP.length)||(L.infraExtra&&L.infraExtra.length));try{$("legSimb").innerHTML=simbLegenda(L);$("legFx").innerHTML=fxLegenda(L.fx)}catch(e){};try{if(!render.__inf||render.__inf!==(gleba&&gleba.nome)){render.__inf=gleba&&gleba.nome;infList()}}catch(e){}$("legSobra").textContent=opt.condFechado?"Sobras sem lote: área comum do condomínio (jardim)":"Sobras sem lote (miolo e pontas)";
   if(modo==="kml"){const o=$("frente").querySelector('option[value="auto"]');if(o)o.textContent=(gleba&&gleba.osm&&usarOsm()&&gleba.osm.ladosEstrada.some(Boolean)?"Automático (lado com estrada)":ladosEstradaMat()?"Automático (lado com estrada, pela matrícula)":"Automático (mais lotes)")+" · usando lado "+(fi+1)}
   updateMap(false);draw(L);saveState();
   const t=L.baseA,custo=v("custo"),pf=perfilAtual(),piNome=pf.piNome||"Institucional";
@@ -1407,6 +1407,7 @@ function render(){
     const fnd=L.lots.filter(l=>l.fundo&&l.kind==="lot");if(fnd.length){const hs=fnd.map(l=>l.h);add("ok",`${fnd.length} lotes com fundo aumentado para ocupar o miolo e as sobras: fundo de ${fmt(Math.min(...hs),1)} a ${fmt(Math.max(...hs),1)} m (lote padrão: ${fmt(L.p,1)} m).`)}
     const adj=L.lots.filter(l=>l.adj&&!l.abaixo&&l.kind==="lot");if(adj.length){const ar=adj.map(l=>l.w*l.h),fs=adj.map(l=>l.w);const okA=Math.min(...ar)>=minA-0.5&&Math.min(...fs)>=minF-1e-6;
       add(okA?"ok":"bad",`${adj.length} lotes ajustados nas bordas e cantos: de ${fmt(Math.min(...ar),1)} a ${fmt(Math.max(...ar),1)} m², testada de ${fmt(Math.min(...fs),1)} a ${fmt(Math.max(...fs),1)} m. Todos ${okA?"atendem":"NÃO atendem"} ao mínimo de ${fmt(minA)} m² e ${fmt(minF)} m.`)}
+    if(L.abxComum)add("ok",`${L.abxComum.n} pedaço(s) abaixo do mínimo da lei que não davam lote regular nem com o vizinho (${fmt(L.abxComum.A)} m²) ficaram como ${L.opt&&L.opt.condFechado?"área comum do condomínio":"sobra sem lote"}: não são vendidos e nenhum lote fica abaixo do mínimo.`);
     const abx=L.lots.filter(l=>l.abaixo&&l.kind==="lot");if(abx.length){const ar=abx.map(lotArea),fs=abx.map(l=>l.irr?(l.front||l.w):l.w);add("warn",`${abx.length} lotes abaixo do mínimo da lei (${fmt(minA)} m² e ${fmt(minF)} m de frente), mantidos a seu pedido: de ${fmt(Math.min(...ar),1)} a ${fmt(Math.max(...ar),1)} m², frente de ${fmt(Math.min(...fs),1)} a ${fmt(Math.max(...fs),1)} m. Aparecem em branco, com borda vermelha e ⚠. A prefeitura não aprova lote abaixo do mínimo: junte com o vizinho ou use como área comum antes de protocolar.`)}
     const irr=L.lots.filter(l=>l.irr&&!l.abaixo&&l.kind==="lot");if(irr.length){const ar=irr.map(lotArea),fs=irr.map(l=>l.front);const okI=Math.min(...ar)>=minA-0.5&&Math.min(...fs)>=minF-1e-6;
       add(okI?"ok":"bad",`${irr.length} lotes irregulares acompanham a divisa torta da gleba: de ${fmt(Math.min(...ar),1)} a ${fmt(Math.max(...ar),1)} m², testada de ${fmt(Math.min(...fs),1)} a ${fmt(Math.max(...fs),1)} m. Todos ${okI?"atendem":"NÃO atendem"} ao mínimo de ${fmt(minA)} m² e ${fmt(minF)} m.`)}
@@ -1963,12 +1964,15 @@ function aplicarJuntas(L){L.juntInfo=[];if(!JUNT.length)return;const toca=(a,b,e
       const dv=J.div;let pecasN=null;
       if(dv&&(dv.n>=2||dv.frente>0)){const lado=!!(f0.lado);const ax=lado?1:0;const lo=Math.min(...parts.map(Q=>Math.min(...Q.map(q=>q[ax])))),hi=Math.max(...parts.map(Q=>Math.max(...Q.map(q=>q[ax]))));
         const fatia=(a,b)=>parts.map(Q=>clipRect(Q,lado?{x:-1e6,y:a,w:2e6,h:b-a}:{x:a,y:-1e6,w:b-a,h:2e6})).filter(Q=>Q.length>=3&&Math.abs(areaPoly(Q))>0.01);
-        const area=(a,b)=>fatia(a,b).reduce((t,Q)=>t+Math.abs(areaPoly(Q)),0);let cortes=[lo];
+        const area=(a,b)=>fatia(a,b).reduce((t,Q)=>t+Math.abs(areaPoly(Q)),0);
+        /* regra geral: dividir nunca deixa pedaço abaixo do mínimo da lei; se a divisão salva não couber mais, divide em menos partes (ou não divide) */
+        const corta=nn=>{let cortes=[lo];
         if(dv.frente>0){let x=lo+dv.frente;while(x<hi-dv.frente*0.5){cortes.push(x);x+=dv.frente}}
-        else{const tot=area(lo,hi);for(let k=1;k<dv.n;k++){const alvo=tot*k/dv.n;let a=cortes[cortes.length-1],b=hi;for(let it=0;it<50;it++){const m=(a+b)/2;if(area(lo,m)<alvo)a=m;else b=m}cortes.push((a+b)/2)}}
-        cortes.push(hi);pecasN=[];for(let k=0;k+1<cortes.length;k++){const ps=fatia(cortes[k],cortes[k+1]);if(!ps.length)continue;const Ak=ps.reduce((t,Q)=>t+Math.abs(areaPoly(Q)),0);const Bk=bb([].concat(...ps));const big=ps.reduce((m,Q)=>Math.abs(areaPoly(Q))>Math.abs(areaPoly(m))?Q:m,ps[0]);
-          const fk=cortes[k+1]-cortes[k];pecasN.push(Object.assign({},nl,{parts:ps,poly:big,A:Ak,x:Bk.x,y:Bk.y,w:Bk.w,h:Bk.h,front:fk,pedaco:k,lote:(f0.lote||"")+(k?"-"+String.fromCharCode(65+k):"-A"),abaixo:Ak<minA-0.5||fk<v("minF")-0.01}))}
-        info.div=pecasN.map(x=>({A:x.A,f:x.front,abaixo:x.abaixo}))}
+        else{const tot=area(lo,hi);for(let k=1;k<nn;k++){const alvo=tot*k/nn;let a=cortes[cortes.length-1],b=hi;for(let it=0;it<50;it++){const m=(a+b)/2;if(area(lo,m)<alvo)a=m;else b=m}cortes.push((a+b)/2)}}
+        cortes.push(hi);const pecasN=[];for(let k=0;k+1<cortes.length;k++){const ps=fatia(cortes[k],cortes[k+1]);if(!ps.length)continue;const Ak=ps.reduce((t,Q)=>t+Math.abs(areaPoly(Q)),0);const Bk=bb([].concat(...ps));const big=ps.reduce((m,Q)=>Math.abs(areaPoly(Q))>Math.abs(areaPoly(m))?Q:m,ps[0]);
+          const fk=cortes[k+1]-cortes[k];pecasN.push(Object.assign({},nl,{parts:ps,poly:big,A:Ak,x:Bk.x,y:Bk.y,w:Bk.w,h:Bk.h,front:fk,pedaco:k,lote:(f0.lote||"")+(k?"-"+String.fromCharCode(65+k):"-A"),abaixo:Ak<minA-0.5||fk<v("minF")-0.01}))}return pecasN};
+        if(dv.frente>0)pecasN=corta(0);else{for(let nn=dv.n;nn>=2;nn--){const pc=corta(nn);if(!pc.some(x=>x.abaixo)||nn===2){pecasN=pc;break}}if(pecasN&&pecasN.some(x=>x.abaixo)&&!nl.abaixo)pecasN=null}
+        if(pecasN)info.div=pecasN.map(x=>({A:x.A,f:x.front,abaixo:x.abaixo}))}
       if(pecasN&&pecasN.length)pecasN.forEach(x=>L.lots.push(x));else L.lots.push(nl)}
     else if(J.como==="infra"){let add=0;lots.forEach(l=>{if(l.kind==="infra")return;tira(l);l.kind="infra";l.uso=J.uso;l.junta=J.id;add+=lotArea(l)});add+=sobA;cells.forEach(r=>r.uso=J.uso);
       L.infraJ=(L.infraJ||0)+add;L.infraExtra=(L.infraExtra||[]).concat(cells);L.infraJUsos=(L.infraJUsos||[]).concat([J.uso||"Infraestrutura"]);L.remA=Math.max(0,L.remA-sobA);info.ok=true;info.A=add;info.uso=J.uso;
@@ -2099,6 +2103,11 @@ function juntaAoInst(L){const inst=L.lots.filter(l=>l.kind==="inst");if(!inst.le
   if(L.instGrupos&&L.instGrupos.length){const g=L.instGrupos.reduce((m,x)=>x.A>m.A?x:m);g.A+=lotJ+sobJ}}
 /* lazer acima do pedido na lei: devolve como lote os lotes inteiros da borda do lazer, que dão para a rua, até ficar o mais perto possível do pedido (sem ficar abaixo) */
 /* lote que ficou num entalhe do lazer (lazer encostado em 2 ou mais lados dele) entra no lazer: a praça fica sem lote dentro */
+/* regra geral: lote abaixo do mínimo da lei nunca fica como lote. Primeiro junta sozinho ao vizinho (abaixo, autoJuntaAbx); o que não der um lote regular vira área comum/sobra (não é vendido) */
+let AB_KEEP=false;
+function semAbaixo(L){const ab=L.lots.filter(l=>l.kind==="lot"&&l.abaixo);if(!ab.length)return;let A=0;ab.forEach(l=>{A+=lotArea(l)});L.lots=L.lots.filter(l=>!ab.includes(l));L.remA+=A;const real=L.lots.filter(l=>l.kind==="lot");L.nLots=real.length;L.lotA=real.reduce((a,l)=>a+lotArea(l),0);L.abxComum={n:ab.length,A,ls:ab.map(l=>[l.quadra,l.lote,Math.round(l.x),Math.round(l.y),+l.w.toFixed(1),+l.h.toFixed(1),Math.round(lotArea(l)),l.irr?"irr":"",l.junta?"J":"",l.lado?"lado":"",l.semJ?"semJ":""])}}
+function autoJuntaAbx(){if(AB_KEEP||!LAST||!LAST.nAbxAntes||!gleba)return;const sig=JSON.stringify([LAST.nAbxAntes,JUNT.length,v("fr"),v("pr"),v("minA"),v("minF"),gleba&&gleba.nome]);if(autoJuntaAbx.sig===sig)return;autoJuntaAbx.sig=sig;
+  clearTimeout(autoJuntaAbx.t);autoJuntaAbx.t=setTimeout(()=>{if(!LAST||!LAST.nAbxAntes)return;try{jTodasSobras(true)}catch(e){console.warn(e);AB_KEEP=false;render()}autoJuntaAbx.sig=JSON.stringify([LAST.nAbxAntes,JUNT.length,v("fr"),v("pr"),v("minA"),v("minF"),gleba&&gleba.nome])},60)}
 function tapaEntalhe(L){if(!L.lots.some(l=>l.kind==="inst"))return;let add=0,n=0;for(let it=0;it<10;it++){let mud=false;const inst=L.lots.filter(l=>l.kind==="inst");
   L.lots.forEach(l=>{if(l.kind!=="lot"||l.junta)return;const e=1.0,ls=new Set();inst.forEach(g=>{const ox=Math.min(l.x+l.w,g.x+g.w)-Math.max(l.x,g.x),oy=Math.min(l.y+l.h,g.y+g.h)-Math.max(l.y,g.y);
     if(oy>Math.min(l.h,g.h)*0.3){if(Math.abs(g.x+g.w-l.x)<e)ls.add("e");if(Math.abs(l.x+l.w-g.x)<e)ls.add("d")}if(ox>Math.min(l.w,g.w)*0.3){if(Math.abs(g.y+g.h-l.y)<e)ls.add("b");if(Math.abs(l.y+l.h-g.y)<e)ls.add("c")}});
@@ -2394,7 +2403,8 @@ $("jAutoBox").addEventListener("click",e=>{const b=e.target.closest("[data-ja]")
   if(a==="semdiv"){delete J.div;saveState();render();jAutoBox();return}
   if(a==="div"){const n=Math.max(2,Math.round(+($("jaN")||{}).value||2));J.div={n};render();jCorrigeDiv([J.id]);saveState();jAutoBox()}});
 /* todas as sobras e lotes brancos de uma vez: cada um vai para o vizinho; onde a soma der 2 ou mais lotes da lei, divide de novo */
-function jTodasSobras(dividir){if(!LAST)return;const t=$("toast");let nJ=0,nDiv=0,nLot=0;const pulou=new Set();const ids=[];
+function jTodasSobras(dividir){if(!LAST)return;AB_KEEP=true;try{return jTodasSobras0(dividir)}finally{AB_KEEP=false;render()}}
+function jTodasSobras0(dividir){const t=$("toast");render();let nJ=0,nDiv=0,nLot=0;const pulou=new Set();const ids=[];
   if(dividir)JUNT.filter(j=>j.auto&&j.como==="lote"&&!j.div).forEach(J=>{const nl=LAST.lots.find(l=>l.junta===J.id&&l.kind==="lot");if(!nl)return;const m=jMedidas(nl,!!J.lado);const n=jNMax(m.A,m.f);if(n>=2){J.div={n};nDiv++;ids.push(J.id)}});
   if(nDiv)render();
   /* em rodadas: escolhe de uma vez um vizinho para cada peça branca (cada lote recebe uma peça por rodada) e desenha uma vez só */
@@ -2410,7 +2420,7 @@ function jTodasSobras(dividir){if(!LAST)return;const t=$("toast");let nJ=0,nDiv=
   if(dividir)jCorrigeDiv(ids);nDiv=JUNT.filter(j=>ids.includes(j.id)&&j.div).length;
   saveState();render();JAUTO=ids.length?{multi:ids}:null;jAutoBox();
   const resto=LAST.lots.filter(l=>l.kind==="lot"&&l.abaixo).length;
-  if(t)t.textContent=(nJ+nLot?`Juntei ${nLot} lote(s) branco(s) e ${nJ} sobra(s) aos lotes vizinhos${nDiv?`; ${nDiv} junção(ões) foram divididas de novo em lotes dentro da lei`:""}.`:"Nenhuma sobra pôde ser juntada.")+(resto?` Ainda há ${resto} lote(s) branco(s) que não dão um lote regular com o vizinho (ficaria torto ou passaria do fundo máximo): junte à mão ou ao lazer. Sobras maiores que o lote mínimo ficam como estão.`:"")+(ids.length?" Use \"Desfazer última junção\" ou \"Desfazer todas\" para voltar.":"")}
+  if(t)t.textContent=(nJ+nLot?`Juntei ${nLot} lote(s) branco(s) e ${nJ} sobra(s) aos lotes vizinhos${nDiv?`; ${nDiv} junção(ões) foram divididas de novo em lotes dentro da lei`:""}.`:"Nenhuma sobra pôde ser juntada.")+(resto?` Ainda há ${resto} lote(s) branco(s) que não dão um lote regular com o vizinho (ficaria torto ou passaria do fundo máximo): ficam como área comum (sobra), sem virar lote. Sobras maiores que o lote mínimo ficam como estão.`:"")+(ids.length?" Use \"Desfazer última junção\" ou \"Desfazer todas\" para voltar.":"")}
 /* esquina entre duas estradas/rodovias (pelos nomes dos lados): a maior sobra junto dela vira área de poço e reservatório */
 function jEsquinaSobra(L){const P=L.P,n=P.length;if(!n)return null;const rua=s=>/rodovia|estrada|\b(ms|br|sp|pr|go|mt|mg|ba|rs|sc)[- ]?\d|\brua\b|avenida|\bav\.|acesso/i.test(s||"")&&!/ferro|ferrovia|f[eé]rrea/i.test(s||"");
   const nm=i=>{try{return nomeLado(i)||""}catch(e){return""}};const cant=[];for(let i=0;i<n;i++){const a=nm((i-1+n)%n),b=nm(i);const A0=P[(i-1+n)%n],B0=P[i],C0=P[(i+1)%n];const u=[B0[0]-A0[0],B0[1]-A0[1]],w=[C0[0]-B0[0],C0[1]-B0[1]];const cosT=(u[0]*w[0]+u[1]*w[1])/((Math.hypot(...u)*Math.hypot(...w))||1);const vira=cosT<Math.cos(Math.PI/4);
