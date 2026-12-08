@@ -1956,10 +1956,14 @@ function aplicarJuntas(L){L.juntInfo=[];if(!JUNT.length)return;const toca=(a,b,e
     const tira=l=>{const a=lotArea(l);if(l.kind==="inst")L.instA-=a;else if(l.kind==="verde")L.verdeA-=a;else if(l.kind==="infra")L.infraJ=(L.infraJ||0)-a};
     if(J.como==="lote"){let parts=lots.map(l=>lotPts(l)).concat(juntaCelulas(cells,st).map(r=>{const Q=clipRect(L.P,r);return Q.length>=3?Q:null}).filter(Boolean));
       let A=lots.reduce((a,l)=>a+lotArea(l),0)+sobA;
+      /* pedaço de sobra que não encosta no lote (junção antiga, desenho mudou) não entra: o lote fica de uma peça só */
+      let sobFora=0;if(lots.length&&parts.length>lots.length){const bbq=Q=>{let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;Q.forEach(q=>{x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])});return{x0,x1,y0,y1}};const B0=parts.map(bbq);const enc=(a,b)=>a.x0<=b.x1+0.3&&b.x0<=a.x1+0.3&&a.y0<=b.y1+0.3&&b.y0<=a.y1+0.3;
+        const ok=new Set(lots.map((_,i)=>i));const fila=[...ok];while(fila.length){const j=fila.pop();for(let i=0;i<B0.length;i++){if(!ok.has(i)&&enc(B0[i],B0[j])){ok.add(i);fila.push(i)}}}
+        if(ok.size<parts.length){parts.forEach((Q,i)=>{if(!ok.has(i))sobFora+=Math.abs(areaPoly(Q))});parts=parts.filter((_,i)=>ok.has(i));A-=sobFora}}
       if(J.ret&&L.G.origin){const E=esticaJunta(L,J,lots);if(E){parts=[E.Q];A=E.A;info.esticado=E}}
       lots.forEach(tira);const big=parts.reduce((m,Q)=>Math.abs(areaPoly(Q))>Math.abs(areaPoly(m))?Q:m,parts[0]);const B=bb([].concat(...parts));
       const f0=lots.find(l=>l.kind==="lot")||lots[0]||{};const nl={kind:"lot",junta:J.id,parts,poly:big,A,x:B.x,y:B.y,w:B.w,h:B.h,row:f0.row||0,q:f0.q||0,quadra:f0.quadra,lote:f0.lote,irr:true,front:Math.max(0,...lots.map(l=>l.front||Math.min(l.w,l.h))),abaixo:A<minA-0.5};
-      L.lots=L.lots.filter(l=>!lots.includes(l));L.remA=Math.max(0,L.remA-sobA);info.ok=true;info.A=A;info.abaixo=nl.abaixo;info.nome=f0.quadra?`Q${f0.quadra} L${f0.lote}`:"lote juntado";
+      L.lots=L.lots.filter(l=>!lots.includes(l));L.remA=Math.max(0,L.remA-sobA+sobFora);info.ok=true;info.sobFora=sobFora;info.A=A;info.abaixo=nl.abaixo;info.nome=f0.quadra?`Q${f0.quadra} L${f0.lote}`:"lote juntado";
       /* dividir de novo: fatias com a frente para a rua (cortes perpendiculares à frente), em partes iguais ou com a frente digitada */
       const dv=J.div;let pecasN=null;
       if(dv&&(dv.n>=2||dv.frente>0)){const lado=!!(f0.lado);const ax=lado?1:0;const lo=Math.min(...parts.map(Q=>Math.min(...Q.map(q=>q[ax])))),hi=Math.max(...parts.map(Q=>Math.max(...Q.map(q=>q[ax]))));
@@ -2415,7 +2419,7 @@ function jTodasSobras0(dividir){const t=$("toast");render();let nJ=0,nDiv=0,nLot
       if(dividir){const P=jPeca(L,c.k),b=jBB(lotPts(vz.l));const B=jBB([].concat(...P.rects.map(r=>[[r.x,r.y],[r.x+r.w,r.y+r.h]]),[[b.x,b.y],[b.x+b.w,b.y+b.h]]));const n=jNMax(P.A+lotArea(vz.l),vz.l.lado?B.h:B.w);if(n>=2){J.div={n};nDiv++}}
       JUNT.push(J);novos.push({id,k:c.k,lado:!!vz.l.lado})}
     if(!novos.length)break;render();
-    const falhou=novos.filter(x=>{const inf=(LAST.juntInfo||[]).find(i=>i.id===x.id);return!inf||!inf.ok});if(falhou.length){JUNT=JUNT.filter(j=>!falhou.some(x=>x.id===j.id));falhou.forEach(x=>pulou.add(x.k));render()}
+    const falhou=novos.filter(x=>{const inf=(LAST.juntInfo||[]).find(i=>i.id===x.id);return!inf||!inf.ok||inf.sobFora>0.5});if(falhou.length){JUNT=JUNT.filter(j=>!falhou.some(x=>x.id===j.id));falhou.forEach(x=>pulou.add(x.k));render()}
     novos.filter(x=>!falhou.includes(x)).forEach(x=>{if(x.k[0]==="S")nJ++;else nLot++;ids.push(x.id)})}
   if(dividir)jCorrigeDiv(ids);nDiv=JUNT.filter(j=>ids.includes(j.id)&&j.div).length;
   saveState();render();JAUTO=ids.length?{multi:ids}:null;jAutoBox();
