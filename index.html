@@ -546,6 +546,38 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
     <h3 style="margin-top:16px">Custos item a item</h3>
     <div class="tablewrap"><table id="vCustos"></table></div>
     <div class="actions" style="margin-top:6px"><button type="button" class="btn" id="vZerar">Voltar todos os preços às sugestões</button><button type="button" class="btn" id="vCsv">Baixar custos e fluxo (.csv)</button></div>
+    <h3 style="margin-top:18px" id="hPlan">Vendas e viabilidade (como na sua planilha)</h3>
+    <p class="hint">Mesma conta da planilha de referência (Dados do parcelamento, Carteira e VE-PE), com os lotes, as áreas e o custo total deste projeto. Cada lote é vendido pelo próprio tamanho.</p>
+    <details style="margin:8px 0" open><summary>Dados da comercialização (editáveis)</summary>
+      <div class="row3" style="margin-top:8px">
+        <label>Entrada total, com a comissão (% do lote)<input type="number" step="0.5" data-v="pEnt"></label>
+        <label>Comissão da corretagem (% do lote)<input type="number" step="0.5" data-v="pCom"></label>
+        <label>Índice financeiro: IPCA (% ao ano)<input type="number" step="0.5" data-v="pIdx"></label>
+        <label>Juros (% ao ano)<input type="number" step="0.5" data-v="pJur"></label>
+        <label>Multiplicador<input type="number" step="0.05" data-v="pMult"></label>
+        <label>Total de anos do parcelamento<input type="number" step="1" data-v="pAnos"></label>
+        <label>Desconto da parcela paga em dia (%)<input type="number" step="1" data-v="pDesc"></label>
+        <label>% da sociedade: incorporador (o resto é do terrenista)<input type="number" step="5" data-v="pSoc"></label>
+        <label>Estimativa de recebimento (% dos lotes vendidos)<input type="number" step="5" data-v="pEst"></label>
+        <label>Lotes bloqueados pelo município (garantia, %)<input type="number" step="5" data-v="pBloq"></label>
+        <label>Taxa de adm. da carteira e despesas (%)<input type="number" step="0.5" data-v="pAdm"></label>
+        <label>IRPJ (%)<input type="number" step="0.5" data-v="pIr"></label>
+        <label>Taxa mínima de atratividade (% ao ano)<input type="number" step="0.5" data-v="pTma"></label>
+        <label>Simulador: valor desejado da parcela (R$)<input type="number" step="10" data-v="pParcIdeal" placeholder="opcional"></label>
+      </div>
+    </details>
+    <div class="cols">
+      <div><h3>Resumo da comercialização (lote médio)</h3><div class="tablewrap"><table id="pResumo"></table></div></div>
+      <div><h3>Arrecadação</h3><div class="tablewrap"><table id="pArrec"></table></div>
+        <h3 style="margin-top:14px">Viabilidade econômica</h3><div class="tablewrap"><table id="pVE"></table></div></div>
+    </div>
+    <h3 style="margin-top:16px">Tabela de vendas por tamanho de lote</h3>
+    <div class="tablewrap"><table id="pTab"></table></div>
+    <h3 style="margin-top:16px">Carteira (parcelas por ano)</h3>
+    <div class="tablewrap"><table id="pCart"></table></div>
+    <details style="margin:8px 0"><summary><b>VE-PE mês a mês: arrecadação, % custeada e saldo em caixa</b></summary><div class="tablewrap" style="max-height:420px;overflow:auto"><table id="pMes"></table></div></details>
+    <h3 style="margin-top:18px">Outra forma de ver: vendas ao longo do tempo (Tabela Price)</h3>
+    <p class="hint">Aqui os lotes são vendidos aos poucos (lotes por mês), e a obra é paga no prazo da lei. Serve para ver quanto dinheiro sai do bolso antes das vendas pagarem a obra.</p>
     <div class="cols" style="margin-top:16px">
       <div><h3>Resumo em palavras simples</h3><div class="tablewrap"><table id="vResumo"></table></div></div>
       <div><h3>Um lote, do começo ao fim</h3><div class="tablewrap"><table id="vUmLote"></table></div>
@@ -2606,7 +2638,7 @@ $("drenBuscar").addEventListener("click",()=>{ELEV.err="";drenBuscar(true)});
 const UFS=[["AC","Acre",2338.39],["AL","Alagoas",1844.58],["AP","Amapá",2032.98],["AM","Amazonas",2004.68],["BA","Bahia",1883.69],["CE","Ceará",1890.17],["DF","Distrito Federal",2062.82],["ES","Espírito Santo",1813.22],["GO","Goiás",2025.78],["MA","Maranhão",1977.30],["MT","Mato Grosso",2141.55],["MS","Mato Grosso do Sul",1953.53],["MG","Minas Gerais",1866.71],["PA","Pará",2039.71],["PB","Paraíba",1929.76],["PR","Paraná",2166.36],["PE","Pernambuco",1799.75],["PI","Piauí",1879.63],["RJ","Rio de Janeiro",2178.29],["RN","Rio Grande do Norte",1893.33],["RS","Rio Grande do Sul",1981.13],["RO","Rondônia",2196.18],["RR","Roraima",2191.40],["SC","Santa Catarina",2255.42],["SP","São Paulo",2096.45],["SE","Sergipe",1778.93],["TO","Tocantins",2088.94]];
 const SINAPI={mes:"out/2026",fonte:"tabela embutida (IBGE, SINAPI out/2026)",v:Object.fromEntries(UFS.map(u=>[u[0],u[2]]))};
 const VIAB_BASE_UF="MS";/* preços sugeridos foram levantados em MS */
-const VIAB_DEF={vel:3,lanc:13,ent:10,com:5,np:120,juros:10,ipca:4.5,inad:5,imp:6,adm:10,tma:12,prazo:48,et1:50,impr:5,esp:15,pCasc:20,dist:15,hPatrol:300,hRolo:190,hPipa:210,hPa:170,hCac:210,rLeito:800,pocoM:120,pocoR:400};
+const VIAB_DEF={vel:3,lanc:13,ent:10,com:5,np:120,juros:10,ipca:4.5,inad:5,imp:6,adm:10,tma:12,prazo:48,et1:50,impr:5,esp:15,pCasc:20,dist:15,hPatrol:300,hRolo:190,hPipa:210,hPa:170,hCac:210,rLeito:800,pocoM:120,pocoR:400,pEnt:15,pCom:5,pIdx:4,pJur:8,pMult:1.2,pAnos:10,pDesc:10,pSoc:90,pEst:70,pBloq:0,pAdm:10,pIr:6,pTma:12};
 let VIAB={p:{},q:{},casc:true,muro:null,itbi:false,mun:"",uf:"",pm2:null,fator:null,anuncios:""};
 const MUN={uf:"",lista:null,pop:null,popMun:""};
 const vnum=x=>x===""||x==null||!isFinite(+x)?null:+x;
@@ -2699,6 +2731,7 @@ function viabRender(L){if(!$("viabPanel")||!L)return;const R=viabCalc(L),P=R.P;c
   /* resumo */
   const rs=[];const tr=(a,b,c)=>rs.push(`<tr${c?' style="font-weight:700"':""}><td>${a}</td><td class="n">${b}</td></tr>`);
   tr("Lotes à venda",fmt(P.n)+" lotes, "+fmt(P.area)+" m²");tr("Ruas novas",fmt(P.via)+" m");tr("Custo para fazer o loteamento",vM(R.total),1);
+  try{planRender(R)}catch(e){console.warn(e)}
   if(!P.n){$("vResumo").innerHTML="<tbody><tr><td>Desenhe o loteamento para ver a viabilidade.</td></tr></tbody>";$("vUmLote").innerHTML="";$("vTam").innerHTML="";$("vGraf").innerHTML="";return}
   if(R.pm2==null){tr("Preço do m²","digite o preço do m² ou cole anúncios do município");$("vResumo").innerHTML="<tbody>"+rs.join("")+"</tbody>";$("vUmLote").innerHTML="";$("vTam").innerHTML="";$("vGraf").innerHTML="";$("vNota").textContent="";return}
   tr("Valor de todos os lotes à vista (R$ "+fmt(R.pm2)+"/m²)",vM(R.vgv));tr("Meses para vender tudo ("+fmt(viabPar("vel"),1)+" por mês)",fmt(R.mVenda)+" meses");
@@ -2715,6 +2748,26 @@ function viabRender(L){if(!$("viabPanel")||!L)return;const R=viabCalc(L),P=R.P;c
   $("vTam").innerHTML=`<thead><tr><th>Tamanho</th><th class="n">Lotes</th><th class="n">Preço à vista</th><th class="n">No ato</th><th class="n">Parcela inicial</th><th class="n">Total à vista</th></tr></thead><tbody>`+R.tam.map(t=>{const pv=t.s/t.n*R.pm2;return `<tr><td>${t.n>1?"média "+fmt(t.s/t.n)+" m² ("+fmt(t.a-25)+" a "+fmt(t.a+25)+")":fmt(t.s)+" m²"}</td><td class="n">${fmt(t.n)}</td><td class="n">${vM(pv)}</td><td class="n">${vM(pv*(R.ent+R.com))}</td><td class="n">${vM(viabPrice(pv*R.fin,R.np,R.jA))}</td><td class="n">${vM(t.s*R.pm2)}</td></tr>`}).join("")+`<tr><td><b>Total</b></td><td class="n"><b>${fmt(P.n)}</b></td><td></td><td></td><td></td><td class="n"><b>${vM(R.vgv)}</b></td></tr></tbody>`;
   viabGraf(R);
   $("vNota").textContent=`Cada lote é vendido pelo próprio tamanho (m² × R$/m²). Mês 1 = início da aprovação; vendas e obra começam no mês ${R.lanc} (registro). A parcela é fixa (Tabela Price) e sobe pela inflação a cada 12 meses. Estudo preliminar: confirme preços com fornecedores e os impostos com o contador.`}
+/* modelo da planilha de referência do usuário (Dados do parcelamento, Carteira, VE-PE) */
+function planTIR(fl){const npv=r=>fl.reduce((s,x,i)=>s+x/Math.pow(1+r,i),0);let lo=-0.99,hi=10;if(npv(lo)*npv(hi)>0)return null;for(let i=0;i<200;i++){const mi=(lo+hi)/2;if(npv(lo)*npv(mi)<=0)hi=mi;else lo=mi}return(lo+hi)/2}
+function planCalc(R){const k=x=>viabPar(x)/100,P=R.P;if(!P.n||R.pm2==null)return null;const n=P.n,vgv=P.area*R.pm2,pv=vgv/n;
+  const e=k("pEnt"),c=k("pCom"),r=k("pIdx")+k("pJur"),mult=viabPar("pMult"),anos=Math.max(1,Math.round(viabPar("pAnos"))),N=anos*12,desc=k("pDesc"),soc=k("pSoc"),est=k("pEst"),bloq=k("pBloq"),adm=k("pAdm"),ir=k("pIr"),tma=k("pTma");
+  const com=pv*c,entT=pv*e,entNet=entT-com,parc=mult*(pv-entT)/N,parcC=desc<1?parc/(1-desc):parc,contr=parcC*N+entT;
+  const py=[];for(let y=1;y<=anos;y++)py.push(parc*Math.pow(1+r,y-1));const somaP=py.reduce((s,x)=>s+12*x,0);
+  const cart=n*(entNet+somaP)+com*n;const fl=[-R.total,...py.map(x=>12*x*n*est*(1-ir))];const tir=planTIR(fl);const vpl=fl.slice(1).reduce((s,x,i)=>s+x/Math.pow(1+tma,i+1),0)+fl[0];
+  const disp=n*(1-bloq),bN=n*bloq;const M=[];let ac=0,rel=0,pe=null;
+  for(let m=1;m<=N;m++){if(m>1&&(m-1)%6===0&&M.length)rel=Math.min(bN,bN*M[M.length-1].pc);const est0=disp+rel,ve=est0*est;const pl=py[Math.floor((m-1)/12)]*(1-adm-ir)*soc;const ar=pl*ve;ac+=ar+(m===1?ve*entNet*soc*(1-ir-adm):0);const pc=R.total>0?ac/R.total:1;if(pe==null&&pc>=1)pe=m;M.push({m,pl,est0,ve,ar,ac,pc,saldo:ac-R.total,rel})}
+  const ideal=vnum(VIAB.pParcIdeal);let sim=null;if(ideal){const pvI=ideal*N/(mult*(1-e));sim={pv:pvI,m2:pvI/(P.area/n)}}
+  return{n,vgv,pv,e,c,r,mult,anos,N,desc,soc,est,ir,adm,tma,com,entT,entNet,parc,parcC,contr,py,somaP,cart,tir,vpl,fl,M,pe,sim,custo:R.total,area:P.area}}
+function planRender(R){const Q=planCalc(R);const ids=["pResumo","pArrec","pVE","pTab","pCart","pMes"];if(!Q){ids.forEach(i=>$(i).innerHTML=i==="pResumo"?`<tbody><tr><td>${R.P.n?"Digite o preço do m² (ou use o levantamento de mercado) para ver as vendas.":"Desenhe o loteamento para ver as vendas."}</td></tr></tbody>`:"");return}
+  const p=x=>fmt(x*100,1)+"%";const rows=a=>"<tbody>"+a.map(r=>`<tr${r[2]?' style="font-weight:700"':""}><td>${r[0]}</td><td class="n">${r[1]}</td></tr>`).join("")+"</tbody>";
+  $("pResumo").innerHTML=rows([["Lotes",fmt(Q.n)+" ("+fmt(Q.area)+" m², média "+fmt(Q.area/Q.n)+" m²)"],["Valor do m² do lote","R$ "+fmt(R.pm2)],["Valor do lote, à vista",vM(Q.pv),1],["Comissão da corretagem ("+p(Q.c)+")",vM(Q.com)],["% total de reajuste ao ano (IPCA + juros)",p(Q.r)],["Entrada total ("+p(Q.e)+")",vM(Q.entT)],["   entrada do incorporador (sem a comissão, "+p(Q.soc)+")",vM(Q.entNet*Q.soc)],["   entrada do terrenista ("+p(1-Q.soc)+")",vM(Q.entNet*(1-Q.soc))],["Nº de parcelas",fmt(Q.N)],["Parcela com desconto, paga em dia",vM(Q.parc),1],["Parcela que vai para o contrato (sem desconto de "+p(Q.desc)+")",vM(Q.parcC)],["Valor do lote no contrato parcelado",vM(Q.contr)]].concat(Q.sim?[["Simulador: para parcela de R$ "+fmt(vnum(VIAB.pParcIdeal))+", o lote médio sai por",vM(Q.sim.pv)+" (R$ "+fmt(Q.sim.m2)+"/m²)",1]]:[]));
+  $("pArrec").innerHTML=rows([["Valor total da venda à vista (VGV)",vM(Q.vgv),1],["   incorporador",vM(Q.vgv*Q.soc)],["   terrenista",vM(Q.vgv*(1-Q.soc))],["Valor total de comissão paga",vM(Q.com*Q.n)],["Valor total da carteira (entradas + parcelas com reajuste)",vM(Q.cart),1],["   incorporador",vM(Q.cart*Q.soc)],["   terrenista",vM(Q.cart*(1-Q.soc))],["Renda passiva por mês (1º ano, todos os lotes)",vM(Q.parc*Q.n)],["   incorporador",vM(Q.parc*Q.n*Q.soc)],["   terrenista",vM(Q.parc*Q.n*(1-Q.soc))]]);
+  $("pVE").innerHTML=rows([["Custo total do empreendimento (desta seção)",vM(Q.custo)],["Total de lotes / bloqueados / disponíveis",fmt(Q.n)+" / "+fmt(Q.n*viabPar("pBloq")/100,0)+" / "+fmt(Q.n*(1-viabPar("pBloq")/100),0)],["TIR (taxa interna de retorno, ao ano)",Q.tir==null?"–":p(Q.tir),1],["VPL (valor presente líquido, a "+p(Q.tma)+" ao ano)",vM(Q.vpl),1],["Ponto de equilíbrio (mês em que a arrecadação paga o custo)",Q.pe?"mês "+Q.pe:"INVIÁVEL",1]]);
+  const g=new Map();R.P.lots.forEach(l=>{const a=lotArea(l);const kk=Math.round(a/50)*50;const o=g.get(kk)||{a:kk,n:0,s:0};o.n++;o.s+=a;g.set(kk,o)});
+  $("pTab").innerHTML=`<thead><tr><th>Tamanho</th><th class="n">Lotes</th><th class="n">À vista</th><th class="n">Entrada (${p(Q.e)})</th><th class="n">Parcela em dia</th><th class="n">Parcela contrato</th><th class="n">Valor no contrato</th></tr></thead><tbody>`+[...g.values()].sort((a,b)=>b.n-a.n||a.a-b.a).map(t=>{const pv=t.s/t.n*R.pm2,pa=Q.mult*pv*(1-Q.e)/Q.N,pc=Q.desc<1?pa/(1-Q.desc):pa;return `<tr><td>${t.n>1?"média "+fmt(t.s/t.n)+" m²":fmt(t.s)+" m²"}</td><td class="n">${fmt(t.n)}</td><td class="n">${vM(pv)}</td><td class="n">${vM(pv*Q.e)}</td><td class="n">${vM(pa)}</td><td class="n">${vM(pc)}</td><td class="n">${vM(pc*Q.N+pv*Q.e)}</td></tr>`}).join("")+"</tbody>";
+  $("pCart").innerHTML=`<thead><tr><th>Período</th><th class="n">Parcela por lote</th><th class="n">Mensal, empreendimento</th><th class="n">Incorporador</th><th class="n">Terrenista</th><th class="n">Anual, empreendimento</th></tr></thead><tbody><tr><td>Entrada</td><td class="n">${vM(Q.entT)}</td><td class="n">${vM(Q.entT*Q.n)}</td><td class="n">${vM(Q.entT*Q.n*Q.soc)}</td><td class="n">${vM(Q.entT*Q.n*(1-Q.soc))}</td><td class="n">${vM(Q.entT*Q.n)}</td></tr>`+Q.py.map((x,i)=>`<tr><td>${i+1}º ano</td><td class="n">${vM(x)}</td><td class="n">${vM(x*Q.n)}</td><td class="n">${vM(x*Q.n*Q.soc)}</td><td class="n">${vM(x*Q.n*(1-Q.soc))}</td><td class="n">${vM(12*x*Q.n)}</td></tr>`).join("")+"</tbody>";
+  $("pMes").innerHTML=`<thead><tr><th class="n">Mês</th><th class="n">Por lote, incorporador (líquido)</th><th class="n">Lotes em estoque</th><th class="n">Lotes vendidos (${p(Q.est)})</th><th class="n">Arrecadação do mês</th><th class="n">Acumulada</th><th class="n">% custeada</th><th class="n">Saldo em caixa</th></tr></thead><tbody>`+Q.M.map(r=>`<tr${r.m===Q.pe?' style="font-weight:700"':""}><td class="n">${r.m}</td><td class="n">${vM(r.pl)}</td><td class="n">${fmt(r.est0,1)}</td><td class="n">${fmt(r.ve,1)}</td><td class="n">${vM(r.ar)}</td><td class="n">${vM(r.ac)}</td><td class="n">${p(r.pc)}</td><td class="n">${vM(r.saldo)}</td></tr>`).join("")+"</tbody>"}
 function viabGraf(R){const F=R.F&&R.F.slice(0,Math.max(60,(R.volta||R.mMin||0)+36));if(!F||!F.length){$("vGraf").innerHTML="";return}const W=520,H=180,pl=62,pb=22,pt=8;const mx=Math.max(...F.map(r=>r.ac),1),mn=Math.min(...F.map(r=>r.ac),-1);
   const X=m=>pl+(m-1)/(F.length-1||1)*(W-pl-6),Y=y=>pt+(mx-y)/(mx-mn)*(H-pt-pb);const d=F.map((r,i)=>(i?"L":"M")+X(r.m).toFixed(1)+" "+Y(r.ac).toFixed(1)).join("");
   const z=Y(0);const ab=x=>Math.abs(x)>=1e6?fmt(x/1e6,1)+" mi":fmt(x/1e3,0)+" mil";const ticks=[];for(let a=12;a<=F.length;a+=Math.max(12,Math.ceil(F.length/120)*12))ticks.push(a);
@@ -2763,7 +2816,7 @@ function viabCsv(){const R=viabCalc(LAST);const q=s=>'"'+String(s).replace(/"/g,
   if(R.F)s+="Mês;Lotes vendidos;No ato;Parcelas;Comissão;Impostos;Cobrança;Receita líquida;Custo;Saldo do mês;Acumulado\n"+R.F.map(r=>[r.m,r.ve,n(r.entR),n(r.pr),n(r.comP),n(r.tx),n(r.ad),n(r.rec),n(r.c),n(r.s),n(r.ac)].join(";")).join("\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+s],{type:"text/csv"}));a.download="custos-viabilidade.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function viabUI(){const box=$("viabPanel");if(!box)return;$("vUf").innerHTML='<option value="">—</option>'+UFS.map(u=>`<option value="${u[0]}">${u[0]} · ${esc(u[1])}</option>`).join("");
-  box.querySelectorAll("[data-v]").forEach(el=>{const k=el.dataset.v;el.placeholder=fmt(VIAB_DEF[k],String(VIAB_DEF[k]).includes(".")?1:0);el.value=VIAB[k]==null?"":VIAB[k]});
+  box.querySelectorAll("[data-v]").forEach(el=>{const k=el.dataset.v;if(k in VIAB_DEF)el.placeholder=fmt(VIAB_DEF[k],String(VIAB_DEF[k]).includes(".")?(k==="pMult"?2:1):0);el.value=VIAB[k]==null?"":VIAB[k]});
   $("vMun").value=VIAB.mun||"";$("vFator").value=VIAB.fator==null?"":VIAB.fator;$("vPm2").value=VIAB.pm2==null?"":VIAB.pm2;$("vAnuncios").value=VIAB.anuncios||"";$("vCasc").checked=VIAB.casc!==false;$("vItbi").checked=!!VIAB.itbi;$("vMuro").checked=VIAB.muro==null?($("condFechado")?$("condFechado").checked:true):VIAB.muro;viabMercado()}
 (function(){const box=$("viabPanel");if(!box)return;const re=()=>{saveState();try{viabRender(LAST)}catch(er){console.warn(er)}};
   box.addEventListener("input",e=>{const t=e.target;if(t.dataset.v){VIAB[t.dataset.v]=vnum(t.value);return re()}if(t.dataset.vq){VIAB.q[t.dataset.vq]=vnum(t.value);if(VIAB.q[t.dataset.vq]==null)delete VIAB.q[t.dataset.vq];return re()}if(t.dataset.vp){VIAB.p[t.dataset.vp]=vnum(t.value);if(VIAB.p[t.dataset.vp]==null)delete VIAB.p[t.dataset.vp];return re()}
