@@ -916,16 +916,24 @@ function layout(G,opt,fiArg,quick){
     const rs=ys.map(xsAt).filter(Boolean),wsS=rs.map(r=>r[1]-r[0]).sort((a,b)=>a-b),wMed=wsS.length?wsS[wsS.length>>1]:0;/* as pontas tortas da gleba não estreitam o corredor da rua */
     let xlMax=-Infinity,xrMin=Infinity,sm=0,nm=0;rs.forEach(r=>{if(r[1]-r[0]<0.8*wMed)return;xlMax=Math.max(xlMax,r[0]);xrMin=Math.min(xrMin,r[1]);sm+=(r[0]+r[1])/2;nm++});
     if(nm&&xrMin-xlMax>=s){const meio=sm/nm;let a=RU==="esq"?xlMax:RU==="dir"?xrMin-s:Math.max(xlMax,Math.min(xrMin-s,meio-s/2));
+      /* rua na lateral: encosta na divisa comprida daquele lado (a ponta que afunila não puxa a rua para dentro) */
+      if(RU==="esq"||RU==="dir"){const cxP=sm/nm;let bl=0,ex=null;for(let i=0;i<P.length;i++){const p0=P[i],p1=P[(i+1)%P.length],dy=Math.abs(p1[1]-p0[1]);if(Math.abs(p1[0]-p0[0])>0.02*dy)continue;const mx=(p0[0]+p1[0])/2;if(RU==="esq"?mx>=cxP:mx<=cxP)continue;if(dy>bl){bl=dy;ex=mx}}
+        if(ex!=null&&bl>0.3*(maxV-yb))a=RU==="esq"?ex:ex-s}
       const yAt=x=>{const t=[];for(let i=0;i<P.length;i++){const c=P[i],d=P[(i+1)%P.length];if((c[0]>x)!==(d[0]>x))t.push(c[1]+(x-c[0])*(d[1]-c[1])/(d[0]-c[0]))}return t.length>=2?[Math.min(...t),Math.max(...t)]:[yb,maxV]};const ya=yAt(a+s/2);
       ruRua={x:a,y:ya[0],w:s,h:ya[1]-ya[0],v:true,spine:true};/* rua encostada na divisa: a tira entre a rua e a divisa torta fica com a rua (sem sobra) */ruRua.cx=a+s/2;if(RU==="esq"){ruRua.x=minU-1;ruRua.w=a+s-ruRua.x}if(RU==="dir")ruRua.w=maxU+1-a;const D=Math.max(opt.fmax||0,p);const lots=[];
       const lados=[];if(RU!=="esq"&&a-minU>3)lados.push(-1);if(RU!=="dir"&&maxU-(a+s)>3)lados.push(1);
       /* quadras no comprimento digitado, separadas por ruas travessas; a última quadra leva o resto */
       const qs=[];{let y=yb;while(y<maxV-0.5){let e=y+qmax;if(maxV-e<fr+s)e=maxV;qs.push([y,Math.min(e,maxV)]);if(e>=maxV)break;ruTrav.push({x:minU-1,y:e,w:maxU-minU+2,h:s,v:false});y=e+s}}
-      /* o lote fica com a testada digitada, ou mais larga quando a gleba não dá a profundidade para a área mínima da lei */
+      /* o lote fica com a testada digitada, ou mais larga quando a gleba não dá a profundidade digitada (mantém a área do lote, nunca abaixo do mínimo da lei) */
       const depAt=(sd,y)=>{const r=xsAt(y);if(!r)return 0;return Math.min(D,sd<0?a-r[0]:r[1]-(a+s))};
       for(const sd of lados){const x0=sd<0?a-D:a+s;const dd=ys.map(y=>depAt(sd,y)).filter(d=>d>1).sort((u,v)=>u-v);const dm=dd.length?dd[dd.length>>1]:D;
         const fs=(opt.minA>0&&dm*fr<opt.minA)?Math.ceil(opt.minA/dm*10)/10:fr;
-        for(let qi=0;qi<qs.length;qi++){const[by0,by1]=qs[qi];const nY=Math.max(1,Math.floor((by1-by0)/fs+1e-9));for(let k=0;k<nY;k++){const y0=by0+k*fs,h=(k===nY-1)?by1-y0:fs;const rc={x:x0,y:y0,w:D,h};if(bOutros(rc))continue;
+        /* onde a gleba afunila, o lote fica mais raso e a testada alarga para manter a área do lote normal (nunca abaixo do mínimo) */
+        const alvo=Math.max(opt.minA||0,fr*p);const dLoc=(y,f)=>{let m=Infinity;for(let t=0.5;t<f;t+=1)m=Math.min(m,depAt(sd,Math.min(y+t,maxV-0.01)));return m===Infinity?depAt(sd,y+f/2):m};
+        const fAt=y=>{let f=fr;for(let it=0;it<4;it++){const d=dLoc(y,f);f=Math.min(4*fr,Math.max(fr,d>1?Math.ceil(alvo/Math.min(d,p)*10)/10:4*fr))}return f};
+        for(let qi=0;qi<qs.length;qi++){const[by0,by1]=qs[qi];const F=[];let yq=by0;for(;;){const f=fAt(yq);if(yq+f>by1+1e-6)break;F.push(f);yq+=f}
+          if(!F.length)F.push(by1-by0);else{const sF=F.reduce((u,v)=>u+v,0),r=by1-yq;for(let i=0;i<F.length;i++)F[i]+=r*F[i]/sF}
+          const nY=F.length;let yAcc=by0;for(let k=0;k<nY;k++){const y0=yAcc,h=F[k];yAcc+=h;const rc={x:x0,y:y0,w:D,h};if(bOutros(rc))continue;
           let Q=clipRect(P,rc);Q=semFaixa(Q,rc,y0+h/2);if(Q.length<3)continue;const A=Math.abs(areaPoly(Q));if(A<30)continue;
           const xf=sd<0?a:a+s;let f0=Infinity,f1=-Infinity;Q.forEach(q=>{if(Math.abs(q[0]-xf)<0.05){f0=Math.min(f0,q[1]);f1=Math.max(f1,q[1])}});const front=f1>f0?f1-f0:0;if(front<2)continue;
           let qx0=Infinity,qx1=-Infinity,qy0=Infinity,qy1=-Infinity;Q.forEach(q=>{qx0=Math.min(qx0,q[0]);qx1=Math.max(qx1,q[0]);qy0=Math.min(qy0,q[1]);qy1=Math.max(qy1,q[1])});
