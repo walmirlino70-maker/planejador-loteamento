@@ -848,7 +848,10 @@ function layout(G,opt,fiArg,quick){
     if(!E)E=[(A[0]+B[0])/2,(A[1]+B[1])/2];piv=E;th=Math.PI/2-Math.atan2(cen[1]-E[1],cen[0]-E[0])}
   /* rua única: o eixo segue o comprimento da gleba (direção em que ela fica mais estreita), a entrada embaixo */
   if(RU){let bt=th,bw=Infinity;for(let i=0;i<n;i++){const p0=G.P[i],p1=G.P[(i+1)%n];if(Math.hypot(p1[0]-p0[0],p1[1]-p0[1])<5)continue;const t=Math.PI/2-Math.atan2(p1[1]-p0[1],p1[0]-p0[0]);let x0=Infinity,x1=-Infinity;G.P.forEach(q=>{const r=R(q,t);x0=Math.min(x0,r[0]);x1=Math.max(x1,r[0])});if(x1-x0<bw-0.01){bw=x1-x0;bt=t}}
-    th=bt;let cyA=(R(A,th)[1]+R(B,th)[1])/2,cyP=0;G.P.forEach(q=>cyP+=R(q,th)[1]);cyP/=n;if(cyA>cyP)th+=Math.PI}
+    th=bt;let cyA=(R(A,th)[1]+R(B,th)[1])/2,cyP=0;G.P.forEach(q=>cyP+=R(q,th)[1]);cyP/=n;if(cyA>cyP)th+=Math.PI
+    /* rua na lateral: o eixo fica paralelo à divisa daquele lado, para a rua encostar nela em todo o comprimento */
+    if(RU==="esq"||RU==="dir"){let cxP=0;G.P.forEach(q=>cxP+=R(q,th)[0]);cxP/=n;let be=null,bl=0;for(let i=0;i<n;i++){const p0=R(G.P[i],th),p1=R(G.P[(i+1)%n],th);let dx=p1[0]-p0[0],dy=p1[1]-p0[1];if(dy<0){dx=-dx;dy=-dy}const l=Math.hypot(dx,dy);if(Math.abs(dx)>0.35*dy)continue;const mx=(p0[0]+p1[0])/2;if(RU==="esq"?mx>=cxP:mx<=cxP)continue;if(l>bl){bl=l;be=[dx,dy]}}
+      if(be)th+=Math.atan2(be[0],be[1])}}
   const rot=p=>R(p,th);const P=G.P.map(rot),lines=G.lines.map(L=>L.map(rot)),restr=G.restr.map(Q=>Q.map(rot)),excl=(G.excl||[]).map(Q=>Q.map(rot)).concat((G.infra||[]).map(i=>i.Q.map(rot))),nExR=(G.excl||[]).length,verdeP=(G.verde||[]).map(Q=>Q.map(rot)),fx=(G.faixas||[]).map(f=>Object.assign({},f,{pts:f.pts.map(rot)}));
   const eA=rot(A),eB=rot(B);const eMin=Math.min(eA[0],eB[0]),eMax=Math.max(eA[0],eB[0]);
   let minU=Infinity,maxU=-Infinity,maxV=-Infinity,minV0=0;P.forEach(p=>{minU=Math.min(minU,p[0]);maxU=Math.max(maxU,p[0]);maxV=Math.max(maxV,p[1]);minV0=Math.min(minV0,p[1])});
@@ -914,7 +917,7 @@ function layout(G,opt,fiArg,quick){
     let xlMax=-Infinity,xrMin=Infinity,sm=0,nm=0;rs.forEach(r=>{if(r[1]-r[0]<0.8*wMed)return;xlMax=Math.max(xlMax,r[0]);xrMin=Math.min(xrMin,r[1]);sm+=(r[0]+r[1])/2;nm++});
     if(nm&&xrMin-xlMax>=s){const meio=sm/nm;let a=RU==="esq"?xlMax:RU==="dir"?xrMin-s:Math.max(xlMax,Math.min(xrMin-s,meio-s/2));
       const yAt=x=>{const t=[];for(let i=0;i<P.length;i++){const c=P[i],d=P[(i+1)%P.length];if((c[0]>x)!==(d[0]>x))t.push(c[1]+(x-c[0])*(d[1]-c[1])/(d[0]-c[0]))}return t.length>=2?[Math.min(...t),Math.max(...t)]:[yb,maxV]};const ya=yAt(a+s/2);
-      ruRua={x:a,y:ya[0],w:s,h:ya[1]-ya[0],v:true,spine:true};/* rua encostada na divisa: a tira entre a rua e a divisa torta fica com a rua (sem sobra) */if(RU==="esq"){ruRua.x=minU-1;ruRua.w=a+s-ruRua.x}if(RU==="dir")ruRua.w=maxU+1-a;const D=Math.max(opt.fmax||0,p);const lots=[];
+      ruRua={x:a,y:ya[0],w:s,h:ya[1]-ya[0],v:true,spine:true};/* rua encostada na divisa: a tira entre a rua e a divisa torta fica com a rua (sem sobra) */ruRua.cx=a+s/2;if(RU==="esq"){ruRua.x=minU-1;ruRua.w=a+s-ruRua.x}if(RU==="dir")ruRua.w=maxU+1-a;const D=Math.max(opt.fmax||0,p);const lots=[];
       const lados=[];if(RU!=="esq"&&a-minU>3)lados.push(-1);if(RU!=="dir"&&maxU-(a+s)>3)lados.push(1);
       /* quadras no comprimento digitado, separadas por ruas travessas; a última quadra leva o resto */
       const qs=[];{let y=yb;while(y<maxV-0.5){let e=y+qmax;if(maxV-e<fr+s)e=maxV;qs.push([y,Math.min(e,maxV)]);if(e>=maxV)break;ruTrav.push({x:minU-1,y:e,w:maxU-minU+2,h:s,v:false});y=e+s}}
@@ -1191,6 +1194,9 @@ function draw(L){
   if(L.app>0)L.lines.forEach(l=>h+=`<polyline points="${pts(l)}" fill="none" stroke="url(#hatch)" stroke-width="${2*L.app}" stroke-linejoin="round" stroke-linecap="round"/>`);
   L.restr.forEach(Q=>h+=`<polygon points="${pts(Q)}" fill="url(#hatch)"/>`);
   L.streets.forEach(c=>h+=`<rect x="${X(c.x).toFixed(2)}" y="${Y(c.y+c.h).toFixed(2)}" width="${c.w.toFixed(2)}" height="${c.h.toFixed(2)}" fill="var(--road)"/>`);
+  /* faixa branca tracejada no meio da rua principal, igual ao mapa */
+  L.streets.filter(c=>c.spine).forEach(sp=>{const xm=sp.cx!=null?sp.cx:sp.x+sp.w/2;let run=null;const runs=[];const y1=sp.y+sp.h;for(let y=sp.y;y<=y1+0.01;y+=1){const yy=Math.min(y,y1);if(pip(xm,yy,L.P)&&(L.Vcut==null||yy<=L.Vcut)){if(!run){run=[yy,yy];runs.push(run)}run[1]=yy}else run=null}
+    runs.forEach(r=>{if(r[1]-r[0]>2)h+=`<line x1="${X(xm).toFixed(2)}" y1="${Y(r[0]).toFixed(2)}" x2="${X(xm).toFixed(2)}" y2="${Y(r[1]).toFixed(2)}" stroke="#fff" stroke-width="${(sw*1.5).toFixed(3)}" stroke-dasharray="${(sw*8).toFixed(2)} ${(sw*6).toFixed(2)}"/>`})});
   L.fx.forEach(f=>h+=`<polyline points="${pts(f.pts)}" fill="none" stroke="var(--faixa)" stroke-opacity=".8" stroke-width="${2*f.w}" stroke-linejoin="round" stroke-linecap="butt"><title>${esc(FX_NOME[f.tipo]+(f.nome?" "+f.nome:"")+": "+fmt(f.w,1)+" m de cada lado do eixo")}</title></polyline>`);
   L.verdeP.forEach(Q=>h+=`<polygon points="${pts(Q)}" fill="var(--green)" stroke="var(--fg)" stroke-width="${sw*1}"><title>Área verde (reserva)</title></polygon>`);
   L.excl.forEach(Q=>h+=`<polygon points="${pts(Q)}" fill="var(--excl)" stroke="var(--fg)" stroke-width="${sw*1.2}" stroke-dasharray="${sw*6} ${sw*4}"><title>Fora do loteamento</title></polygon>`);
@@ -2218,7 +2224,7 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
     if($("verM2").checked)SR.comps.filter(c=>c.A>=30).forEach(c=>L.marker(llOf(Lo,c.c),{interactive:false,keyboard:false,icon:L.divIcon({className:"m2lbl",html:`<div class="m2r sob" style="transform:translate(-50%,-50%)">sobra ${fmt(c.A)} m²</div>`,iconSize:[0,0],iconAnchor:[0,0]})}).addTo(mapG))}
   if($("verLotes").checked)(Lo.instGrupos&&Lo.instGrupos.length?[Lo.instGrupos.reduce((m,g)=>g.A>m.A?g:m)].map(g=>Object.assign({},g,{A:Lo.instA})):[]).forEach(g=>L.marker(llOf(Lo,g.c),{interactive:false,keyboard:false,icon:L.divIcon({className:"m2big",html:`<div class="m2r inst" style="transform:translate(-50%,-50%)">${esc(instNome())}<br>${fmt(g.A)} m²</div>`,iconSize:[0,0],iconAnchor:[0,0]})}).addTo(mapG));
   if($("verLotes").checked)Lo.streets.forEach(c=>{const Q=clipRect(Lo.P,c);if(Q.length>=3)L.polygon(Q.map(p=>llOf(Lo,p)),{stroke:false,fillColor:c.spine?"#8E9798":"#B5BCBD",fillOpacity:.9,interactive:!!c.spine}).addTo(mapG)});
-  if($("verLotes").checked)Lo.streets.filter(c=>c.spine).forEach(sp=>{const xm=sp.x+sp.w/2;/* faixa branca no meio da rua principal: só dentro da gleba */const runs=[];let run=null;const y1=sp.y+sp.h;for(let y=sp.y;y<=y1+0.01;y+=1){const yy=Math.min(y,y1);if(pip(xm,yy,Lo.P)&&(Lo.Vcut==null||yy<=Lo.Vcut)){if(!run){run=[yy,yy];runs.push(run)}run[1]=yy}else run=null}
+  if($("verLotes").checked)Lo.streets.filter(c=>c.spine).forEach(sp=>{const xm=sp.cx!=null?sp.cx:sp.x+sp.w/2;/* faixa branca no meio da rua principal: só dentro da gleba */const runs=[];let run=null;const y1=sp.y+sp.h;for(let y=sp.y;y<=y1+0.01;y+=1){const yy=Math.min(y,y1);if(pip(xm,yy,Lo.P)&&(Lo.Vcut==null||yy<=Lo.Vcut)){if(!run){run=[yy,yy];runs.push(run)}run[1]=yy}else run=null}
     runs.forEach(r=>{if(r[1]-r[0]>2)L.polyline([[xm,r[0]],[xm,r[1]]].map(p=>llOf(Lo,p)),{color:"#fff",weight:1.5,dashArray:"8 6",interactive:false}).addTo(mapG)})});
   if($("verLotes").checked&&$("verM2").checked){/* texto ao longo do fundo do lote, para caber; ângulo na tela calculado uma vez */
     const q0=llOf(Lo,[0,0]),q1=llOf(Lo,[0,100]);let ang=Math.atan2(-(q1[0]-q0[0]),(q1[1]-q0[1])*Math.cos(q0[0]*Math.PI/180))*180/Math.PI;if(ang>90)ang-=180;if(ang<-90)ang+=180;
