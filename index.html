@@ -2245,7 +2245,9 @@ function updateMap(fit){if(!map||!LAST||!LAST.G.origin||modo!=="kml")return;mapG
     e.on("click",()=>{if(DRAW.tipo)return;const sel=$("frente");if(![...sel.options].some(o=>o.value===String(i)))return;sel.value=String(i);render();mapMsg("");const t=$("toast");if(t)t.textContent="Acesso definido no lado "+(i+1)})}
   const A=llOf(Lo,Lo.eA),B=llOf(Lo,Lo.eB);L.polyline([A,B],{color:"#ffcc00",weight:7,opacity:.9}).bindTooltip("Lado de acesso usado no traçado").addTo(mapG);
   try{edHandles()}catch(e){console.warn(e)}
-  if(fit)map.fitBounds(pg.getBounds().pad(0.35))}
+  /* gleba nova (ou trocada): o mapa sempre enquadra a gleba, mesmo que o mapa tenha sido criado antes ou estivesse escondido */
+  const gk=gleba?JSON.stringify([gleba.arquivo||gleba.nome||"",(gleba.ll||[])[0]||null,(gleba.ll||[]).length]):"";if(gk!==map.__fitKey)fit=true;
+  if(fit){map.__fitKey=gk;const B=pg.getBounds().pad(0.35);map.fitBounds(B);setTimeout(()=>{try{map.invalidateSize();map.fitBounds(B)}catch(e){}},120)}}
 function drawOsm(){if(!map||!gleba)return;mapOsm.clearLayers();(gleba.construcoes||[]).forEach((c,i)=>L.polygon(c.ll.map(p=>[p[1],p[0]]),{color:"#ff2d55",weight:2,fillColor:"#ff2d55",fillOpacity:.5}).bindTooltip(`${i+1}. ${c.tipo}${c.nome?" "+c.nome:""} · ${fmt(c.area)} m² · ${c.acao==="fora"?"fora do loteamento":"incluída num lote"}`).addTo(mapOsm));const o=gleba.osm;if(!o)return;
 const fxNomes=new Set((o.faixas||[]).filter(f=>f.tipo==="rodovia"&&f.on!==false).map(f=>(f.nome||"").toUpperCase()).filter(Boolean)); o.estradas.filter(r=>!(r.nome&&fxNomes.has(String(r.nome).toUpperCase()))).forEach(r=>L.polyline(r.ll.map(p=>[p[1],p[0]]),{color:"#ff9500",weight:3,opacity:.9}).bindTooltip("Estrada: "+(r.nome||r.tipo)).addTo(mapOsm));
   o.aguas.forEach(w=>L.polyline(w.ll.map(p=>[p[1],p[0]]),{color:"#32ade6",weight:3}).bindTooltip((w.nome||w.tipo)+(o.aguasPerto.includes(w)?" (APP aplicada)":"")).addTo(mapOsm));
