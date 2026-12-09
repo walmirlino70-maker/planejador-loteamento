@@ -220,6 +220,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           <label>Largura da quadra (m)<input type="number" id="qlarg" min="2" step="0.1" value="60"><span class="hint">Mínimo: 2 × a profundidade do lote. Se for maior, a sobra fica no meio da quadra (miolo).</span><span class="err" id="e_qlarg"></span></label>
         </div>
         <label class="check"><input type="checkbox" id="central" checked> Rua principal reta, da entrada até o fundo, e os lotes distribuídos dos dois lados</label>
+        <label>Rua única ao longo da gleba (para gleba estreita)<select id="ruaUnica"><option value="">Não: traçado normal (quadras e ruas travessas)</option><option value="centro">Rua única no centro: lotes dos dois lados</option><option value="esq">Rua única na lateral esquerda: lotes só do lado direito</option><option value="dir">Rua única na lateral direita: lotes só do lado esquerdo</option></select><span class="hint">Esquerda e direita de quem entra pela portaria olhando para o fundo. Os lotes ficam de frente para essa rua, sem ruas travessas.</span></label>
         <label>Ruas compridas (no sentido da rua principal)<select id="nLong"><option value="1">Só a rua principal (no meio)</option><option value="2p">2 ruas principais (sem rua no meio)</option><option value="2">Principal no meio + 1 rua paralela</option><option value="3">Principal + 2 ruas paralelas</option><option value="4">Principal + 3 ruas paralelas</option><option value="5">Principal + 4 ruas paralelas</option></select><span class="hint">Mais ruas paralelas deixam as quadras mais curtas. As ruas transversais (entre uma quadra e outra) saem a cada largura de quadra.</span></label>
         <label class="check"><input type="checkbox" id="fechar" checked> <span><b>Fechar quadras sem sobra:</b> o lote fica com o tamanho que você digitou e a quadra fica com 2 × o fundo, sem miolo no meio</span></label>
         <label class="check"><input type="checkbox" id="ajustar" checked> <span><b>Ajuste de lotes:</b> onde o lote padrão não couber, encaixar lotes menores até o mínimo da lei</span></label>
@@ -700,7 +701,7 @@ function corFaixaLote(l){if(l.kind!=="lot")return null;const c=CORF[faixaLoteK(l
 function noDestaque(l){if(!SELF)return null;if(l.kind!=="lot")return false;if(faixaLoteK(l)!==SELF.k)return false;return !SELF.cat||catLote(l)===SELF.cat}
 let REDIV={};/* lote a lote: chave do lote branco → true (juntar e redividir) / false (desfeito) */
 let modo="rect", tipo="res", gleba=null; // gleba = {nome, ll:[[lon,lat]..], lines:[[[lon,lat]..]], restr:[[[lon,lat]..]], origin}
-const ids=["nLong","instUso","instUsoOutro","instCor","fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","qlarg","fmax","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
+const ids=["nLong","ruaUnica","instUso","instUsoOutro","instCor","fxRod","fxRodNe","fxFer","fxFerNe","fxLt","fxDuto","W","D","app","fr","pr","pista","calc","qlen","qlarg","fmax","minA","minF","rua","pistaMin","calcMin","qmax","pv","pi","custo"];
 let DREN={};
 function saveState(){try{const tl=$("textoLei").value;if(tl!==saveState.lei){saveState.lei=tl;if(tl)store("lot-lei-texto",tl.slice(0,200000));else localStorage.removeItem("lot-lei-texto")}}catch(e){}const s={fxv:3,modo,tipo,perfil:$("perfil").value,zona:$("zona").value,appConta:$("appConta").checked,verM2:$("verM2").checked,ajustar:$("ajustar").checked,central:$("central").checked,fechar:$("fechar").checked,condFechado:$("condFechado").checked,juntaInst:$("juntaInst").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,corFaixa:CORF,juntas:JUNT,dren:DREN,viab:VIAB,instPos:$("instPos").value,frente:$("frente").value};ids.forEach(k=>s[k]=$(k).value);store("lot-estado",s);if(gleba)store("lot-gleba",gleba)}
 
@@ -840,11 +841,14 @@ function layout(G,opt,fiArg,quick){
   // garante a gleba acima do lado de acesso
   let cy=0;G.P.forEach(p=>cy+=R(p,th)[1]);if(cy<0)th+=Math.PI;
   // rua principal reta no eixo comprido: sai do meio do lado de acesso e segue na direção do centro da gleba (mediana), até o fundo
-  const axial=!!opt.central;
+  const RU=opt.ruaUnica||"";const axial=!!opt.central||!!RU;
   if(axial){let ca=0,cx=0,cz=0;for(let i=0;i<n;i++){const p=G.P[i],q=G.P[(i+1)%n],k=p[0]*q[1]-q[0]*p[1];ca+=k;cx+=(p[0]+q[0])*k;cz+=(p[1]+q[1])*k}const cen=ca?[cx/(3*ca),cz/(3*ca)]:G.P[0];
     const ex=G.excl||[];const inEx=q=>ex.some(Q=>pip(q[0],q[1],Q));let E=null;
     for(const t of[0.5,0.45,0.55,0.4,0.6,0.35,0.65,0.3,0.7,0.25,0.75,0.2,0.8]){const q=[A[0]+(B[0]-A[0])*t,A[1]+(B[1]-A[1])*t];const dx=cen[0]-q[0],dy=cen[1]-q[1],d=Math.hypot(dx,dy)||1;if([0,5,15,30].every(k=>[-8,0,8].every(o=>!inEx([q[0]+dx/d*k-dy/d*o,q[1]+dy/d*k+dx/d*o])))){E=q;break}}
     if(!E)E=[(A[0]+B[0])/2,(A[1]+B[1])/2];piv=E;th=Math.PI/2-Math.atan2(cen[1]-E[1],cen[0]-E[0])}
+  /* rua única: o eixo segue o comprimento da gleba (direção em que ela fica mais estreita), a entrada embaixo */
+  if(RU){let bt=th,bw=Infinity;for(let i=0;i<n;i++){const p0=G.P[i],p1=G.P[(i+1)%n];if(Math.hypot(p1[0]-p0[0],p1[1]-p0[1])<5)continue;const t=Math.PI/2-Math.atan2(p1[1]-p0[1],p1[0]-p0[0]);let x0=Infinity,x1=-Infinity;G.P.forEach(q=>{const r=R(q,t);x0=Math.min(x0,r[0]);x1=Math.max(x1,r[0])});if(x1-x0<bw-0.01){bw=x1-x0;bt=t}}
+    th=bt;let cyA=(R(A,th)[1]+R(B,th)[1])/2,cyP=0;G.P.forEach(q=>cyP+=R(q,th)[1]);cyP/=n;if(cyA>cyP)th+=Math.PI}
   const rot=p=>R(p,th);const P=G.P.map(rot),lines=G.lines.map(L=>L.map(rot)),restr=G.restr.map(Q=>Q.map(rot)),excl=(G.excl||[]).map(Q=>Q.map(rot)).concat((G.infra||[]).map(i=>i.Q.map(rot))),nExR=(G.excl||[]).length,verdeP=(G.verde||[]).map(Q=>Q.map(rot)),fx=(G.faixas||[]).map(f=>Object.assign({},f,{pts:f.pts.map(rot)}));
   const eA=rot(A),eB=rot(B);const eMin=Math.min(eA[0],eB[0]),eMax=Math.max(eA[0],eB[0]);
   let minU=Infinity,maxU=-Infinity,maxV=-Infinity,minV0=0;P.forEach(p=>{minU=Math.min(minU,p[0]);maxU=Math.max(maxU,p[0]);maxV=Math.max(maxV,p[1]);minV0=Math.min(minV0,p[1])});
@@ -902,6 +906,24 @@ function layout(G,opt,fiArg,quick){
   for(const[Bc,sh,jc,sx,jcs]of cands){const t=attempt(Bc,sh);if(t){t.jc=jc;t.jcs=jcs||(jc?[jc]:null);t.sx=sx;if(!best||t.lots.length>best.lots.length||(t.lots.length===best.lots.length&&sx!==undefined&&Math.abs(sx-xm)<Math.abs(best.sx-xm)))best=t}}
   if(spineX!==null&&best&&best.sx!==undefined)spineX=best.sx;
   if(!best)best={B:qmax,shift:0,m:1,per:0,fe:fr,x0:minU,lots:[],keep:new Set()};
+  /* rua única ao longo da gleba (centro, lateral esquerda ou direita): lotes de frente para ela, sem ruas travessas */
+  let ruRua=null;
+  if(RU){const xsAt=y=>{const xs=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];if((a[1]>y)!==(b[1]>y))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]))}xs.sort((a,b)=>a-b);return xs.length>=2?[xs[0],xs[xs.length-1]]:null};
+    let yb=Infinity;P.forEach(q=>yb=Math.min(yb,q[1]));const ys=[];for(let yy=yb+0.5;yy<maxV-0.5;yy+=Math.max(1,(maxV-yb)/200))ys.push(yy);
+    const rs=ys.map(xsAt).filter(Boolean),wsS=rs.map(r=>r[1]-r[0]).sort((a,b)=>a-b),wMed=wsS.length?wsS[wsS.length>>1]:0;/* as pontas tortas da gleba não estreitam o corredor da rua */
+    let xlMax=-Infinity,xrMin=Infinity,sm=0,nm=0;rs.forEach(r=>{if(r[1]-r[0]<0.8*wMed)return;xlMax=Math.max(xlMax,r[0]);xrMin=Math.min(xrMin,r[1]);sm+=(r[0]+r[1])/2;nm++});
+    if(nm&&xrMin-xlMax>=s){const meio=sm/nm;let a=RU==="esq"?xlMax:RU==="dir"?xrMin-s:Math.max(xlMax,Math.min(xrMin-s,meio-s/2));
+      const yAt=x=>{const t=[];for(let i=0;i<P.length;i++){const c=P[i],d=P[(i+1)%P.length];if((c[0]>x)!==(d[0]>x))t.push(c[1]+(x-c[0])*(d[1]-c[1])/(d[0]-c[0]))}return t.length>=2?[Math.min(...t),Math.max(...t)]:[yb,maxV]};const ya=yAt(a+s/2);
+      ruRua={x:a,y:ya[0],w:s,h:ya[1]-ya[0],v:true,spine:true};/* rua encostada na divisa: a tira entre a rua e a divisa torta fica com a rua (sem sobra) */if(RU==="esq"){ruRua.x=minU-1;ruRua.w=a+s-ruRua.x}if(RU==="dir")ruRua.w=maxU+1-a;const D=Math.max(opt.fmax||0,p);const lots=[];
+      const lados=[];if(RU!=="esq"&&a-minU>3)lados.push(-1);if(RU!=="dir"&&maxU-(a+s)>3)lados.push(1);
+      const nY=Math.max(1,Math.floor((maxV-yb)/fr+1e-9));
+      for(const sd of lados){const x0=sd<0?a-D:a+s;for(let k=0;k<nY;k++){const y0=yb+k*fr,h=(k===nY-1)?maxV-y0:fr;const rc={x:x0,y:y0,w:D,h};if(bOutros(rc))continue;
+          let Q=clipRect(P,rc);Q=semFaixa(Q,rc,y0+h/2);if(Q.length<3)continue;const A=Math.abs(areaPoly(Q));if(A<30)continue;
+          const xf=sd<0?a:a+s;let f0=Infinity,f1=-Infinity;Q.forEach(q=>{if(Math.abs(q[0]-xf)<0.05){f0=Math.min(f0,q[1]);f1=Math.max(f1,q[1])}});const front=f1>f0?f1-f0:0;if(front<2)continue;
+          let qx0=Infinity,qx1=-Infinity,qy0=Infinity,qy1=-Infinity;Q.forEach(q=>{qx0=Math.min(qx0,q[0]);qx1=Math.max(qx1,q[0]);qy0=Math.min(qy0,q[1]);qy1=Math.max(qy1,q[1])});
+          const cheio=Math.abs(A-(qx1-qx0)*(qy1-qy0))<0.05*(qy1-qy0);const L2={x:qx0,y:qy0,w:qx1-qx0,h:qy1-qy0,row:sd<0?0:1,blk:0,q:k,kind:"lot",lado:true,ru:true,adj:Math.abs(front-fr)>0.01};
+          if(!cheio)Object.assign(L2,{irr:true,poly:Q,A,front});lots.push(L2)}}
+      best.lots=lots;best.keep=new Set();best.per=0;best.jcs=null;best.m=1;spineX=null}}
   if(quick)return best.lots.length;
   // lotes ajustados: onde o lote padrão não cabe, encaixa lotes menores até o mínimo da lei
   let nAdj=0;
@@ -918,7 +940,7 @@ function layout(G,opt,fiArg,quick){
           for(const[f,d]of cs){if(x+f>g1+1e-6)continue;const y=b.row%2===1?b.y1-d:b.y0;const rc={x,y,w:f,h:d};if(!rectInsidePoly(rc,P)||blocked(rc)||!acesso(b,x,f))continue;put=rc;break}
           if(put){best.lots.push({x:put.x,y:put.y,w:put.w,h:put.h,row:b.row,blk:j,q:-1,kind:"lot",adj:true});best.keep.add(b.row+":"+j);nAdj++;x+=put.w}else x+=passo}}}}
   // fundo variável: o lote cresce para trás até ocupar o miolo e a faixa do vizinho de fundo que não existe
-  if(opt.fundo){const byRow=new Map();best.lots.forEach(l=>{if(!byRow.has(l.row))byRow.set(l.row,[]);byRow.get(l.row).push(l)});
+  if(opt.fundo&&!ruRua){const byRow=new Map();best.lots.forEach(l=>{if(!byRow.has(l.row))byRow.set(l.row,[]);byRow.get(l.row).push(l)});
     for(const l of best.lots){const par=l.row%2===0?l.row+1:l.row-1;const viz=(byRow.get(par)||[]).filter(o=>o.x<l.x+l.w-0.01&&o.x+o.w>l.x+0.01);
       const lim=Math.min(viz.length?g/2:g+p,Math.max(0,Math.max(opt.fmax||0,p)-l.h));if(lim<0.5)continue;/* fundo máximo: 2 × o padrão */const tries=[lim];for(let e=Math.floor(lim/2)*2;e>=2;e-=2)if(e<lim-0.01)tries.push(e);
       for(const e of tries){const rc=l.row%2===0?{x:l.x,y:l.y,w:l.w,h:l.h+e}:{x:l.x,y:l.y-e,w:l.w,h:l.h+e};if(!rectInsidePoly(rc,P)||blocked(rc))continue;l.y=rc.y;l.h=rc.h;l.fundo=true;break}}}
@@ -996,6 +1018,7 @@ function layout(G,opt,fiArg,quick){
   // a via transversal atravessa também o miolo da quadra (sem dente na rua)
   if(g>0.01)for(let k=0;k+1<rowBand.length;k++){const a=rowBand[k],b=rowBand[k+1];if(a.row%2!==0||b.row!==a.row+1)continue;for(let j=1;j<best.m;j++)if(vk.has(a.row+":"+j)&&vk.has(b.row+":"+j))streets.push({x:best.x0+j*(best.B+s)-s,y:a.y1,w:s,h:b.y0-a.y1,v:true,j})}
   let spine=null;const spines=[];
+  if(ruRua){streets.push(ruRua);spines.push(ruRua)}
   if(spineX!==null&&best.jcs)for(const jc of best.jcs){const xs=best.x0+jc*(best.B+s)-s;for(let i=streets.length-1;i>=0;i--){const c=streets[i];if(c.w===s&&Math.abs(c.x-xs)<0.01)streets.splice(i,1)}
     let top=0;best.lots.forEach(l=>{if(l.blk===jc||l.blk===jc-1)top=Math.max(top,l.y+l.h)});if(!top)top=maxV;
     for(const b of stBand)if(Math.abs(b.y0-top)<0.01)top=b.y1;
@@ -1372,7 +1395,7 @@ let LAST=null;
 function perfilAtual(){return perfis.find(p=>p.id===$("perfil").value)||FEDERAL}
 function render(){
   const G=glebaLocal();
-  const opt={instPos:$("instPos").value,central:$("central").checked,fechar:$("fechar").checked,condFechado:$("condFechado").checked,nLong:$("nLong").value==="2p"?1:(+$("nLong").value||1),doisEixos:$("nLong").value==="2p",ajustar:$("ajustar").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,fmax:v("fmax"),minA:v("minA"),minF:v("minF"),fr:v("fr"),pr:v("pr"),qlarg:v("qlarg"),rua:v("pista")+2*v("calc"),qlen:v("qlen"),app:v("app"),pv:v("pv"),pi:v("pi"),appConta:$("appConta").checked};
+  const opt={ruaUnica:$("ruaUnica").value,instPos:$("instPos").value,central:$("central").checked,fechar:$("fechar").checked,condFechado:$("condFechado").checked,nLong:$("nLong").value==="2p"?1:(+$("nLong").value||1),doisEixos:$("nLong").value==="2p",ajustar:$("ajustar").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,fmax:v("fmax"),minA:v("minA"),minF:v("minF"),fr:v("fr"),pr:v("pr"),qlarg:v("qlarg"),rua:v("pista")+2*v("calc"),qlen:v("qlen"),app:v("app"),pv:v("pv"),pi:v("pi"),appConta:$("appConta").checked};
   const VIOL=validar();
   let fi=$("frente").value;const n=G.P.length;
   if(G.frontFixed!==undefined)fi=G.frontFixed;
