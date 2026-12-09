@@ -907,7 +907,7 @@ function layout(G,opt,fiArg,quick){
   if(spineX!==null&&best&&best.sx!==undefined)spineX=best.sx;
   if(!best)best={B:qmax,shift:0,m:1,per:0,fe:fr,x0:minU,lots:[],keep:new Set()};
   /* rua única ao longo da gleba (centro, lateral esquerda ou direita): lotes de frente para ela, sem ruas travessas */
-  let ruRua=null;
+  let ruRua=null;const ruTrav=[];
   if(RU){const xsAt=y=>{const xs=[];for(let i=0;i<P.length;i++){const a=P[i],b=P[(i+1)%P.length];if((a[1]>y)!==(b[1]>y))xs.push(a[0]+(y-a[1])*(b[0]-a[0])/(b[1]-a[1]))}xs.sort((a,b)=>a-b);return xs.length>=2?[xs[0],xs[xs.length-1]]:null};
     let yb=Infinity;P.forEach(q=>yb=Math.min(yb,q[1]));const ys=[];for(let yy=yb+0.5;yy<maxV-0.5;yy+=Math.max(1,(maxV-yb)/200))ys.push(yy);
     const rs=ys.map(xsAt).filter(Boolean),wsS=rs.map(r=>r[1]-r[0]).sort((a,b)=>a-b),wMed=wsS.length?wsS[wsS.length>>1]:0;/* as pontas tortas da gleba não estreitam o corredor da rua */
@@ -916,13 +916,18 @@ function layout(G,opt,fiArg,quick){
       const yAt=x=>{const t=[];for(let i=0;i<P.length;i++){const c=P[i],d=P[(i+1)%P.length];if((c[0]>x)!==(d[0]>x))t.push(c[1]+(x-c[0])*(d[1]-c[1])/(d[0]-c[0]))}return t.length>=2?[Math.min(...t),Math.max(...t)]:[yb,maxV]};const ya=yAt(a+s/2);
       ruRua={x:a,y:ya[0],w:s,h:ya[1]-ya[0],v:true,spine:true};/* rua encostada na divisa: a tira entre a rua e a divisa torta fica com a rua (sem sobra) */if(RU==="esq"){ruRua.x=minU-1;ruRua.w=a+s-ruRua.x}if(RU==="dir")ruRua.w=maxU+1-a;const D=Math.max(opt.fmax||0,p);const lots=[];
       const lados=[];if(RU!=="esq"&&a-minU>3)lados.push(-1);if(RU!=="dir"&&maxU-(a+s)>3)lados.push(1);
-      const nY=Math.max(1,Math.floor((maxV-yb)/fr+1e-9));
-      for(const sd of lados){const x0=sd<0?a-D:a+s;for(let k=0;k<nY;k++){const y0=yb+k*fr,h=(k===nY-1)?maxV-y0:fr;const rc={x:x0,y:y0,w:D,h};if(bOutros(rc))continue;
+      /* quadras no comprimento digitado, separadas por ruas travessas; a última quadra leva o resto */
+      const qs=[];{let y=yb;while(y<maxV-0.5){let e=y+qmax;if(maxV-e<fr+s)e=maxV;qs.push([y,Math.min(e,maxV)]);if(e>=maxV)break;ruTrav.push({x:minU-1,y:e,w:maxU-minU+2,h:s,v:false});y=e+s}}
+      /* o lote fica com a testada digitada, ou mais larga quando a gleba não dá a profundidade para a área mínima da lei */
+      const depAt=(sd,y)=>{const r=xsAt(y);if(!r)return 0;return Math.min(D,sd<0?a-r[0]:r[1]-(a+s))};
+      for(const sd of lados){const x0=sd<0?a-D:a+s;const dd=ys.map(y=>depAt(sd,y)).filter(d=>d>1).sort((u,v)=>u-v);const dm=dd.length?dd[dd.length>>1]:D;
+        const fs=(opt.minA>0&&dm*fr<opt.minA)?Math.ceil(opt.minA/dm*10)/10:fr;
+        for(let qi=0;qi<qs.length;qi++){const[by0,by1]=qs[qi];const nY=Math.max(1,Math.floor((by1-by0)/fs+1e-9));for(let k=0;k<nY;k++){const y0=by0+k*fs,h=(k===nY-1)?by1-y0:fs;const rc={x:x0,y:y0,w:D,h};if(bOutros(rc))continue;
           let Q=clipRect(P,rc);Q=semFaixa(Q,rc,y0+h/2);if(Q.length<3)continue;const A=Math.abs(areaPoly(Q));if(A<30)continue;
           const xf=sd<0?a:a+s;let f0=Infinity,f1=-Infinity;Q.forEach(q=>{if(Math.abs(q[0]-xf)<0.05){f0=Math.min(f0,q[1]);f1=Math.max(f1,q[1])}});const front=f1>f0?f1-f0:0;if(front<2)continue;
           let qx0=Infinity,qx1=-Infinity,qy0=Infinity,qy1=-Infinity;Q.forEach(q=>{qx0=Math.min(qx0,q[0]);qx1=Math.max(qx1,q[0]);qy0=Math.min(qy0,q[1]);qy1=Math.max(qy1,q[1])});
-          const cheio=Math.abs(A-(qx1-qx0)*(qy1-qy0))<0.05*(qy1-qy0);const L2={x:qx0,y:qy0,w:qx1-qx0,h:qy1-qy0,row:sd<0?0:1,blk:0,q:k,kind:"lot",lado:true,ru:true,adj:Math.abs(front-fr)>0.01};
-          if(!cheio)Object.assign(L2,{irr:true,poly:Q,A,front});lots.push(L2)}}
+          const cheio=Math.abs(A-(qx1-qx0)*(qy1-qy0))<0.05*(qy1-qy0);const L2={x:qx0,y:qy0,w:qx1-qx0,h:qy1-qy0,row:sd<0?0:1,blk:qi,q:k,kind:"lot",lado:true,ru:true,adj:Math.abs(front-fr)>0.01};
+          if(!cheio)Object.assign(L2,{irr:true,poly:Q,A,front});lots.push(L2)}}}
       best.lots=lots;best.keep=new Set();best.per=0;best.jcs=null;best.m=1;spineX=null}}
   if(quick)return best.lots.length;
   // lotes ajustados: onde o lote padrão não cabe, encaixa lotes menores até o mínimo da lei
@@ -1018,7 +1023,7 @@ function layout(G,opt,fiArg,quick){
   // a via transversal atravessa também o miolo da quadra (sem dente na rua)
   if(g>0.01)for(let k=0;k+1<rowBand.length;k++){const a=rowBand[k],b=rowBand[k+1];if(a.row%2!==0||b.row!==a.row+1)continue;for(let j=1;j<best.m;j++)if(vk.has(a.row+":"+j)&&vk.has(b.row+":"+j))streets.push({x:best.x0+j*(best.B+s)-s,y:a.y1,w:s,h:b.y0-a.y1,v:true,j})}
   let spine=null;const spines=[];
-  if(ruRua){streets.push(ruRua);spines.push(ruRua)}
+  if(ruRua){streets.push(ruRua);spines.push(ruRua);ruTrav.forEach(c=>streets.push(c))}
   if(spineX!==null&&best.jcs)for(const jc of best.jcs){const xs=best.x0+jc*(best.B+s)-s;for(let i=streets.length-1;i>=0;i--){const c=streets[i];if(c.w===s&&Math.abs(c.x-xs)<0.01)streets.splice(i,1)}
     let top=0;best.lots.forEach(l=>{if(l.blk===jc||l.blk===jc-1)top=Math.max(top,l.y+l.h)});if(!top)top=maxV;
     for(const b of stBand)if(Math.abs(b.y0-top)<0.01)top=b.y1;
