@@ -2932,7 +2932,15 @@ const VIAB_DEF={vel:3,lanc:13,ent:10,com:5,np:120,juros:10,ipca:4.5,inad:5,imp:6
 let VIAB={p:{},q:{},casc:true,muro:null,itbi:false,mun:"",uf:"",pm2:null,fator:null,anuncios:""};
 const MUN={uf:"",lista:null,pop:null,popMun:""};
 const vnum=x=>x===""||x==null||!isFinite(+x)?null:+x;
-function viabPar(k){const x=vnum(VIAB[k]);return x!=null?x:VIAB_DEF[k]}
+/* os dois quadros (planilha e Tabela Price) usam as mesmas condições: o que for digitado num vale no outro */
+const VIAB_PAR={com:"pCom",pCom:"com",juros:"pJur",pJur:"juros",ipca:"pIdx",pIdx:"ipca",tma:"pTma",pTma:"tma",adm:"pAdm",pAdm:"adm"};
+function viabPar(k){const x=vnum(VIAB[k]);if(x!=null)return x;const t=q=>vnum(VIAB[q]);
+  if(VIAB_PAR[k]){const y=t(VIAB_PAR[k]);if(y!=null)return y;return VIAB_DEF[k.startsWith("p")?k:VIAB_PAR[k]]}
+  if(k==="np"){const a=t("pAnos");return a!=null?Math.round(a*12):VIAB_DEF.np}
+  if(k==="pAnos"){const n=t("np");return n!=null?Math.max(1,Math.round(n/12)):VIAB_DEF.pAnos}
+  if(k==="ent"){const e=t("pEnt");return e!=null?Math.max(0,e-viabPar("com")):VIAB_DEF.ent}
+  if(k==="pEnt"){const e=t("ent");return e!=null?e+viabPar("com"):VIAB_DEF.pEnt}
+  return VIAB_DEF[k]}
 function viabFator(){const f=vnum(VIAB.fator);if(f!=null&&f>0)return f;const uf=VIAB.uf||VIAB_BASE_UF;const a=SINAPI.v[uf],b=SINAPI.v[VIAB_BASE_UF];return a&&b?a/b:1}
 function viabMunPadrao(){const cands=[gleba&&gleba.municipio,MAT&&MAT.j&&MAT.j.municipio,perfilAtual().nome];for(const c of cands){if(!c)continue;const m=String(c).match(/([A-ZÀ-Ú][A-Za-zÀ-ú' ]{2,40}?)\s*[\/\-–]\s*([A-Z]{2})\b/);if(m&&SINAPI.v[m[2]])return{mun:m[1].trim(),uf:m[2]};const s=String(c).split(/[·,(]/)[0].trim();if(s&&s.length<41&&!/lei|federal|padr/i.test(s))return{mun:s,uf:""}}return{mun:"",uf:""}}
 function viabMun(){const d=viabMunPadrao();return{mun:VIAB.mun||d.mun,uf:VIAB.uf||d.uf}}
@@ -3106,7 +3114,7 @@ function viabCsv(){const R=viabCalc(LAST);const q=s=>'"'+String(s).replace(/"/g,
   if(R.F)s+="Mês;Lotes vendidos;No ato;Parcelas;Comissão;Impostos;Cobrança;Receita líquida;Custo;Saldo do mês;Acumulado\n"+R.F.map(r=>[r.m,r.ve,n(r.entR),n(r.pr),n(r.comP),n(r.tx),n(r.ad),n(r.rec),n(r.c),n(r.s),n(r.ac)].join(";")).join("\n");
   const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["﻿"+s],{type:"text/csv"}));a.download="custos-viabilidade.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)}
 function viabUI(){const box=$("viabPanel");if(!box)return;$("vUf").innerHTML='<option value="">—</option>'+UFS.map(u=>`<option value="${u[0]}">${u[0]} · ${esc(u[1])}</option>`).join("");
-  box.querySelectorAll("[data-v]").forEach(el=>{const k=el.dataset.v;if(k in VIAB_DEF)el.placeholder=fmt(VIAB_DEF[k],String(VIAB_DEF[k]).includes(".")?(k==="pMult"?2:1):0);el.value=VIAB[k]==null?"":VIAB[k]});
+  box.querySelectorAll("[data-v]").forEach(el=>{const k=el.dataset.v;if(k in VIAB_DEF){const dv=viabPar(k);el.placeholder=fmt(dv,String(dv).includes(".")?(k==="pMult"?2:1):0)};el.value=VIAB[k]==null?"":VIAB[k]});
   $("vMun").value=VIAB.mun||"";$("vFator").value=VIAB.fator==null?"":VIAB.fator;$("vPm2").value=VIAB.pm2==null?"":VIAB.pm2;$("vAnuncios").value=VIAB.anuncios||"";$("vCasc").checked=VIAB.casc!==false;$("vItbi").checked=!!VIAB.itbi;$("vMuro").checked=VIAB.muro==null?($("condFechado")?$("condFechado").checked:true):VIAB.muro;viabMercado()}
 (function(){const box=$("viabPanel");if(!box)return;const re=()=>{saveState();try{viabRender(LAST)}catch(er){console.warn(er)}};
   box.addEventListener("input",e=>{const t=e.target;if(t.dataset.v){VIAB[t.dataset.v]=vnum(t.value);return re()}if(t.dataset.vq){VIAB.q[t.dataset.vq]=vnum(t.value);if(VIAB.q[t.dataset.vq]==null)delete VIAB.q[t.dataset.vq];return re()}if(t.dataset.vp){VIAB.p[t.dataset.vp]=vnum(t.value);if(VIAB.p[t.dataset.vp]==null)delete VIAB.p[t.dataset.vp];return re()}
