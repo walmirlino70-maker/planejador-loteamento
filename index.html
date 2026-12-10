@@ -771,6 +771,12 @@ function confrontMat(t){if(!t||!gleba||!gleba.ll)return null;const G=gleba.ll,o=
   const vs=[];for(let k=0;k+1<M.length;k++){const A=M[k],B=M[k+1];if(B.a-A.b>40)continue;let best=null;
     for(const[lo,la]of[[A.v,B.v],[B.v,A.v]]){const q=toXY(o,[sLon*lo,sLat*la]);P.forEach((p,j)=>{const d=Math.hypot(p[0]-q[0],p[1]-q[1]);if(d<15&&(!best||d<best.d))best={j,d}})}
     if(best){vs.push({j:best.j,a:A.a,b:B.b});k++}}
+  /* matrícula com coordenadas UTM (E e N em metros), em vez de graus */
+  if(vs.length<3){const U=G.map(p=>utm(p[0],p[1]));const num=x=>+x.replace(/\.(?=\d{3}(?!\d))/g,"").replace(",",".");
+    const reU=/\b([EN])\s*[=:]?\s*(\d{1,3}(?:\.\d{3}){1,2}(?:,\d+)?|\d{6,7}(?:[.,]\d+)?)/g;const T=[];let u;while((u=reU.exec(t)))T.push({k:u[1],v:num(u[2]),a:u.index,b:u.index+u[0].length});
+    const vu=[];for(let k=0;k+1<T.length;k++){const A=T[k],B=T[k+1];if(A.k===B.k||B.a-A.b>60)continue;const E=A.k==="E"?A.v:B.v,N=A.k==="N"?A.v:B.v;if(!(E>1e5&&E<9e5&&N>1e6&&N<1e7))continue;
+      let best=null;U.forEach((p,j)=>{const d=Math.hypot(p.x-E,p.y-N);if(d<15&&(!best||d<best.d))best={j,d}});if(best){vu.push({j:best.j,a:A.a,b:B.b});k++}}
+    if(vu.length>=3)vs.splice(0,vs.length,...vu)}
   if(vs.length<3)return null;
   const kw=/(rodovia\s+[^\n]{0,60}|estrada\s+de\s+ferro[^\n]{0,60}|ferrovia[^\n]{0,40}|linha\s+f[ée]rrea[^\n]{0,30}|estrada\s+(?:municipal|vicinal|estadual|federal)|estrada\s+[^\n]{0,40}|(?:av\.|avenida|rua)\s+[^\n]{0,40}|(?:c[óo]rrego|rio|ribeir[ãa]o)\s+[^\n]{0,40}|(?:ch[áa]cara|fazenda|s[ií]tio|est[âa]ncia|lote|gleba)\s+[^\n]{2,50})/gi;
   const K=[];while((m=kw.exec(t)))K.push({a:m.index,b:m.index+m[0].length,s:m[0]});
@@ -1655,9 +1661,9 @@ function nomeAutoLado(P,i){if(!gleba||!gleba.osm)return"";const rd=gleba.osm.lad
   const tst=(ll,nome,lim)=>{const R=ll.map(p=>toXY(gleba.origin,p));let d=Infinity;for(let k=0;k<R.length-1;k++)d=Math.min(d,ptSeg(m[0],m[1],R[k],R[k+1]));if(d<lim&&d<bd){bd=d;best=nome}};
   (gleba.osm.faixas||[]).forEach(f=>f.ll&&tst(f.ll,juntaNome(FX_NOME[f.tipo]||f.tipo,f.nome),80));(gleba.osm.aguas||[]).forEach(w=>w&&w.ll&&tst(w.ll,juntaNome(w.tipo||"Rio",w.nome),60));return best}
 function fillLados(){if(!LADOS)return;const sel=$("frente"),prev=sel.value;const{edges,az,longest}=LADOS;
-  sel.innerHTML=`<option value="auto">Automático (mais lotes)</option>`+edges.map((d,i)=>{const nm=nomeLado(i);return `<option value="${i}">Lado ${i+1} · ${az[i]} · ${fmt(d)} m${i===longest?" (maior)":""}${d<20?" (curto)":""}${nm?" · "+esc(nm):""}</option>`}).join("");if(prev)sel.value=prev}
+  sel.innerHTML=`<option value="auto">Automático (mais lotes)</option>`+edges.map((d,i)=>{const nm=nomeLado(i);/* sempre diz de qual marco a qual marco vai o lado e com o que faz divisa */return `<option value="${i}">Lado ${i+1} (V${i+1} a V${(i+1)%edges.length+1}) · ${az[i]} · ${fmt(d)} m${i===longest?" (maior)":""}${d<20?" (curto)":""} · ${nm?esc(nm):"divisa com vizinho"}</option>`}).join("");if(prev)sel.value=prev}
 function buildNomes(){if(!LADOS)return;const box=$("nomesLados");box.dataset.n=LADOS.edges.length;box.dataset.g=gleba.nome;
-  box.innerHTML=LADOS.edges.map((d,i)=>`<label>Lado ${i+1} · ${LADOS.az[i]} · ${fmt(d)} m<input type="text" data-lado="${i}" maxlength="80" value="${esc((gleba.nomesLados||[])[i]||"")}" placeholder="${esc((matLados()||[])[i]||LADOS.auto[i]||"ex.: Rodovia MS-450, Fazenda Tal, Córrego…")}"></label>`).join("")}
+  box.innerHTML=LADOS.edges.map((d,i)=>`<label>Lado ${i+1} (V${i+1} a V${(i+1)%LADOS.edges.length+1}) · ${LADOS.az[i]} · ${fmt(d)} m<input type="text" data-lado="${i}" maxlength="80" value="${esc((gleba.nomesLados||[])[i]||"")}" placeholder="${esc((matLados()||[])[i]||LADOS.auto[i]||"ex.: Rodovia MS-450, Fazenda Tal, Córrego…")}"></label>`).join("")}
 function showGleba(){
   if(!gleba){$("glebaInfo").innerHTML=`<span class="hint">Nenhum arquivo carregado.</span>`;$("frente").innerHTML="";return}
   const P=gleba.ll.map(p=>toXY(gleba.origin,p));const A=Math.abs(areaPoly(P));let per=0;const n=P.length;const edges=[];
