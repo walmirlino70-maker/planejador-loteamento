@@ -184,6 +184,8 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           <div class="glebaInfo" id="glebaInfo"></div>
           <label style="margin-top:8px">Lado com acesso (via existente)<select id="frente"></select></label>
           <details id="nomesWrap" class="nomes"><summary>Nomes dos lados (confrontantes, estradas, rios)</summary><p class="hint">Os nomes achados no mapa (estrada, ferrovia, rio) vêm preenchidos em cinza. Digite o nome do vizinho ou da via de cada lado, como está na matrícula.</p><div id="nomesLados"></div></details>
+          <label style="margin-top:8px">APP ao longo dos lados (encosta, serra, mata)<input type="text" id="appLados" placeholder="ex.: 1-4, 12 (vazio = sem APP por lado)"><span class="hint">Números dos lados como na lista acima. A APP fica sem lotes e a área verde vem logo antes dela.</span></label>
+          <label>Largura da APP, medida da divisa para dentro (m)<input type="number" id="appLadosW" min="1" step="1" value="30"><span class="hint">Use a medida do levantamento ou do órgão ambiental.</span></label>
           <p class="hint">Confirme qual lado tem acesso por estrada. Linhas do arquivo viram rios (com APP), ou faixas quando o nome indica rodovia, ferrovia, linha de transmissão ou duto. Outros polígonos viram áreas não edificáveis; se o nome tiver "reserva" ou "área verde", viram área verde; se tiver "casa", "sede" ou "excluir", ficam fora do loteamento.</p>
         </div>
         <div id="boxRect" class="row2">
@@ -255,7 +257,7 @@ input[aria-invalid=true]{border-color:var(--bad);background:var(--bad-bg)}
           <label>Uso da área de <span class="piLow">institucional</span><select id="instUso"><option value="Praça">Praça</option><option value="Campo de futebol">Campo de futebol</option><option value="Quadra de vôlei">Quadra de vôlei</option><option value="Quadra de areia (vôlei de praia)">Quadra de areia (vôlei de praia)</option><option value="Quadra poliesportiva">Quadra poliesportiva</option><option value="Playground (parquinho)">Playground (parquinho)</option><option value="Academia ao ar livre">Academia ao ar livre</option><option value="Pista de caminhada">Pista de caminhada</option><option value="Quiosque e churrasqueira">Quiosque e churrasqueira</option><option value="Salão de festas">Salão de festas</option><option value="Piscina">Piscina</option><option value="Pomar ou horta comunitária">Pomar ou horta comunitária</option><option value="Estacionamento">Estacionamento</option><option value="Outro">Outro</option></select></label>
           <label>Cor no mapa e na planta<input type="color" id="instCor" value="#7d8fd0" style="height:42px;padding:2px"></label>
           <label id="instOutroWrap" hidden>Qual uso?<input type="text" id="instUsoOutro" maxlength="60" placeholder="ex.: capela, posto de saúde"></label>
-          <label>Onde fica o <span id="piLabel2">institucional</span><select id="instPos"><option value="entrada">Na entrada, junto à portaria</option><option value="fundo">No fundo, junto à área verde</option></select></label>
+          <label>Onde fica o <span id="piLabel2">institucional</span><select id="instPos"><option value="entrada">Na entrada, junto à portaria</option><option value="fundo">No fundo, junto à área verde</option><option value="meio">No meio da área</option></select></label>
         </div>
         <label class="check"><input type="checkbox" id="condFechado"> <span><b>Condomínio fechado: uma entrada só, pela portaria.</b> Muro em todo o contorno da gleba, com uma abertura só, na portaria. Nenhuma rua interna sai para estrada, rodovia ou vizinho: todas terminam dentro da gleba.</span></label>
         <label class="check"><input type="checkbox" id="juntaInst" checked> <span><b>Juntar ao <span class="piLow">lazer</span> as sobras e os lotes abaixo do mínimo que encostam nele</b>, formando uma área só (ex.: o canto em branco junto à portaria).</span></label>
@@ -748,11 +750,16 @@ function utm(lon,lat){const a=6378137,f=1/298.257222101,k0=0.9996,e2=f*(2-f),ep2
   return{x,y,zone,hemi:lat<0?"S":"N"}}
 
 /* ---------- Gleba em coordenadas locais ---------- */
+/* APP por lados: faixa da divisa para dentro, nos lados escolhidos (ex.: "1-4, 12") */
+function ladosLista(txt,n){const out=new Set();String(txt||"").split(/[,;\s]+/).forEach(t=>{const m=t.match(/^(\d+)(?:-(\d+))?$/);if(!m)return;const a=+m[1],b=m[2]?+m[2]:a;for(let k=Math.min(a,b);k<=Math.max(a,b);k++)if(k>=1&&k<=n)out.add(k-1)});return[...out]}
+function appBandas(P){const A=gleba&&gleba.appLados;if(!A||!A.txt)return[];const w=Math.max(0,+A.w||0);if(!w)return[];const n=P.length,sg=areaPoly(P)>0?1:-1;
+  return ladosLista(A.txt,n).map(i=>{const a=P[i],b=P[(i+1)%n],dx=b[0]-a[0],dy=b[1]-a[1],L=Math.hypot(dx,dy)||1;const nx=-dy/L*sg,ny=dx/L*sg;/* normal para dentro */
+    const ex=dx/L*w,ey=dy/L*w;return[[a[0]-ex,a[1]-ey],[b[0]+ex,b[1]+ey],[b[0]+ex+nx*w,b[1]+ey+ny*w],[a[0]-ex+nx*w,a[1]-ey+ny*w]]})}
 function glebaLocal(){
   if(modo==="kml"&&gleba){const o=gleba.origin;const P=gleba.ll.map(p=>toXY(o,p));
     const X=p=>toXY(o,p),D=gleba.desenhos||[];
     return{P,lines:gleba.lines.concat(usarOsm()&&gleba.osm?gleba.osm.aguasPerto.map(w=>w.ll):[]).map(L=>L.map(X)),
-      restr:gleba.restr.concat(D.filter(d=>d.tipo==="restr").map(d=>d.ll)).map(R=>R.map(X)),
+      restr:gleba.restr.concat(D.filter(d=>d.tipo==="restr").map(d=>d.ll)).map(R=>R.map(X)).concat(appBandas(P)),
       verde:(gleba.verde||[]).concat(D.filter(d=>d.tipo==="verde").map(d=>d.ll),MAT&&MAT.rlLL&&MAT.usarRL?[MAT.rlLL]:[]).map(R=>R.map(X)),
       infra:(gleba.infra||[]).map(i=>({id:i.id,uso:i.uso,Q:i.ll.map(X)})),excl:(gleba.excl||[]).concat(D.filter(d=>d.tipo==="excl").map(d=>d.ll)).map(R=>R.map(X)).concat(consExcl(X)),
       faixas:faixasAtivas().map(f=>({pts:f.ll.map(X),w:f.w,tipo:f.tipo,nome:f.nome,dom:f.dom,ne:f.ne,lado:!!f.lado})),consFx:consNasFaixas(X,P),origin:o,nome:gleba.nome}}
@@ -1157,7 +1164,8 @@ function layout(G,opt,fiArg,quick){
   // entrada: rua que sai do lado de acesso mais perto do meio dele; sem rua, o meio do lado
   const eMid=(eA[0]+eB[0])/2;let entX=eMid;const vs=spine?[spine]:streets.filter(c=>c.v&&c.row===0);if(vs.length){vs.sort((a,b)=>Math.abs(a.x+a.w/2-eMid)-Math.abs(b.x+b.w/2-eMid));entX=vs[0].x+vs[0].w/2}
   const entrada=[entX,0];
-  let order=opt.instPos==="fundo"?best.lots.slice().sort((a,b)=>(b.y+b.h)-(a.y+a.h)||a.x-b.x)
+  let order=opt.instPos==="meio"?(()=>{/* no meio: quadra mais perto do centro dos lotes */let y0=Infinity,y1=-Infinity,x0=Infinity,x1=-Infinity;best.lots.forEach(l=>{if(l.kind!=="lot")return;y0=Math.min(y0,l.y);y1=Math.max(y1,l.y+l.h);x0=Math.min(x0,l.x);x1=Math.max(x1,l.x+l.w)});const cx=(x0+x1)/2,cy=(y0+y1)/2;return best.lots.slice().sort((a,b)=>Math.hypot(a.x+a.w/2-cx,a.y+a.h/2-cy)-Math.hypot(b.x+b.w/2-cx,b.y+b.h/2-cy))})()
+    :opt.instPos==="fundo"?best.lots.slice().sort((a,b)=>(b.y+b.h)-(a.y+a.h)||a.x-b.x)
     :best.lots.slice().sort((a,b)=>Math.hypot(a.x+a.w/2-entX,a.y+a.h/2)-Math.hypot(b.x+b.w/2-entX,b.y+b.h/2));
   /* uma área só: escolhe a quadra mais perto (da entrada ou do fundo) que comporta a área toda, e pega os lotes dela */
   {const qk=l=>l.lado?"lado:"+Math.round(l.x)+":"+Math.round(l.y):l.blk+":"+Math.floor(l.row/2);const tot=new Map(),pos=new Map();order.forEach((l,i)=>{if(l.kind!=="lot")return;const k=qk(l);tot.set(k,(tot.get(k)||0)+lotArea(l));if(!pos.has(k))pos.set(k,i)});
@@ -1534,7 +1542,7 @@ function render(){
   if(L.instFillA>0)add("ok",`Faixa estreita entre o ${piNome.toLowerCase()} e a divisa (${fmt(L.instFillA)} m²) juntada ao ${piNome.toLowerCase()}: não fica viela sem uso junto à cerca.`);
   if(L.instDev)add("ok",`${piNome} estava maior que o pedido: ${L.instDev.n} lote(s) da borda (${fmt(L.instDev.A)} m²) voltaram a ser lotes. Ficou com ${fmt(L.instA)} m² (pedido ${fmt(L.needI)} m²).`);
   if(L.instJunt){const j=L.instJunt;add("ok",`${piNome} numa área só: ${fmt(L.instA)} m² (${pct(L.instA,t)}). Entraram ${j.sobA>0?fmt(j.sobA)+" m² de sobras":""}${j.sobA>0&&j.nLotes?" e ":""}${j.nLotes?j.nLotes+" lote(s) abaixo do mínimo ("+fmt(j.lotA)+" m²)":""}${(j.sobA>0||j.nLotes)&&j.nEnc?" e ":""}${j.nEnc?j.nEnc+" lote(s) encaixado(s) no meio dele ("+fmt(j.encA)+" m²)":""} que encostavam nele. A parte que estiver na faixa não edificável fica como área de uso comum, sem construção.`)}
-  if(L.instPos!=="fundo"&&L.instA>0)add("warn",`${piNome} na entrada, junto à portaria (${fmt(L.instA)} m²). A faixa não edificável da rodovia não pode ter construção, nem a portaria: use-a para acesso, estacionamento ou paisagismo, e construa a portaria logo depois dela.`);
+  if(L.instPos==="entrada"&&L.instA>0)add("warn",`${piNome} na entrada, junto à portaria (${fmt(L.instA)} m²). A faixa não edificável da rodovia não pode ter construção, nem a portaria: use-a para acesso, estacionamento ou paisagismo, e construa a portaria logo depois dela.`);
   if(L.remA>t*0.02){const aj=$("ajustar").checked,fu=$("fundo").checked;const ir=[];if(!aj)ir.push(["ajustar","Ligar Ajuste de lotes"]);if(!fu)ir.push(["fundo","Ligar Fundo variável"]);ir.push(["fmax","Ir para Fundo máximo"],["frente","Ir para Lado com acesso"]);
     add("warn",`${fmt(L.remA)} m² de sobras sem lote, espalhadas, não contam como área verde. ${aj&&fu?`"Ajuste de lotes" e "Fundo variável" já estão ligados (seção 3, Seu projeto). Para aproveitar mais, aumente o "Fundo máximo do lote" ou troque o "Lado com acesso" (seção 1).`:`Para aproveitar, ligue ${[!aj?`"Ajuste de lotes"`:"",!fu?`"Fundo variável"`:""].filter(Boolean).join(" e ")} na seção 3 (Seu projeto), aumente o "Fundo máximo do lote" ou troque o "Lado com acesso".`}`,ir)}
   if(L.app>0&&L.lines.length){res.app=L.appConta&&pf.appConta===false?"bad":"ok";add(res.app,L.appConta?"APP somada à área verde. Só faça isso se a lei permitir.":`APP de ${fmt(L.app)} m mantida fora dos lotes e fora da área verde.`)}
@@ -1664,7 +1672,7 @@ const juntaNome=(t,n)=>{t=String(t||"");n=String(n||"");const s=!n?t:n.toLowerCa
 function nomeAutoLado(P,i){if(!gleba||!gleba.osm)return"";const rd=gleba.osm.ladosEstrada&&gleba.osm.ladosEstrada[i];if(rd)return juntaNome(rd,"");const n=P.length,a=P[i],b=P[(i+1)%n];const m=[(a[0]+b[0])/2,(a[1]+b[1])/2];let best="",bd=Infinity;
   const tst=(ll,nome,lim)=>{const R=ll.map(p=>toXY(gleba.origin,p));let d=Infinity;for(let k=0;k<R.length-1;k++)d=Math.min(d,ptSeg(m[0],m[1],R[k],R[k+1]));if(d<lim&&d<bd){bd=d;best=nome}};
   (gleba.osm.faixas||[]).forEach(f=>f.ll&&tst(f.ll,juntaNome(FX_NOME[f.tipo]||f.tipo,f.nome),80));(gleba.osm.aguas||[]).forEach(w=>w&&w.ll&&tst(w.ll,juntaNome(w.tipo||"Rio",w.nome),60));return best}
-function fillLados(){if(!LADOS)return;const sel=$("frente"),prev=sel.value;const{edges,az,longest}=LADOS;
+function fillLados(){if(!LADOS)return;try{const A=(gleba&&gleba.appLados)||{};$("appLados").value=A.txt||"";if(A.w)$("appLadosW").value=A.w}catch(e){}const sel=$("frente"),prev=sel.value;const{edges,az,longest}=LADOS;
   sel.innerHTML=`<option value="auto">Automático (mais lotes)</option>`+edges.map((d,i)=>{const nm=nomeLado(i);/* sempre diz de qual marco a qual marco vai o lado e com o que faz divisa */return `<option value="${i}">Lado ${i+1} (V${i+1} a V${(i+1)%edges.length+1}) · ${az[i]} · ${fmt(d)} m${i===longest?" (maior)":""}${d<20?" (curto)":""} · ${nm?esc(nm):"divisa com vizinho"}</option>`}).join("");if(prev)sel.value=prev}
 function buildNomes(){if(!LADOS)return;const box=$("nomesLados");box.dataset.n=LADOS.edges.length;box.dataset.g=gleba.nome;
   box.innerHTML=LADOS.edges.map((d,i)=>`<label>Lado ${i+1} (V${i+1} a V${(i+1)%LADOS.edges.length+1}) · ${LADOS.az[i]} · ${fmt(d)} m<input type="text" data-lado="${i}" maxlength="80" value="${esc((gleba.nomesLados||[])[i]||"")}" placeholder="${esc((matLados()||[])[i]||LADOS.auto[i]||"ex.: Rodovia MS-450, Fazenda Tal, Córrego…")}"></label>`).join("")}
@@ -2366,9 +2374,9 @@ function fxAjAlcas(){if(!FXAJ_ED||!map||!gleba||!gleba.osm||!usarOsm())return;co
 const TIPO_VIA={motorway:"rodovia",trunk:"rodovia",primary:"rodovia",secondary:"estrada",tertiary:"estrada",unclassified:"estrada vicinal",residential:"rua",track:"estrada de terra",service:"acesso",path:"trilha"};
 /* memória por gleba (mesmo KMZ aberto de novo): nomes dos lados e última busca no mapa */
 function glebaKey(){if(!gleba||!gleba.ll)return"";return gleba.ll.length+":"+gleba.ll.slice(0,3).map(p=>p[0].toFixed(5)+","+p[1].toFixed(5)).join(";")}
-function lembrarGleba(){const k=glebaKey();if(!k)return;const m=store("lot-glebas-mem")||{};m[k]=Object.assign(m[k]||{},{nomes:gleba.nomesLados||[],osm:gleba.osm||(m[k]||{}).osm||null,fxAj:gleba.fxAj||null,t:Date.now()});
+function lembrarGleba(){const k=glebaKey();if(!k)return;const m=store("lot-glebas-mem")||{};m[k]=Object.assign(m[k]||{},{appLados:gleba.appLados||null,nomes:gleba.nomesLados||[],osm:gleba.osm||(m[k]||{}).osm||null,fxAj:gleba.fxAj||null,t:Date.now()});
   const ks=Object.keys(m).sort((a,b)=>(m[b].t||0)-(m[a].t||0));ks.slice(6).forEach(x=>delete m[x]);store("lot-glebas-mem",m)}
-function recuperarGleba(){const k=glebaKey();const m=(store("lot-glebas-mem")||{})[k];if(!m)return;if(m.nomes&&m.nomes.some(Boolean)&&!(gleba.nomesLados||[]).some(Boolean))gleba.nomesLados=m.nomes;if(m.osm&&!gleba.osm)gleba.osm=m.osm;if(m.fxAj&&!gleba.fxAj)gleba.fxAj=m.fxAj}
+function recuperarGleba(){const k=glebaKey();const m=(store("lot-glebas-mem")||{})[k];if(!m)return;if(m.nomes&&m.nomes.some(Boolean)&&!(gleba.nomesLados||[]).some(Boolean))gleba.nomesLados=m.nomes;if(m.osm&&!gleba.osm)gleba.osm=m.osm;if(m.fxAj&&!gleba.fxAj)gleba.fxAj=m.fxAj;if(m.appLados&&!gleba.appLados)gleba.appLados=m.appLados}
 async function buscarEntorno(){
   if(!gleba)return;const box=$("entorno");box.innerHTML=`<span class="hint">Buscando estradas e rios no OpenStreetMap…</span>`;
   const lo=gleba.ll.map(p=>p[0]),la=gleba.ll.map(p=>p[1]);const d=0.006;const bb=[Math.min(...la)-d,Math.min(...lo)-d,Math.max(...la)+d,Math.max(...lo)+d].map(x=>x.toFixed(6)).join(",");
@@ -2452,6 +2460,7 @@ async function comparar(){if(!LAST||!LAST.opt)return;const G=LAST.G,fi=LAST.fi,b
   out.querySelectorAll("[data-usar]").forEach(b=>b.addEventListener("click",()=>{const r=rows[+b.dataset.usar];$("fr").value=r.T;$("pr").value=r.D;$("qlarg").value=2*r.D;$("fmax").value=r.D+5;render();$("stats").scrollIntoView({behavior:"smooth",block:"center"})}))}
 $("btnComparar").addEventListener("click",comparar);
 ["instUso","instCor","instUsoOutro"].forEach(id=>$(id).addEventListener("input",()=>{aplicarInst();saveState()}));
+["appLados","appLadosW"].forEach(id=>$(id).addEventListener("change",e=>{e.stopPropagation();if(!gleba)return;gleba.appLados={txt:$("appLados").value.trim(),w:+$("appLadosW").value||0};try{store("lot-gleba",gleba)}catch(_){}try{lembrarGleba()}catch(_){}saveState();render()}));
 $("nomesLados").addEventListener("input",e=>{const t=e.target.closest("[data-lado]");if(!t||!gleba)return;gleba.nomesLados=gleba.nomesLados||[];gleba.nomesLados[+t.dataset.lado]=t.value;e.stopPropagation()});
 $("nomesLados").addEventListener("change",e=>{if(!e.target.closest("[data-lado]"))return;e.stopPropagation();fillLados();saveState();lembrarGleba();render()});
 $("checks").addEventListener("click",e=>{const b=e.target.closest("[data-ir]");if(!b)return;const el=$(b.dataset.ir);if(!el)return;if(el.type==="checkbox"&&!el.checked){el.checked=true;render()}const lb=el.closest("label")||el;lb.scrollIntoView({behavior:"smooth",block:"center"});lb.classList.add("piscar");setTimeout(()=>lb.classList.remove("piscar"),2200);if(el.focus)el.focus({preventScroll:true})});
