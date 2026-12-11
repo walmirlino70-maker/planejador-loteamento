@@ -1462,6 +1462,9 @@ function simbLegenda(L){const ks=[...new Set(simbolos(L).map(s=>s.k))];return ks
 let LAST=null;
 function perfilAtual(){return perfis.find(p=>p.id===$("perfil").value)||FEDERAL}
 function render(){
+  /* testada ou profundidade ainda sendo digitada (ex.: "1" antes de "15"): não redesenha, senão o desenho de milhares de lotes trava a página */
+  if(gleba&&(v("fr")<4||v("pr")<8)){const t=$("toast");if(t)t.textContent="Testada mínima de 4 m e profundidade mínima de 8 m para desenhar. Termine de digitar a medida do lote.";return}
+  {const t=$("toast");if(t&&/^Testada mínima de 4 m/.test(t.textContent))t.textContent=""}
   const G=glebaLocal();
   const opt={ruaUnica:$("ruaUnica").value,ruServ:$("ruaUnica").value&&$("ruServLado").value?Math.max(0,v("ruServ")):0,ruServLado:(()=>{const ru=$("ruaUnica").value,vv=$("ruServLado").value;if(ru!=="esq"&&ru!=="dir")return"";return vv?ru:""})(),ruRet:$("ruaUnica").value?$("ruRet").value:"",ruRetR:v("ruRetR"),ruRetTW:v("ruRetTW"),ruRetTL:v("ruRetTL"),instPos:$("instPos").value,central:$("central").checked,fechar:$("fechar").checked,condFechado:$("condFechado").checked,nLong:$("nLong").value==="2p"?1:(+$("nLong").value||1),doisEixos:$("nLong").value==="2p",ajustar:$("ajustar").checked,fundo:$("fundo").checked,redividir:$("redividir").checked,redivMap:REDIV,fmax:v("fmax"),minA:v("minA"),minF:v("minF"),fr:v("fr"),pr:v("pr"),qlarg:v("qlarg"),rua:v("pista")+2*v("calc"),qlen:v("qlen"),app:v("app"),pv:v("pv"),pi:v("pi"),appConta:$("appConta").checked};
   const VIOL=validar();
