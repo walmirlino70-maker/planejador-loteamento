@@ -2003,12 +2003,14 @@ async function initMap(fit){
   updateMap(fit);drawOsm()}
 /* sobras: partes livres da gleba sem lote, rua ou área verde (miolo da quadra, pontas), em retângulos para o mapa */
 function sobrasRects(L){const st=Math.max(2,Math.sqrt(L.polyA/40000));const out=[];const open=new Map();const usadas=[].concat(L.infraExtra||[],L.instJExtra||[],L.verdeExtra||[]);
+  /* velocidade: lotes e ruas separados por quadrinhos de 20 m (mesmo resultado, sem olhar todos os lotes em cada ponto) */
+  const GB=20,gk=(i,j)=>i*100003+j,gIdx=arr=>{const M=new Map();for(const o of arr){for(let i=Math.floor(o.x/GB);i<=Math.floor((o.x+o.w)/GB);i++)for(let j=Math.floor(o.y/GB);j<=Math.floor((o.y+o.h)/GB);j++){const k=gk(i,j);let a=M.get(k);if(!a)M.set(k,a=[]);a.push(o)}}return(x,y)=>M.get(gk(Math.floor(x/GB),Math.floor(y/GB)))||[]};const gLots=gIdx(L.lots),gSt=gIdx(L.streets);
   const near=(x,y,P,w)=>{for(let i=0;i<P.length-1;i++)if(ptSeg(x,y,P[i],P[i+1])<w)return true;return false};
   const livre=(x,y)=>{if(!pip(x,y,L.P))return false;if(L.Vcut!=null&&y>=L.Vcut)return false;
     for(const Q of L.excl)if(pip(x,y,Q))return false;for(const I of (L.infraP||[]))if(pip(x,y,I.Q))return false;for(const Q of (L.instFill||[]))if(pip(x,y,Q))return false;for(const Q of L.restr)if(pip(x,y,Q))return false;for(const Q of L.verdeP)if(pip(x,y,Q))return false;
     if(L.app>0)for(const l of L.lines)if(near(x,y,l,L.app))return false;for(const f of L.fx)if(near(x,y,f.pts,f.w))return false;
-    for(const c of L.streets)if(x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h)return false;
-    for(const l of L.lots){if(x<l.x||x>l.x+l.w||y<l.y||y>l.y+l.h)continue;if(!l.poly||pip(x,y,l.poly)||(l.parts&&l.parts.some(Q=>pip(x,y,Q))))return false}
+    for(const c of gSt(x,y))if(x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h)return false;
+    for(const l of gLots(x,y)){if(x<l.x||x>l.x+l.w||y<l.y||y>l.y+l.h)continue;if(!l.poly||pip(x,y,l.poly)||(l.parts&&l.parts.some(Q=>pip(x,y,Q))))return false}
     /* sobras já usadas numa junção (lazer, verde, infraestrutura) não são sobra de novo */
     for(const r of usadas)if(x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)return false;return true};
   for(let y=L.bminY;y<L.maxV;y+=st){const runs=[];let x0=null;for(let x=L.minU;x<=L.maxU+st;x+=st){const ok=x<=L.maxU&&livre(x+st/2,y+st/2);if(ok&&x0===null)x0=x;if(!ok&&x0!==null){runs.push(x0+"|"+x);x0=null}}
@@ -2092,7 +2094,18 @@ function aplicarJuntas(L){L.juntInfo=[];if(!JUNT.length)return;const toca=(a,b,e
   const real=L.lots.filter(l=>l.kind==="lot");L.nLots=real.length;L.lotA=real.reduce((a,l)=>a+lotArea(l),0)}
 /* sobras e lotes abaixo do mínimo que encostam no lazer/institucional entram nele: uma área só (vale para qualquer gleba) */
 /* ponto ocupado (lote, rua, faixa, recorte...) para as tiras junto à divisa e à área verde */
-function ocupDivisa(L,x,y,ign,semV){const near=(x,y,P,w)=>{for(let i=0;i<P.length-1;i++)if(ptSeg(x,y,P[i],P[i+1])<w)return true;return false};
+/* velocidade: enquanto uma função testa muitos pontos de um mesmo retângulo, só olha as peças perto dele (mesmo resultado) */
+let OC_C=null;function ocCand(L,R1,R2){let x0=R1.x,y0=R1.y,x1=R1.x+R1.w,y1=R1.y+R1.h;if(R2){x0=Math.min(x0,R2.x);y0=Math.min(y0,R2.y);x1=Math.max(x1,R2.x+R2.w);y1=Math.max(y1,R2.y+R2.h)}const m=0.2;x0-=m;y0-=m;x1+=m;y1+=m;
+  const bx=(a,b,c,d)=>a<=x1&&c>=x0&&b<=y1&&d>=y0;const segs=(P,w)=>{const o=[];for(let i=0;i<P.length-1;i++){const p=P[i],q=P[i+1];if(bx(Math.min(p[0],q[0])-w,Math.min(p[1],q[1])-w,Math.max(p[0],q[0])+w,Math.max(p[1],q[1])+w))o.push([p,q])}return o};
+  const fx=[];for(const f of L.fx){const sg=segs(f.pts,f.w);if(sg.length)fx.push({sg,w:f.w})}const ln=[];if(L.app>0)for(const l of L.lines){const sg=segs(l,L.app);if(sg.length)ln.push({sg,w:L.app})}
+  return{L,ln,fx,streets:L.streets.filter(c=>bx(c.x,c.y,c.x+c.w,c.y+c.h)),lots:L.lots.filter(l=>bx(l.x,l.y,l.x+l.w,l.y+l.h)),ext:[].concat(L.infraExtra||[],L.verdeExtra||[],L.instJExtra||[]).filter(r=>bx(r.x,r.y,r.x+r.w,r.y+r.h))}}
+function ocupDivisa(L,x,y,ign,semV){const near=(x,y,P,w)=>{for(let i=0;i<P.length-1;i++)if(ptSeg(x,y,P[i],P[i+1])<w)return true;return false};const C=OC_C&&OC_C.L===L?OC_C:null;
+  if(C){if(!semV&&L.Vcut!=null&&y>=L.Vcut)return true;for(const Q of L.excl)if(pip(x,y,Q))return true;for(const I of (L.infraP||[]))if(pip(x,y,I.Q))return true;for(const Q of L.restr)if(pip(x,y,Q))return true;for(const Q of L.verdeP)if(pip(x,y,Q))return true;
+    for(const f of C.ln)for(const [p,q] of f.sg)if(ptSeg(x,y,p,q)<f.w)return true;for(const f of C.fx)for(const [p,q] of f.sg)if(ptSeg(x,y,p,q)<f.w)return true;
+    for(const c of C.streets)if(x>c.x+0.05&&x<c.x+c.w-0.05&&y>c.y+0.05&&y<c.y+c.h-0.05)return true;
+    for(const l of C.lots){if(l===ign||x<=l.x+0.05||x>=l.x+l.w-0.05||y<=l.y+0.05||y>=l.y+l.h-0.05)continue;if(!l.poly||pip(x,y,l.poly))return true}
+    for(const r of C.ext)if(x>r.x&&x<r.x+r.w&&y>r.y&&y<r.y+r.h)return true;
+    for(const Q of (L.instFill||[]))if(pip(x,y,Q))return true;return false}
   if(!semV&&L.Vcut!=null&&y>=L.Vcut)return true;for(const Q of L.excl)if(pip(x,y,Q))return true;for(const I of (L.infraP||[]))if(pip(x,y,I.Q))return true;for(const Q of L.restr)if(pip(x,y,Q))return true;for(const Q of L.verdeP)if(pip(x,y,Q))return true;
   if(L.app>0)for(const l of L.lines)if(near(x,y,l,L.app))return true;for(const f of L.fx)if(near(x,y,f.pts,f.w))return true;
   for(const c of L.streets)if(x>c.x+0.05&&x<c.x+c.w-0.05&&y>c.y+0.05&&y<c.y+c.h-0.05)return true;
@@ -2100,7 +2113,8 @@ function ocupDivisa(L,x,y,ign,semV){const near=(x,y,P,w)=>{for(let i=0;i<P.lengt
   for(const r of [].concat(L.infraExtra||[],L.verdeExtra||[],L.instJExtra||[]))if(x>r.x&&x<r.x+r.w&&y>r.y&&y<r.y+r.h)return true;
   for(const Q of (L.instFill||[]))if(pip(x,y,Q))return true;return false}
 /* a faixa R (retângulo encostado numa peça) é estreita, fechada pela divisa e livre? devolve o pedaço dentro da gleba */
-function faixaLivre(L,R,ign,Rf){const Q=clipRect(L.P,R);if(Q.length<3)return null;const A=Math.abs(areaPoly(Q));if(A<1||A>=R.w*R.h-0.5)return null;
+function faixaLivre(L,R,ign,Rf){const C0=OC_C;OC_C=ocCand(L,R,Rf);try{return faixaLivre0(L,R,ign,Rf)}finally{OC_C=C0}}
+function faixaLivre0(L,R,ign,Rf){const Q=clipRect(L.P,R);if(Q.length<3)return null;const A=Math.abs(areaPoly(Q));if(A<1||A>=R.w*R.h-0.5)return null;
   /* a terra livre tem de acabar na divisa dentro da faixa: logo depois dela não pode haver terreno livre (senão é sobra grande, não viela) */
   if(Rf){const nx=Math.max(3,Math.ceil(Rf.w/0.75)),ny=Math.max(3,Math.ceil(Rf.h/0.75));for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const x=Rf.x+(i+.5)*Rf.w/nx,y=Rf.y+(j+.5)*Rf.h/ny;if(pip(x,y,L.P)&&!ocupDivisa(L,x,y,ign))return null}}
   const nx=Math.max(4,Math.ceil(R.w/0.75)),ny=Math.max(4,Math.ceil(R.h/0.75));let tot=0;
@@ -2164,7 +2178,8 @@ function esticaJunta(L,J,lots){const o=L.G.origin;const Q0=J.ret.map(p=>layFwd(L
 /* tiras de área verde entre os lotes e atrás deles (estreitas demais para lote): entram no lote vizinho, sem baixar a área verde do mínimo da lei */
 function fechaVerdeLotes(L){L.verdeLotN=0;L.verdeLotA=0;L.verdeLotBarr=0;if(!L.stripPoly||L.Vcut==null)return;const SP=L.stripPoly,fmax=v("fmax")||v("pr"),minF=Math.max(v("minF")||0,6);
   const livre=(x,y,ign)=>y>=L.Vcut-0.01&&pip(x,y,SP)&&!ocupDivisa(L,x,y,ign,true);
-  const tira=(R,Rf,ign)=>{const Q=clipRect(L.P,R);if(Q.length<3)return null;const A=Math.abs(areaPoly(Q));if(A<1)return null;
+  const tira=(R,Rf,ign)=>{const C0=OC_C;OC_C=ocCand(L,R,Rf);try{return tira0(R,Rf,ign)}finally{OC_C=C0}};
+  const tira0=(R,Rf,ign)=>{const Q=clipRect(L.P,R);if(Q.length<3)return null;const A=Math.abs(areaPoly(Q));if(A<1)return null;
     const nx=Math.max(4,Math.ceil(R.w/0.75)),ny=Math.max(4,Math.ceil(R.h/0.75));let tot=0;
     for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const x=R.x+(i+.5)*R.w/nx,y=R.y+(j+.5)*R.h/ny;if(!pip(x,y,Q))continue;tot++;if(!livre(x,y,ign))return null}
     if(!tot)return null;const fx=Math.max(3,Math.ceil(Rf.w/0.75)),fy=Math.max(3,Math.ceil(Rf.h/0.75));
@@ -2428,7 +2443,7 @@ $("types").addEventListener("click",e=>{const b=e.target.closest("button");if(!b
 $("modo").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;setModo(b.dataset.m);if(b.dataset.m==="kml"&&!gleba)$("fileKml").click();render()});
 $("perfil").addEventListener("change",()=>{applyPerfil(true);render()});
 $("zona").addEventListener("change",()=>{applyZona();const zi=$("zonaInfo");if(!zi.hidden&&!/escolhida à mão/.test(zi.textContent))zi.textContent+=" Zona escolhida à mão agora.";render()});
-let tmr=0;$("f").addEventListener("input",e=>{if(e.target.type==="file"||e.target.id==="perfil"||e.target.id==="zona")return;clearTimeout(tmr);tmr=setTimeout(render,120)});
+let tmr=0;$("f").addEventListener("input",e=>{if(e.target.type==="file"||e.target.id==="perfil"||e.target.id==="zona")return;clearTimeout(tmr);tmr=setTimeout(render,/^(number|text)$/.test(e.target.type)?600:120)});/* digitando: espera parar de digitar para redesenhar */
 $("f").addEventListener("submit",e=>e.preventDefault());
 $("fileKml").addEventListener("change",e=>onKmlFile(e.target.files[0]));
 $("fileLei").addEventListener("change",e=>onLeiFile(e.target.files[0]));
