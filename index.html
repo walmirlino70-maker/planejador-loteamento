@@ -888,12 +888,14 @@ function layout(G,opt,fiArg,quick){
   const g=Math.max(0,qlEff-2*p);// miolo entre as duas fileiras
   const bands=[];let y=0,r=0,st=0;if(axial){y=minV0;bands.push({y0:y,y1:y+s,st:-1});y+=s}while(y<maxV){bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;y+=g;if(y>=maxV)break;bands.push({y0:y,y1:y+p,row:r++});y+=p;if(y>=maxV)break;bands.push({y0:y,y1:y+s,st:st++});y+=s}
   const rowBand=bands.filter(b=>b.row!==undefined),stBand=bands.filter(b=>b.st!==undefined);
-  const blocked=rc=>{for(const Q of excl)if(rectTouchesPoly(rc,Q))return true;for(const Q of verdeP)if(rectTouchesPoly(rc,Q))return true;for(const Q of restr)if(rectTouchesPoly(rc,Q))return true;if(app>0)for(const L of lines)if(rectLineDist(rc,L)<app)return true;for(const f of fx)if(rectLineDist(rc,f.pts)<f.w)return true;return false};const bOutros=rc=>{for(const Q of excl)if(rectTouchesPoly(rc,Q))return true;for(const Q of verdeP)if(rectTouchesPoly(rc,Q))return true;for(const Q of restr)if(rectTouchesPoly(rc,Q))return true;if(app>0)for(const L of lines)if(rectLineDist(rc,L)<app)return true;return false};
+  /* retângulo a menos de w da linha? testa só os trechos perto (mesmo resultado, mais rápido) */
+  const perto=(rc,P,w)=>{for(let i=0;i<P.length-1;i++){const a=P[i],b=P[i+1];const dx=Math.max(Math.min(a[0],b[0])-(rc.x+rc.w),0,rc.x-Math.max(a[0],b[0])),dy=Math.max(Math.min(a[1],b[1])-(rc.y+rc.h),0,rc.y-Math.max(a[1],b[1]));if(Math.hypot(dx,dy)>=w)continue;if(rectLineDist(rc,[a,b])<w)return true}return false};
+  const blocked=rc=>{for(const Q of excl)if(rectTouchesPoly(rc,Q))return true;for(const Q of verdeP)if(rectTouchesPoly(rc,Q))return true;for(const Q of restr)if(rectTouchesPoly(rc,Q))return true;if(app>0)for(const L of lines)if(rectLineDist(rc,L)<app)return true;for(const f of fx)if(perto(rc,f.pts,f.w))return true;return false};const bOutros=rc=>{for(const Q of excl)if(rectTouchesPoly(rc,Q))return true;for(const Q of verdeP)if(rectTouchesPoly(rc,Q))return true;for(const Q of restr)if(rectTouchesPoly(rc,Q))return true;if(app>0)for(const L of lines)if(rectLineDist(rc,L)<app)return true;return false};
     /* tira a faixa não edificável (rodovia, ferrovia...) do lote */
     const semFaixa=(Q,rc,top)=>{for(const f of fx)for(let k=0;k+1<f.pts.length&&Q.length>=3;k++){const s0=f.pts[k],s1=f.pts[k+1];if(rectLineDist(rc,[s0,s1])>=f.w)continue;const dx=s1[0]-s0[0],dy=s1[1]-s0[1],ln=Math.hypot(dx,dy)||1;
               const sd=q=>(dx*(q[1]-s0[1])-dy*(q[0]-s0[0]))/ln;if(Q.every(q=>ptSeg(q[0],q[1],s0,s1)>=f.w-0.01))continue;const ref=[rc.x+rc.w/2,top];const sg=sd(ref)>=0?1:-1;const out=[];
               for(let t=0;t<Q.length;t++){const a1=Q[t],a2=Q[(t+1)%Q.length],d1=sg*sd(a1)-f.w,d2=sg*sd(a2)-f.w;if(d1>=0)out.push(a1);if((d1>=0)!==(d2>=0)){const u=d1/(d1-d2);out.push([a1[0]+u*(a2[0]-a1[0]),a1[1]+u*(a2[1]-a1[1])])}}Q=out}return Q};
-  const nearLine=(x,y,L,w)=>{for(let i=0;i<L.length-1;i++)if(ptSeg(x,y,L[i],L[i+1])<w)return true;return false};
+  const nearLine=(x,y,L,w)=>{for(let i=0;i<L.length-1;i++){const a=L[i],b=L[i+1];if(x<Math.min(a[0],b[0])-w||x>Math.max(a[0],b[0])+w||y<Math.min(a[1],b[1])-w||y>Math.max(a[1],b[1])+w)continue;if(ptSeg(x,y,a,b)<w)return true}return false};
   // 0 livre, 1 fora do loteamento, 2 APP/não edificável, 3 faixa, 4 área verde marcada
   const ptKind=(x,y)=>{for(let qi=0;qi<excl.length;qi++)if(pip(x,y,excl[qi]))return qi>=nExR?5:1;for(const Q of restr)if(pip(x,y,Q))return 2;if(app>0)for(const L of lines)if(nearLine(x,y,L,app))return 2;for(const Q of verdeP)if(pip(x,y,Q))return 4;for(const Q of restr)if(pip(x,y,Q))return 2;if(app>0)for(const L of lines)if(nearLine(x,y,L,app))return 2;for(const f of fx)if(nearLine(x,y,f.pts,f.w))return 3;return 0};
   const ptBlocked=(x,y)=>ptKind(x,y)>0;
@@ -2007,11 +2009,11 @@ async function initMap(fit){
 /* sobras: partes livres da gleba sem lote, rua ou área verde (miolo da quadra, pontas), em retângulos para o mapa */
 function sobrasRects(L){const st=Math.max(2,Math.sqrt(L.polyA/40000));const out=[];const open=new Map();const usadas=[].concat(L.infraExtra||[],L.instJExtra||[],L.verdeExtra||[]);
   /* velocidade: lotes e ruas separados por quadrinhos de 20 m (mesmo resultado, sem olhar todos os lotes em cada ponto) */
-  const GB=20,gk=(i,j)=>i*100003+j,gIdx=arr=>{const M=new Map();for(const o of arr){for(let i=Math.floor(o.x/GB);i<=Math.floor((o.x+o.w)/GB);i++)for(let j=Math.floor(o.y/GB);j<=Math.floor((o.y+o.h)/GB);j++){const k=gk(i,j);let a=M.get(k);if(!a)M.set(k,a=[]);a.push(o)}}return(x,y)=>M.get(gk(Math.floor(x/GB),Math.floor(y/GB)))||[]};const gLots=gIdx(L.lots),gSt=gIdx(L.streets);
+  const GB=20,gk=(i,j)=>i*100003+j,gIdx=arr=>{const M=new Map();for(const o of arr){for(let i=Math.floor(o.x/GB);i<=Math.floor((o.x+o.w)/GB);i++)for(let j=Math.floor(o.y/GB);j<=Math.floor((o.y+o.h)/GB);j++){const k=gk(i,j);let a=M.get(k);if(!a)M.set(k,a=[]);a.push(o)}}return(x,y)=>M.get(gk(Math.floor(x/GB),Math.floor(y/GB)))||[]};const gLots=gIdx(L.lots),gSt=gIdx(L.streets);const fxSeg=[];for(const f of L.fx)for(let i=0;i<f.pts.length-1;i++){const p=f.pts[i],q=f.pts[i+1],w=f.w;fxSeg.push([p,q,Math.min(p[0],q[0])-w,Math.min(p[1],q[1])-w,Math.max(p[0],q[0])+w,Math.max(p[1],q[1])+w,w])}
   const near=(x,y,P,w)=>{for(let i=0;i<P.length-1;i++)if(ptSeg(x,y,P[i],P[i+1])<w)return true;return false};
   const livre=(x,y)=>{if(!pip(x,y,L.P))return false;if(L.Vcut!=null&&y>=L.Vcut)return false;
     for(const Q of L.excl)if(pip(x,y,Q))return false;for(const I of (L.infraP||[]))if(pip(x,y,I.Q))return false;for(const Q of (L.instFill||[]))if(pip(x,y,Q))return false;for(const Q of L.restr)if(pip(x,y,Q))return false;for(const Q of L.verdeP)if(pip(x,y,Q))return false;
-    if(L.app>0)for(const l of L.lines)if(near(x,y,l,L.app))return false;for(const f of L.fx)if(near(x,y,f.pts,f.w))return false;
+    if(L.app>0)for(const l of L.lines)if(near(x,y,l,L.app))return false;for(const g of fxSeg)if(x>=g[2]&&x<=g[4]&&y>=g[3]&&y<=g[5]&&ptSeg(x,y,g[0],g[1])<g[6])return false;
     for(const c of gSt(x,y))if(x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h)return false;
     for(const l of gLots(x,y)){if(x<l.x||x>l.x+l.w||y<l.y||y>l.y+l.h)continue;if(!l.poly||pip(x,y,l.poly)||(l.parts&&l.parts.some(Q=>pip(x,y,Q))))return false}
     /* sobras já usadas numa junção (lazer, verde, infraestrutura) não são sobra de novo */
@@ -2181,7 +2183,7 @@ function esticaJunta(L,J,lots){const o=L.G.origin;const Q0=J.ret.map(p=>layFwd(L
 /* tiras de área verde entre os lotes e atrás deles (estreitas demais para lote): entram no lote vizinho, sem baixar a área verde do mínimo da lei */
 function fechaVerdeLotes(L){L.verdeLotN=0;L.verdeLotA=0;L.verdeLotBarr=0;if(!L.stripPoly||L.Vcut==null)return;const SP=L.stripPoly,fmax=v("fmax")||v("pr"),minF=Math.max(v("minF")||0,6);
   const livre=(x,y,ign)=>y>=L.Vcut-0.01&&pip(x,y,SP)&&!ocupDivisa(L,x,y,ign,true);
-  const tira=(R,Rf,ign)=>{const C0=OC_C;OC_C=ocCand(L,R,Rf);try{return tira0(R,Rf,ign)}finally{OC_C=C0}};
+  const tira=(R,Rf,ign)=>{if(OC_C&&OC_C.tenta)return tira0(R,Rf,ign);const C0=OC_C;OC_C=ocCand(L,R,Rf);try{return tira0(R,Rf,ign)}finally{OC_C=C0}};
   const tira0=(R,Rf,ign)=>{const Q=clipRect(L.P,R);if(Q.length<3)return null;const A=Math.abs(areaPoly(Q));if(A<1)return null;
     const nx=Math.max(4,Math.ceil(R.w/0.75)),ny=Math.max(4,Math.ceil(R.h/0.75));let tot=0;
     for(let i=0;i<nx;i++)for(let j=0;j<ny;j++){const x=R.x+(i+.5)*R.w/nx,y=R.y+(j+.5)*R.h/ny;if(!pip(x,y,Q))continue;tot++;if(!livre(x,y,ign))return null}
@@ -2192,7 +2194,8 @@ function fechaVerdeLotes(L){L.verdeLotN=0;L.verdeLotA=0;L.verdeLotBarr=0;if(!L.s
   const lotes=L.lots.filter(l=>l.kind==="lot"&&!l.poly&&!l.parts);
   lotes.forEach(l=>{const lat=l.lado?"y":"x",dep=l.lado?l.w:l.h,G2=fmax-dep;
     const lados=lat==="x"?[[-1,"x"],[1,"x"]]:[[-1,"y"],[1,"y"]];const fundos=G2>0.5?(lat==="x"?[[-1,"y"],[1,"y"]]:[[-1,"x"],[1,"x"]]):[];
-    const tenta=([sg,ax],G)=>{for(let g=Math.floor(G*2)/2;g>=1;g-=0.5){/* do mais largo para o mais estreito: a tira inteira até o obstáculo */
+    const tenta=([sg,ax],G)=>{/* velocidade: as peças perto de todas as tiras desta direção, separadas uma vez só (mesmo resultado) */const Gm=Math.floor(G*2)/2;if(Gm<1)return null;const BX=ax==="x"?{x:sg<0?l.x-Gm-F:l.x+l.w,y:l.y,w:Gm+F,h:l.h}:{x:l.x,y:sg<0?l.y-Gm-F:l.y+l.h,w:l.w,h:Gm+F};const C0=OC_C;OC_C=ocCand(L,BX);OC_C.tenta=true;try{return tenta0([sg,ax],G)}finally{OC_C=C0}};
+    const tenta0=([sg,ax],G)=>{for(let g=Math.floor(G*2)/2;g>=1;g-=0.5){/* do mais largo para o mais estreito: a tira inteira até o obstáculo */
         const R=ax==="x"?{x:sg<0?l.x-g:l.x+l.w,y:l.y,w:g,h:l.h}:{x:l.x,y:sg<0?l.y-g:l.y+l.h,w:l.w,h:g};const Rf=ax==="x"?{x:sg<0?R.x-F:R.x+R.w,y:l.y,w:F,h:l.h}:{x:l.x,y:sg<0?R.y-F:R.y+R.h,w:l.w,h:F};
         const t=tira(R,Rf,l);if(t)return{R,t}}return null};
     lados.map(d=>tenta(d,minF)).concat(fundos.map(d=>tenta(d,G2))).forEach(c=>{if(!c||l.poly)return;if(c.t.A>folga){L.verdeLotBarr+=c.t.A;return}
@@ -2621,7 +2624,7 @@ let ZPL=1;function zPlanta(z){const old=ZPL;ZPL=Math.max(1,Math.min(5,z));const 
   s.style.width=ZPL*100+"%";s.style.maxHeight=ZPL>1?"none":"";$("zMenos").hidden=ZPL<=1;w.scrollLeft=cx*w.scrollWidth-w.clientWidth/2;w.scrollTop=cy*w.scrollHeight-w.clientHeight/2}
 $("zMais").addEventListener("click",()=>zPlanta(ZPL*1.6));
 /* roda do mouse aproxima no ponto do mouse; arrastar com o botão apertado move a planta */
-$("svgWrap").addEventListener("wheel",e=>{if(!LAST)return;e.preventDefault();const w=$("svgWrap"),r=w.getBoundingClientRect();const px=(w.scrollLeft+e.clientX-r.left)/w.scrollWidth,py=(w.scrollTop+e.clientY-r.top)/w.scrollHeight;
+$("svgWrap").addEventListener("wheel",e=>{if(!LAST)return;/* planta sem zoom e rolando para baixo: deixa a página rolar (não prende a rolagem) */if(ZPL<=1&&e.deltaY>0)return;e.preventDefault();const w=$("svgWrap"),r=w.getBoundingClientRect();const px=(w.scrollLeft+e.clientX-r.left)/w.scrollWidth,py=(w.scrollTop+e.clientY-r.top)/w.scrollHeight;
   const z=Math.max(1,Math.min(5,ZPL*(e.deltaY<0?1.25:0.8)));if(z===ZPL)return;ZPL=z;$("svg").style.width=ZPL*100+"%";$("svg").style.maxHeight=ZPL>1?"none":"";$("zMenos").hidden=ZPL<=1;
   w.scrollLeft=px*w.scrollWidth-(e.clientX-r.left);w.scrollTop=py*w.scrollHeight-(e.clientY-r.top)},{passive:false});
 {let dr=null;const w=$("svgWrap");w.addEventListener("mousedown",e=>{if(ZPL<=1||e.button!==0||DRAW.tipo)return;dr={x:e.clientX,y:e.clientY,l:w.scrollLeft,t:w.scrollTop,m:false}});
