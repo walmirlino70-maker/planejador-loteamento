@@ -2545,16 +2545,19 @@ function jAutoJunta(k){const L=LAST;const vz=jVizinho(L,k);const t=$("toast");
   JAUTO={id,de:vz.l.quadra?`Q${vz.l.quadra} L${vz.l.lote}`:"o lote vizinho"};jAutoBox();return true}
 /* ---------- Juntar lotes menores que o padrão: prévia, o usuário marca quais juntar ---------- */
 let JPREV=null;
-function jMenoresCalc(){const L=LAST;if(!L)return null;const alvo=v("fr")*v("pr");if(!(alvo>0))return null;const usados=new Set(),pares=[];
-  const peq=L.lots.filter(l=>l.kind==="lot"&&lotArea(l)<alvo*0.99).sort((a,b)=>lotArea(a)-lotArea(b));
-  peq.forEach(l=>{const k=chaveLote(l);if(usados.has(k))return;const vz=jVizinho(L,k,usados);if(!vz||usados.has(vz.k))return;usados.add(k);usados.add(vz.k);
-    const nm=x=>x.quadra?`Q${x.quadra} L${x.lote}`:"lote";pares.push({ka:k,kb:vz.k,na:nm(l),nb:nm(vz.l),Aa:lotArea(l),Ab:lotArea(vz.l),fundo:!vz.okF?vz.dep:0,on:true})});
-  return{alvo,pares}}
+function jMenoresCalc(){const L=LAST;if(!L)return null;const alvo=v("fr")*v("pr");if(!(alvo>0))return null;const pequeno=l=>lotArea(l)<alvo*0.99;
+  /* todos os pares possíveis (lote menor + cada vizinho encostado); escolhe primeiro os que não passam do fundo máximo, depois pequeno com pequeno, depois a soma mais perto do padrão */
+  const cand=[];const nm=x=>x.quadra?`Q${x.quadra} L${x.lote}`:"lote";
+  L.lots.filter(l=>l.kind==="lot"&&pequeno(l)).forEach(l=>{const k=chaveLote(l);const sem=new Set();for(let t=0;t<8;t++){const vz=jVizinho(L,k,sem);if(!vz)break;sem.add(vz.k);
+    const Ab=lotArea(vz.l),soma=lotArea(l)+Ab;cand.push({ka:k,kb:vz.k,na:nm(l),nb:nm(vz.l),Aa:lotArea(l),Ab,fundo:!vz.okF?vz.dep:0,ok:vz.okF,dois:pequeno(vz.l),d:Math.abs(soma-alvo)})}});
+  cand.sort((a,b)=>(b.ok-a.ok)||(b.dois-a.dois)||(a.d-b.d));const usados=new Set(),pares=[];
+  cand.forEach(c=>{if(usados.has(c.ka)||usados.has(c.kb))return;usados.add(c.ka);usados.add(c.kb);if(c.Aa>c.Ab&&c.dois){[c.ka,c.kb]=[c.kb,c.ka];[c.na,c.nb]=[c.nb,c.na];[c.Aa,c.Ab]=[c.Ab,c.Aa]}pares.push(Object.assign(c,{on:c.ok&&c.dois}))});
+  pares.sort((a,b)=>(b.on-a.on)||(b.ok-a.ok)||(a.Aa-b.Aa));return{alvo,pares}}
 function jMenPrevKeys(){JPREV.keys=new Set();JPREV.pares.forEach(p=>{if(p.on){JPREV.keys.add(p.ka);JPREV.keys.add(p.kb)}})}
 function jMenBox(){const box=$("jMenBox");if(!box)return;if(!JPREV){box.hidden=true;box.innerHTML="";return}const P=JPREV.pares;box.hidden=false;
   if(!P.length){box.innerHTML=`<b>Nenhum lote menor que o padrão (${fmt(JPREV.alvo)} m²) com vizinho para juntar.</b> <button type="button" class="btn" data-jm="cancel">Fechar</button>`;return}
-  box.innerHTML=`<b>Prévia: ${P.length} lote(s) menores que o padrão (${fmt(JPREV.alvo)} m²), cada um com o vizinho</b> (contorno laranja na planta e no mapa). Desmarque o que não quiser juntar.`+
-    `<div style="max-height:220px;overflow:auto;margin:6px 0">${P.map((p,i)=>`<label class="check" style="display:flex;gap:6px;margin:2px 0"><input type="checkbox" data-jmi="${i}" ${p.on?"checked":""}> ${esc(p.na)} (${fmt(p.Aa)} m²) + ${esc(p.nb)} (${fmt(p.Ab)} m²) = <b>${fmt(p.Aa+p.Ab)} m²</b>${p.fundo?` <span class="hint">· fundo ficaria ${fmt(p.fundo,1)} m, acima do fundo máximo</span>`:""}</label>`).join("")}</div>`+
+  box.innerHTML=`<b>Prévia: ${P.length} lote(s) menores que o padrão (${fmt(JPREV.alvo)} m²), cada um com o vizinho</b> (contorno laranja na planta e no mapa). Já vêm marcados os pares de lotes menores entre si; marque ou desmarque o que quiser.`+
+    `<div style="max-height:220px;overflow:auto;margin:6px 0">${P.map((p,i)=>`<label class="check" style="display:flex;gap:6px;margin:2px 0"><input type="checkbox" data-jmi="${i}" ${p.on?"checked":""}> ${esc(p.na)} (${fmt(p.Aa)} m²) + ${esc(p.nb)} (${fmt(p.Ab)} m²) = <b>${fmt(p.Aa+p.Ab)} m²</b>${p.fundo?` <span class="hint">· fundo ficaria ${fmt(p.fundo,1)} m, acima do fundo máximo (desmarcado; marque se quiser assim)</span>`:p.dois?"":` <span class="hint">· junta com um lote padrão (desmarcado; marque se quiser)</span>`}</label>`).join("")}</div>`+
     `<button type="button" class="btn primary" data-jm="ok">Juntar os marcados</button> <button type="button" class="btn" data-jm="cancel">Cancelar</button> <span class="hint">Cada junção fica como um lote só (para dividir depois, use "✋ Juntar áreas"). Volta com "Desfazer última junção" ou "Desfazer todas".</span>`}
 function jAutoBox(){const box=$("jAutoBox");if(!box)return;
   if(JAUTO&&JAUTO.multi&&LAST){const Js=JUNT.filter(j=>JAUTO.multi.includes(j.id));if(!Js.length){box.hidden=true;box.innerHTML="";return}box.hidden=false;let tot=0;
