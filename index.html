@@ -727,7 +727,9 @@ const dimTxt=x=>fmt(x,Math.abs(x-Math.round(x))<0.05?0:1);
 function verdeFuros(L){if(!L||!L.stripPoly)return[];const S=L.stripPoly,F=[];const cx=Q=>{let x=0,y=0;Q.forEach(q=>{x+=q[0];y+=q[1]});return[x/Q.length,y/Q.length]};
   L.lots.forEach(l=>{const Q=lotPts(l);const c=cx(Q);if(pip(c[0],c[1],S))F.push(Q)});
   L.streets.forEach(c=>{const Q=clipRect(L.P,c);if(Q.length<3)return;const m=cx(Q);if(pip(m[0],m[1],S))F.push(Q)});return F}
-function lotRot(l,ang){const t=(l.abaixo?"⚠ ":"")+(l.kind==="inst"?esc(instUso()):l.irr?"irreg. "+dimTxt(l.front||l.w)+"×"+dimTxt(l.h):l.lado?dimTxt(l.h)+"×"+dimTxt(l.w):dimTxt(l.w)+"×"+dimTxt(l.h));return `<div class="m2r" style="transform:translate(-50%,-50%) rotate(${ang.toFixed(1)}deg)">${t} · ${fmt(lotArea(l))} m²</div>`}
+/* medidas do lote: frente × fundo (o retângulo que envolve o lote); "≈" quando o lote não é retângulo (divisa torta) */
+function lotDim(l){const d=l.lado?dimTxt(l.h)+"×"+dimTxt(l.w):dimTxt(l.w)+"×"+dimTxt(l.h);return(lotArea(l)<l.w*l.h*0.97?"≈":"")+d}
+function lotRot(l,ang){const t=(l.abaixo?"⚠ ":"")+(l.kind==="inst"?esc(instUso()):l.irr?lotDim(l):l.lado?dimTxt(l.h)+"×"+dimTxt(l.w):dimTxt(l.w)+"×"+dimTxt(l.h));return `<div class="m2r" style="transform:translate(-50%,-50%) rotate(${ang.toFixed(1)}deg)">${t} · ${fmt(lotArea(l))} m²</div>`}
 function lotArea(l){return l.A!=null?l.A:l.w*l.h}
 function lotPts(l){return l.poly||rectCorners(l)}
 function ctr(pts){let x=0,y=0;pts.forEach(p=>{x+=p[0];y+=p[1]});return[x/pts.length,y/pts.length]}
@@ -1277,7 +1279,7 @@ function draw(L){
     if(l.parts){if(l.parts.length>1&&!jsel){l.parts.forEach(Q=>h+=`<polygon points="${pts(Q)}" fill="${fD}" stroke="${fD}" stroke-width="0.3"${dk}><title>${esc(t)} (juntado)</title></polygon>`);h+=`<path d="${contornoPartes(l.parts).map(sg=>"M"+pts(sg).replace(" ","L")).join("")}" fill="none" ${dst===true?stD:stk} pointer-events="none"/>`}else l.parts.forEach(Q=>h+=`<polygon points="${pts(Q)}" fill="${fD}" ${stD}${dk}><title>${esc(t)} (juntado à mão)</title></polygon>`);return}
     h+=l.poly?`<polygon points="${pts(l.poly)}" fill="${fD}" ${stD}${dk}><title>${esc(t)}</title></polygon>`:`<rect x="${X(l.x).toFixed(2)}" y="${Y(l.y+l.h).toFixed(2)}" width="${l.w.toFixed(2)}" height="${l.h.toFixed(2)}" fill="${fD}" ${stD}${dk}><title>${esc(t)}</title></rect>`});
   servLinhas(L).forEach(r=>{const wd=Math.max(r.sv,sw*3),xx=r.x+r.sg*(wd-r.sv)/2;h+=`<line x1="${X(xx).toFixed(2)}" y1="${Y(r.y0).toFixed(2)}" x2="${X(xx).toFixed(2)}" y2="${Y(r.y1).toFixed(2)}" stroke="${SERV_COR}" stroke-width="${wd.toFixed(2)}"><title>Faixa de serviço (postes e rede de água), ${fmt(r.sv,1)} m</title></line>`});
-  if($("verM2").checked)L.lots.forEach(l=>{if(l.kind==="verde"||l.kind==="inst")return;const c=ctr(lotPts(l));const fz=Math.min(l.w*0.2,l.h*0.16,fs*0.35);const t1=l.kind==="inst"?"":(l.irr?"irreg.":l.lado?dimTxt(l.h)+"×"+dimTxt(l.w):dimTxt(l.w)+"×"+dimTxt(l.h));
+  if($("verM2").checked)L.lots.forEach(l=>{if(l.kind==="verde"||l.kind==="inst")return;const c=ctr(lotPts(l));const fz=Math.min(l.w*0.2,l.h*0.16,fs*0.35);const t1=l.kind==="inst"?"":(l.irr?lotDim(l):l.lado?dimTxt(l.h)+"×"+dimTxt(l.w):dimTxt(l.w)+"×"+dimTxt(l.h));
     h+=`<text x="${X(c[0]).toFixed(1)}" y="${Y(c[1]).toFixed(1)}" font-size="${fz.toFixed(2)}" text-anchor="middle" fill="${l.abaixo?"#1c1c1e":"var(--fg)"}" font-family="IBM Plex Mono, monospace" pointer-events="none">${t1?`<tspan x="${X(c[0]).toFixed(1)}" dy="-0.2em">${t1}</tspan><tspan x="${X(c[0]).toFixed(1)}" dy="1.15em">${fmt(lotArea(l))}</tspan>`:`<tspan dominant-baseline="middle">${fmt(lotArea(l))}</tspan>`}</text>`});
   if(L.verdeLbl){const ax=L.verdeLbl[0],ay=L.verdeLbl[1],pc=L.baseA?L.verdeA/L.baseA*100:0;
     h+=`<text x="${X(ax).toFixed(1)}" y="${Y(ay).toFixed(1)}" font-size="${(fs*.5).toFixed(2)}" text-anchor="middle" fill="var(--fg)" stroke="var(--panel)" stroke-width="${(fs*.12).toFixed(2)}" paint-order="stroke" font-family="IBM Plex Mono, monospace" font-weight="700"><tspan x="${X(ax).toFixed(1)}" dy="-0.2em">ÁREA VERDE</tspan><tspan x="${X(ax).toFixed(1)}" dy="1.2em">${fmt(L.verdeA)} m² (${fmt(pc,1)}%)</tspan></text>`}
@@ -2567,7 +2569,12 @@ function jMenoresCalc(){const L=LAST;if(!L)return null;const alvo=v("fr")*v("pr"
   SO.filter(c=>c.A>=1).forEach(c=>{const k=sobKey(c);let vz=jVizinho(L,k);
     /* sobra torta (não forma retângulo com o lote): entra no lote que encosta mais nela */
     if(!vz){const st=c.st||2;let best=null;L.lots.forEach(o=>{if(o.kind!=="lot")return;const b=jBB(lotPts(o));let sh=0;c.cells.forEach(([x,y])=>{const ox=Math.min(x+st,b.x+b.w)-Math.max(x,b.x),oy=Math.min(y+st,b.y+b.h)-Math.max(y,b.y);if((ox>0.3&&oy>-st*1.1&&oy<st*1.1)||(oy>0.3&&ox>-st*1.1&&ox<st*1.1))sh++});if(sh&&(!best||sh>best.sh))best={sh,k:chaveLote(o),l:o}});vz=best}
-    if(!vz)return;const g=pares.find(q=>!q.sem&&q.ks.includes(vz.k));const t=`sobra (${fmt(c.A)} m²)`;
+    const t=`sobra (${fmt(c.A)} m²)`;
+    /* sobra que, junto com o lote, passaria do fundo máximo ou deixaria o lote torto: vai para o lazer encostado; se não houver, vira área comum (jardim) */
+    if(!vz||!vz.okF){const st=c.st||2,e=st*1.2;const cb=jBB([].concat(...c.cells.map(([x,y])=>[[x,y],[x+st,y+st]])));const toca=o=>{const b=jBB(lotPts(o));return cb.x<=b.x+b.w+e&&b.x<=cb.x+cb.w+e&&cb.y<=b.y+b.h+e&&b.y<=cb.y+cb.h+e};
+      const ins=L.lots.find(o=>o.kind==="inst"&&toca(o));if(ins){pares.push({ks:[k,chaveLote(ins)],txt:t+` → vai para o ${piNomeAtual()}`,soma:c.A,ok:true,como:"inst",on:true});return}
+      pares.push({ks:[k],txt:t+" → vira área comum (jardim), porque no lote do lado passaria do fundo máximo",soma:c.A,ok:true,como:"infra",uso:"Área comum (jardim)",on:true});return}
+    const g=pares.find(q=>!q.sem&&q.ks.includes(vz.k));
     if(g){g.ks.push(k);g.txt+=" + "+t;g.soma+=c.A;g.abaixo=g.soma<alvo*0.99;g.on=g.ok&&!g.abaixo;return}
     const ps=pares.find(q=>q.sem&&q.ks[0]===vz.k);if(ps){ps.sem=false;ps.ks.push(k);ps.txt+=" + "+t;ps.soma+=c.A;ps.abaixo=ps.soma<alvo*0.99;ps.on=!ps.abaixo;return}
     if(usados.has(vz.k))return;usados.add(vz.k);const s2=lotArea(vz.l)+c.A;pares.push({ks:[vz.k,k],ls:[vz.l],txt:`${nm(vz.l)} (${fmt(lotArea(vz.l))} m²) + ${t}`,soma:s2,ok:true,abaixo:s2<alvo*0.99,on:s2>=alvo*0.99})});
@@ -2600,7 +2607,7 @@ $("jMenores").addEventListener("click",()=>{if(!LAST)return;JPREV=jMenoresCalc()
 $("jMenBox").addEventListener("change",e=>{const c=e.target.closest("[data-jmi]");if(!c||!JPREV)return;JPREV.pares[+c.dataset.jmi].on=c.checked;jMenPrevKeys();render()});
 $("jMenBox").addEventListener("click",e=>{const b=e.target.closest("[data-jm]");if(!b||!JPREV)return;
   if(b.dataset.jm==="cancel"){JPREV=null;jMenBox();render();return}
-  const sel=JPREV.pares.filter(p=>p.on&&!p.sem);const base=Date.now();const ids=sel.map((p,i)=>{const id=base+i;JUNT.push(Object.assign({id,membros:p.ks.slice(),como:p.como||"lote",manual:true},!p.como&&p.n>1?{div:{n:p.n}}:{}));return id});JPREV=null;jMenBox();saveState();render();
+  const sel=JPREV.pares.filter(p=>p.on&&!p.sem);const base=Date.now();const ids=sel.map((p,i)=>{const id=base+i;JUNT.push(Object.assign({id,membros:p.ks.slice(),como:p.como||"lote",manual:true},p.uso?{uso:p.uso}:{},!p.como&&p.n>1?{div:{n:p.n}}:{}));return id});JPREV=null;jMenBox();saveState();render();
   const ok=(LAST.juntInfo||[]).filter(x=>ids.includes(x.id)&&x.ok).length;const t=$("toast");if(t)t.textContent=`Juntei ${ok} de ${sel.length} grupo(s) de lotes. Use "Desfazer última junção" ou "Desfazer todas" para voltar.`});
 $("jAutoBox").addEventListener("click",e=>{const b=e.target.closest("[data-ja]");if(!b||!JAUTO)return;const J=JUNT.find(j=>j.id===JAUTO.id);const a=b.dataset.ja;
   if(a==="desfTodas"&&JAUTO.multi){JUNT=JUNT.filter(j=>!JAUTO.multi.includes(j.id)||!j.auto);JAUTO=null;saveState();render();jAutoBox();return}
