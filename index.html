@@ -2067,7 +2067,7 @@ function aplicarJuntas(L){L.juntInfo=[];if(!JUNT.length)return;const toca=(a,b,e
         if(ok.size<parts.length){parts.forEach((Q,i)=>{if(!ok.has(i))sobFora+=Math.abs(areaPoly(Q))});parts=parts.filter((_,i)=>ok.has(i));A-=sobFora}}
       if(J.ret&&L.G.origin){const E=esticaJunta(L,J,lots);if(E){parts=[E.Q];A=E.A;info.esticado=E}}
       lots.forEach(tira);const big=parts.reduce((m,Q)=>Math.abs(areaPoly(Q))>Math.abs(areaPoly(m))?Q:m,parts[0]);const B=bb([].concat(...parts));
-      const f0=lots.find(l=>l.kind==="lot")||lots[0]||{};const nl={kind:"lot",junta:J.id,parts,poly:big,A,x:B.x,y:B.y,w:B.w,h:B.h,row:f0.row||0,q:f0.q||0,quadra:f0.quadra,lote:f0.lote,irr:true,front:Math.max(0,...lots.map(l=>l.front||Math.min(l.w,l.h))),abaixo:A<minA-0.5};
+      const f0=lots.find(l=>l.kind==="lot")||lots[0]||{};const nl={kind:"lot",junta:J.id,orig:J.membros.slice(),parts,poly:big,A,x:B.x,y:B.y,w:B.w,h:B.h,row:f0.row||0,q:f0.q||0,quadra:f0.quadra,lote:f0.lote,irr:true,front:Math.max(0,...lots.map(l=>l.front||Math.min(l.w,l.h))),abaixo:A<minA-0.5};
       L.lots=L.lots.filter(l=>!lots.includes(l));L.remA=Math.max(0,L.remA-sobA+sobFora);info.ok=true;info.sobFora=sobFora;info.A=A;info.abaixo=nl.abaixo;info.nome=f0.quadra?`Q${f0.quadra} L${f0.lote}`:"lote juntado";
       /* dividir de novo: fatias com a frente para a rua (cortes perpendiculares à frente), em partes iguais ou com a frente digitada */
       let dv=J.div;let pecasN=null;
@@ -2546,26 +2546,43 @@ function jAutoJunta(k){const L=LAST;const vz=jVizinho(L,k);const t=$("toast");
 /* ---------- Juntar lotes menores que o padrão: prévia, o usuário marca quais juntar ---------- */
 let JPREV=null;
 function jMenoresCalc(){const L=LAST;if(!L)return null;const alvo=v("fr")*v("pr");if(!(alvo>0))return null;const pequeno=l=>lotArea(l)<alvo*0.99;
-  /* grupos: cada lote menor que o padrão junta com vizinhos até a soma chegar ao padrão (pequeno com pequeno primeiro, sem passar do fundo máximo) */
+  /* grupos: cada lote menor que o padrão junta com os vizinhos até a soma chegar ao padrão (pequeno com pequeno primeiro, sem passar do fundo máximo); depois a soma é dividida em lotes >= padrão */
   const nm=x=>x.quadra?`Q${x.quadra} L${x.lote}`:"lote";const usados=new Set();let pares=[];
+  /* lote que é junção automática (sobra colada) muda de nome a cada desenho: guarda pelo lote original */
+  const kOf=l=>l.junta<0&&l.orig&&l.orig.length?l.orig.slice():[chaveLote(l)];
   L.lots.filter(l=>l.kind==="lot"&&pequeno(l)).sort((a,b)=>lotArea(a)-lotArea(b)).forEach(l=>{const k0=chaveLote(l);if(usados.has(k0))return;
     const G=[{k:k0,l}];let soma=lotArea(l),ok=true;
     while(soma<alvo*0.99&&G.length<5){const sem=new Set([...usados,...G.map(g=>g.k)]);const cs=[];
       G.forEach(g=>{const s2=new Set(sem);for(let t=0;t<8;t++){const vz=jVizinho(L,g.k,s2);if(!vz)break;s2.add(vz.k);if(!cs.some(c=>c.k===vz.k))cs.push({k:vz.k,l:vz.l,ok:vz.okF,dep:vz.dep})}});
       if(!cs.length)break;const nota=c=>{const t=soma+lotArea(c.l);return[c.ok?0:1,pequeno(c.l)?0:1,t>=alvo*0.99?0:1,Math.abs(t-alvo)]};
       cs.sort((a,b)=>{const x=nota(a),y=nota(b);for(let i=0;i<4;i++)if(x[i]!==y[i])return x[i]-y[i];return 0});const c=cs[0];if(!c.ok)ok=false;G.push(c);soma+=lotArea(c.l)}
-    if(G.length<2){pares.push({ks:[k0],txt:`${nm(l)} (${fmt(lotArea(l))} m²)`,soma,n:1,ok:true,sem:true,on:false});return}G.forEach(g=>usados.add(g.k));const padrao=G.some(g=>!pequeno(g.l));const abaixo=soma<alvo*0.99;
-    const n=Math.max(1,Math.floor(soma/alvo+0.01));pares.push({ks:G.map(g=>g.k),txt:G.map(g=>`${nm(g.l)} (${fmt(lotArea(g.l))} m²)`).join(" + "),soma,n,ok,padrao,abaixo,on:ok&&!abaixo})});
+    if(G.length<2){pares.push({ks:[k0],ls:[l],txt:`${nm(l)} (${fmt(lotArea(l))} m²)`,soma,n:1,ok:true,sem:true,on:false});return}G.forEach(g=>usados.add(g.k));const abaixo=soma<alvo*0.99;
+    pares.push({ks:G.map(g=>g.k),ls:G.map(g=>g.l),txt:G.map(g=>`${nm(g.l)} (${fmt(lotArea(g.l))} m²)`).join(" + "),soma,ok,abaixo,on:ok&&!abaixo})});
   /* lote menor que ficou sem vizinho livre: entra no grupo do vizinho (junta os três e divide de novo) */
   pares.filter(p=>p.sem).forEach(p=>{const k=p.ks[0];const sem=new Set();for(let t=0;t<8;t++){const vz=jVizinho(L,k,sem);if(!vz)break;sem.add(vz.k);if(!vz.okF)continue;const g=pares.find(q=>!q.sem&&q.ks.includes(vz.k));if(!g)continue;
-      g.ks.push(k);g.txt+=" + "+p.txt;g.soma+=p.soma;g.n=Math.max(1,Math.floor(g.soma/alvo+0.01));g.ok=g.ok&&vz.okF;g.abaixo=g.soma<alvo*0.99;g.on=g.ok&&!g.abaixo;p.fora=true;break}});
+      g.ks.push(k);g.ls.push(p.ls[0]);g.txt+=" + "+p.txt;g.soma+=p.soma;g.abaixo=g.soma<alvo*0.99;g.on=g.ok&&!g.abaixo;p.fora=true;break}});
   pares=pares.filter(p=>!p.fora);
+  /* sobras (rosa) encostadas num lote: entram nele (ou no grupo dele) */
+  let SO=[];try{SO=sobrasRects(L).comps||[]}catch(e){}
+  SO.filter(c=>c.A>=1).forEach(c=>{const k=sobKey(c);let vz=jVizinho(L,k);
+    /* sobra torta (não forma retângulo com o lote): entra no lote que encosta mais nela */
+    if(!vz){const st=c.st||2;let best=null;L.lots.forEach(o=>{if(o.kind!=="lot")return;const b=jBB(lotPts(o));let sh=0;c.cells.forEach(([x,y])=>{const ox=Math.min(x+st,b.x+b.w)-Math.max(x,b.x),oy=Math.min(y+st,b.y+b.h)-Math.max(y,b.y);if((ox>0.3&&oy>-st*1.1&&oy<st*1.1)||(oy>0.3&&ox>-st*1.1&&ox<st*1.1))sh++});if(sh&&(!best||sh>best.sh))best={sh,k:chaveLote(o),l:o}});vz=best}
+    if(!vz)return;const g=pares.find(q=>!q.sem&&q.ks.includes(vz.k));const t=`sobra (${fmt(c.A)} m²)`;
+    if(g){g.ks.push(k);g.txt+=" + "+t;g.soma+=c.A;g.abaixo=g.soma<alvo*0.99;g.on=g.ok&&!g.abaixo;return}
+    const ps=pares.find(q=>q.sem&&q.ks[0]===vz.k);if(ps){ps.sem=false;ps.ks.push(k);ps.txt+=" + "+t;ps.soma+=c.A;ps.abaixo=ps.soma<alvo*0.99;ps.on=!ps.abaixo;return}
+    if(usados.has(vz.k))return;usados.add(vz.k);const s2=lotArea(vz.l)+c.A;pares.push({ks:[vz.k,k],ls:[vz.l],txt:`${nm(vz.l)} (${fmt(lotArea(vz.l))} m²) + ${t}`,soma:s2,ok:true,abaixo:s2<alvo*0.99,on:s2>=alvo*0.99})});
+  /* lote menor sem lote encostado: vai para o lazer ou a área verde do lado (não fica lote abaixo do padrão) */
+  pares.filter(p=>p.sem).forEach(p=>{const l=p.ls[0];const b=jBB(lotPts(l)),e=1.5;const toca=o=>{const c=jBB(lotPts(o));return b.x<=c.x+c.w+e&&c.x<=b.x+b.w+e&&b.y<=c.y+c.h+e&&c.y<=b.y+b.h+e};
+    const ins=L.lots.find(o=>o.kind==="inst"&&toca(o));if(ins){p.sem=false;p.ks.push(chaveLote(ins));p.como="inst";p.txt+=` → vai para o ${piNomeAtual()}`;p.on=true;return}
+    if(L.stripPoly&&(b.y+b.h>=(L.verdeTop!=null?Math.min(L.verdeTop,L.Vcut):L.Vcut)-e)){p.sem=false;p.ks.push("V");p.como="verde";p.txt+=" → vai para a área verde";p.on=true}});
+  pares.forEach(p=>{p.n=Math.max(1,Math.floor(p.soma/alvo+0.01));if(p.ls)p.ks=[].concat(...p.ks.map(k=>{const l=p.ls.find(o=>chaveLote(o)===k);return l?kOf(l):[k]}))});
   pares.sort((a,b)=>(b.on-a.on)||((a.sem?1:0)-(b.sem?1:0))||(a.soma-b.soma));return{alvo,pares}}
+function piNomeAtual(){try{return($("piLabel2").textContent||"lazer").toLowerCase()}catch(e){return"lazer"}}
 function jMenPrevKeys(){JPREV.keys=new Set();JPREV.pares.forEach(p=>{if(p.on)p.ks.forEach(k=>JPREV.keys.add(k))})}
 function jMenBox(){const box=$("jMenBox");if(!box)return;if(!JPREV){box.hidden=true;box.innerHTML="";return}const P=JPREV.pares;box.hidden=false;
   if(!P.length){box.innerHTML=`<b>Nenhum lote menor que o padrão (${fmt(JPREV.alvo)} m²) com vizinho para juntar.</b> <button type="button" class="btn" data-jm="cancel">Fechar</button>`;return}
   box.innerHTML=`<b>Prévia: cada lote menor que o padrão (${fmt(JPREV.alvo)} m²) junta com o lote do lado e a soma é dividida de novo</b>, em lotes com ${fmt(JPREV.alvo)} m² ou mais (contorno laranja na planta e no mapa). Marque ou desmarque o que quiser.`+
-    `<div style="max-height:220px;overflow:auto;margin:6px 0">${P.map((p,i)=>`<label class="check" style="display:flex;gap:6px;margin:2px 0"><input type="checkbox" data-jmi="${i}" ${p.on?"checked":""}${p.sem?" disabled":""}> ${esc(p.txt)}${p.sem?` <span class="hint">· não achei lote encostado para juntar sozinho: junte à mão em "✋ Juntar áreas" (pode juntar com a área verde, o lazer ou mais de um lote)</span>`:""}${p.sem?"":` = ${fmt(p.soma)} m² → <b>${p.n>1?`${p.n} lotes de ${fmt(p.soma/p.n)} m²`:`1 lote de ${fmt(p.soma)} m²`}</b>`}${p.sem?"":!p.ok?` <span class="hint">· passa do fundo máximo (desmarcado; marque se quiser)</span>`:p.abaixo?` <span class="hint">· ainda fica abaixo do padrão: não há mais lote encostado (desmarcado)</span>`:""}</label>`).join("")}</div>`+
+    `<div style="max-height:220px;overflow:auto;margin:6px 0">${P.map((p,i)=>`<label class="check" style="display:flex;gap:6px;margin:2px 0"><input type="checkbox" data-jmi="${i}" ${p.on?"checked":""}${p.sem?" disabled":""}> ${esc(p.txt)}${p.sem?` <span class="hint">· não achei lote encostado para juntar sozinho: junte à mão em "✋ Juntar áreas" (pode juntar com a área verde, o lazer ou mais de um lote)</span>`:""}${p.sem||p.como?"":` = ${fmt(p.soma)} m² → <b>${p.n>1?`${p.n} lotes de ${fmt(p.soma/p.n)} m²`:`1 lote de ${fmt(p.soma)} m²`}</b>`}${p.sem?"":!p.ok?` <span class="hint">· passa do fundo máximo (desmarcado; marque se quiser)</span>`:p.abaixo?` <span class="hint">· ainda fica abaixo do padrão: não há mais lote encostado (desmarcado)</span>`:""}</label>`).join("")}</div>`+
     `<button type="button" class="btn primary" data-jm="ok">Juntar os marcados</button> <button type="button" class="btn" data-jm="cancel">Cancelar</button> <span class="hint">Para mudar a divisão depois, use "✋ Juntar áreas". Volta com "Desfazer última junção" ou "Desfazer todas".</span>`}
 function jAutoBox(){const box=$("jAutoBox");if(!box)return;
   if(JAUTO&&JAUTO.multi&&LAST){const Js=JUNT.filter(j=>JAUTO.multi.includes(j.id));if(!Js.length){box.hidden=true;box.innerHTML="";return}box.hidden=false;let tot=0;
@@ -2583,7 +2600,7 @@ $("jMenores").addEventListener("click",()=>{if(!LAST)return;JPREV=jMenoresCalc()
 $("jMenBox").addEventListener("change",e=>{const c=e.target.closest("[data-jmi]");if(!c||!JPREV)return;JPREV.pares[+c.dataset.jmi].on=c.checked;jMenPrevKeys();render()});
 $("jMenBox").addEventListener("click",e=>{const b=e.target.closest("[data-jm]");if(!b||!JPREV)return;
   if(b.dataset.jm==="cancel"){JPREV=null;jMenBox();render();return}
-  const sel=JPREV.pares.filter(p=>p.on&&!p.sem);const base=Date.now();const ids=sel.map((p,i)=>{const id=base+i;JUNT.push(Object.assign({id,membros:p.ks.slice(),como:"lote",manual:true},p.n>1?{div:{n:p.n}}:{}));return id});JPREV=null;jMenBox();saveState();render();
+  const sel=JPREV.pares.filter(p=>p.on&&!p.sem);const base=Date.now();const ids=sel.map((p,i)=>{const id=base+i;JUNT.push(Object.assign({id,membros:p.ks.slice(),como:p.como||"lote",manual:true},!p.como&&p.n>1?{div:{n:p.n}}:{}));return id});JPREV=null;jMenBox();saveState();render();
   const ok=(LAST.juntInfo||[]).filter(x=>ids.includes(x.id)&&x.ok).length;const t=$("toast");if(t)t.textContent=`Juntei ${ok} de ${sel.length} grupo(s) de lotes. Use "Desfazer última junção" ou "Desfazer todas" para voltar.`});
 $("jAutoBox").addEventListener("click",e=>{const b=e.target.closest("[data-ja]");if(!b||!JAUTO)return;const J=JUNT.find(j=>j.id===JAUTO.id);const a=b.dataset.ja;
   if(a==="desfTodas"&&JAUTO.multi){JUNT=JUNT.filter(j=>!JAUTO.multi.includes(j.id)||!j.auto);JAUTO=null;saveState();render();jAutoBox();return}
@@ -3197,5 +3214,4 @@ projIniciar();render();if(store("lot-fx-msg")){try{localStorage.removeItem("lot-
 if(gleba&&modo==="kml"&&!gleba.osm)setTimeout(()=>{try{buscarEntorno()}catch(e){}},600);
 })();
 </script>
-
 </html>
