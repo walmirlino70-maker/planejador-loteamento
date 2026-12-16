@@ -2546,19 +2546,27 @@ function jAutoJunta(k){const L=LAST;const vz=jVizinho(L,k);const t=$("toast");
 /* ---------- Juntar lotes menores que o padrão: prévia, o usuário marca quais juntar ---------- */
 let JPREV=null;
 function jMenoresCalc(){const L=LAST;if(!L)return null;const alvo=v("fr")*v("pr");if(!(alvo>0))return null;const pequeno=l=>lotArea(l)<alvo*0.99;
-  /* todos os pares possíveis (lote menor + cada vizinho encostado); escolhe primeiro os que não passam do fundo máximo, depois pequeno com pequeno, depois a soma mais perto do padrão */
-  const cand=[];const nm=x=>x.quadra?`Q${x.quadra} L${x.lote}`:"lote";
-  L.lots.filter(l=>l.kind==="lot"&&pequeno(l)).forEach(l=>{const k=chaveLote(l);const sem=new Set();for(let t=0;t<8;t++){const vz=jVizinho(L,k,sem);if(!vz)break;sem.add(vz.k);
-    const Ab=lotArea(vz.l),soma=lotArea(l)+Ab;cand.push({ka:k,kb:vz.k,na:nm(l),nb:nm(vz.l),Aa:lotArea(l),Ab,fundo:!vz.okF?vz.dep:0,ok:vz.okF,dois:pequeno(vz.l),d:Math.abs(soma-alvo)})}});
-  cand.sort((a,b)=>(b.ok-a.ok)||(b.dois-a.dois)||(a.d-b.d));const usados=new Set(),pares=[];
-  cand.forEach(c=>{if(usados.has(c.ka)||usados.has(c.kb))return;usados.add(c.ka);usados.add(c.kb);if(c.Aa>c.Ab&&c.dois){[c.ka,c.kb]=[c.kb,c.ka];[c.na,c.nb]=[c.nb,c.na];[c.Aa,c.Ab]=[c.Ab,c.Aa]}pares.push(Object.assign(c,{on:c.ok&&c.dois}))});
-  pares.sort((a,b)=>(b.on-a.on)||(b.ok-a.ok)||(a.Aa-b.Aa));return{alvo,pares}}
-function jMenPrevKeys(){JPREV.keys=new Set();JPREV.pares.forEach(p=>{if(p.on){JPREV.keys.add(p.ka);JPREV.keys.add(p.kb)}})}
+  /* grupos: cada lote menor que o padrão junta com vizinhos até a soma chegar ao padrão (pequeno com pequeno primeiro, sem passar do fundo máximo) */
+  const nm=x=>x.quadra?`Q${x.quadra} L${x.lote}`:"lote";const usados=new Set();let pares=[];
+  L.lots.filter(l=>l.kind==="lot"&&pequeno(l)).sort((a,b)=>lotArea(a)-lotArea(b)).forEach(l=>{const k0=chaveLote(l);if(usados.has(k0))return;
+    const G=[{k:k0,l}];let soma=lotArea(l),ok=true;
+    while(soma<alvo*0.99&&G.length<5){const sem=new Set([...usados,...G.map(g=>g.k)]);const cs=[];
+      G.forEach(g=>{const s2=new Set(sem);for(let t=0;t<8;t++){const vz=jVizinho(L,g.k,s2);if(!vz)break;s2.add(vz.k);if(!cs.some(c=>c.k===vz.k))cs.push({k:vz.k,l:vz.l,ok:vz.okF,dep:vz.dep})}});
+      if(!cs.length)break;const nota=c=>{const t=soma+lotArea(c.l);return[c.ok?0:1,pequeno(c.l)?0:1,t>=alvo*0.99?0:1,Math.abs(t-alvo)]};
+      cs.sort((a,b)=>{const x=nota(a),y=nota(b);for(let i=0;i<4;i++)if(x[i]!==y[i])return x[i]-y[i];return 0});const c=cs[0];if(!c.ok)ok=false;G.push(c);soma+=lotArea(c.l)}
+    if(G.length<2){pares.push({ks:[k0],txt:`${nm(l)} (${fmt(lotArea(l))} m²)`,soma,n:1,ok:true,sem:true,on:false});return}G.forEach(g=>usados.add(g.k));const padrao=G.some(g=>!pequeno(g.l));const abaixo=soma<alvo*0.99;
+    const n=Math.max(1,Math.floor(soma/alvo+0.01));pares.push({ks:G.map(g=>g.k),txt:G.map(g=>`${nm(g.l)} (${fmt(lotArea(g.l))} m²)`).join(" + "),soma,n,ok,padrao,abaixo,on:ok&&!abaixo})});
+  /* lote menor que ficou sem vizinho livre: entra no grupo do vizinho (junta os três e divide de novo) */
+  pares.filter(p=>p.sem).forEach(p=>{const k=p.ks[0];const sem=new Set();for(let t=0;t<8;t++){const vz=jVizinho(L,k,sem);if(!vz)break;sem.add(vz.k);if(!vz.okF)continue;const g=pares.find(q=>!q.sem&&q.ks.includes(vz.k));if(!g)continue;
+      g.ks.push(k);g.txt+=" + "+p.txt;g.soma+=p.soma;g.n=Math.max(1,Math.floor(g.soma/alvo+0.01));g.ok=g.ok&&vz.okF;g.abaixo=g.soma<alvo*0.99;g.on=g.ok&&!g.abaixo;p.fora=true;break}});
+  pares=pares.filter(p=>!p.fora);
+  pares.sort((a,b)=>(b.on-a.on)||((a.sem?1:0)-(b.sem?1:0))||(a.soma-b.soma));return{alvo,pares}}
+function jMenPrevKeys(){JPREV.keys=new Set();JPREV.pares.forEach(p=>{if(p.on)p.ks.forEach(k=>JPREV.keys.add(k))})}
 function jMenBox(){const box=$("jMenBox");if(!box)return;if(!JPREV){box.hidden=true;box.innerHTML="";return}const P=JPREV.pares;box.hidden=false;
   if(!P.length){box.innerHTML=`<b>Nenhum lote menor que o padrão (${fmt(JPREV.alvo)} m²) com vizinho para juntar.</b> <button type="button" class="btn" data-jm="cancel">Fechar</button>`;return}
-  box.innerHTML=`<b>Prévia: ${P.length} lote(s) menores que o padrão (${fmt(JPREV.alvo)} m²), cada um com o vizinho</b> (contorno laranja na planta e no mapa). Já vêm marcados os pares de lotes menores entre si; marque ou desmarque o que quiser.`+
-    `<div style="max-height:220px;overflow:auto;margin:6px 0">${P.map((p,i)=>`<label class="check" style="display:flex;gap:6px;margin:2px 0"><input type="checkbox" data-jmi="${i}" ${p.on?"checked":""}> ${esc(p.na)} (${fmt(p.Aa)} m²) + ${esc(p.nb)} (${fmt(p.Ab)} m²) = <b>${fmt(p.Aa+p.Ab)} m²</b>${p.fundo?` <span class="hint">· fundo ficaria ${fmt(p.fundo,1)} m, acima do fundo máximo (desmarcado; marque se quiser assim)</span>`:p.dois?"":` <span class="hint">· junta com um lote padrão (desmarcado; marque se quiser)</span>`}</label>`).join("")}</div>`+
-    `<button type="button" class="btn primary" data-jm="ok">Juntar os marcados</button> <button type="button" class="btn" data-jm="cancel">Cancelar</button> <span class="hint">Cada junção fica como um lote só (para dividir depois, use "✋ Juntar áreas"). Volta com "Desfazer última junção" ou "Desfazer todas".</span>`}
+  box.innerHTML=`<b>Prévia: cada lote menor que o padrão (${fmt(JPREV.alvo)} m²) junta com o lote do lado e a soma é dividida de novo</b>, em lotes com ${fmt(JPREV.alvo)} m² ou mais (contorno laranja na planta e no mapa). Marque ou desmarque o que quiser.`+
+    `<div style="max-height:220px;overflow:auto;margin:6px 0">${P.map((p,i)=>`<label class="check" style="display:flex;gap:6px;margin:2px 0"><input type="checkbox" data-jmi="${i}" ${p.on?"checked":""}${p.sem?" disabled":""}> ${esc(p.txt)}${p.sem?` <span class="hint">· não achei lote encostado para juntar sozinho: junte à mão em "✋ Juntar áreas" (pode juntar com a área verde, o lazer ou mais de um lote)</span>`:""}${p.sem?"":` = ${fmt(p.soma)} m² → <b>${p.n>1?`${p.n} lotes de ${fmt(p.soma/p.n)} m²`:`1 lote de ${fmt(p.soma)} m²`}</b>`}${p.sem?"":!p.ok?` <span class="hint">· passa do fundo máximo (desmarcado; marque se quiser)</span>`:p.abaixo?` <span class="hint">· ainda fica abaixo do padrão: não há mais lote encostado (desmarcado)</span>`:""}</label>`).join("")}</div>`+
+    `<button type="button" class="btn primary" data-jm="ok">Juntar os marcados</button> <button type="button" class="btn" data-jm="cancel">Cancelar</button> <span class="hint">Para mudar a divisão depois, use "✋ Juntar áreas". Volta com "Desfazer última junção" ou "Desfazer todas".</span>`}
 function jAutoBox(){const box=$("jAutoBox");if(!box)return;
   if(JAUTO&&JAUTO.multi&&LAST){const Js=JUNT.filter(j=>JAUTO.multi.includes(j.id));if(!Js.length){box.hidden=true;box.innerHTML="";return}box.hidden=false;let tot=0;
     const linhas=Js.map(J=>LAST.lots.filter(l=>l.junta===J.id&&l.kind==="lot").map(l=>{tot++;const m=jMedidas(l,!!J.lado);return `<li>${l.quadra?`Q${l.quadra} L${esc(String(l.lote))}`:"Lote"}: <b>${fmt(m.f,1)} m de frente × ${m.irr?"cerca de ":""}${fmt(m.irr?m.A/m.f:m.d,1)} m de fundo = ${fmt(m.A)} m²</b>${l.abaixo?` <span style="color:#b3261e">(abaixo do mínimo)</span>`:""}</li>`}).join("")).join("");
@@ -2575,8 +2583,8 @@ $("jMenores").addEventListener("click",()=>{if(!LAST)return;JPREV=jMenoresCalc()
 $("jMenBox").addEventListener("change",e=>{const c=e.target.closest("[data-jmi]");if(!c||!JPREV)return;JPREV.pares[+c.dataset.jmi].on=c.checked;jMenPrevKeys();render()});
 $("jMenBox").addEventListener("click",e=>{const b=e.target.closest("[data-jm]");if(!b||!JPREV)return;
   if(b.dataset.jm==="cancel"){JPREV=null;jMenBox();render();return}
-  const sel=JPREV.pares.filter(p=>p.on);const base=Date.now();const ids=sel.map((p,i)=>{const id=base+i;JUNT.push({id,membros:[p.ka,p.kb],como:"lote",manual:true});return id});JPREV=null;jMenBox();saveState();render();
-  const ok=(LAST.juntInfo||[]).filter(x=>ids.includes(x.id)&&x.ok).length;const t=$("toast");if(t)t.textContent=`Juntei ${ok} de ${sel.length} par(es) de lotes. Use "Desfazer última junção" ou "Desfazer todas" para voltar.`});
+  const sel=JPREV.pares.filter(p=>p.on&&!p.sem);const base=Date.now();const ids=sel.map((p,i)=>{const id=base+i;JUNT.push(Object.assign({id,membros:p.ks.slice(),como:"lote",manual:true},p.n>1?{div:{n:p.n}}:{}));return id});JPREV=null;jMenBox();saveState();render();
+  const ok=(LAST.juntInfo||[]).filter(x=>ids.includes(x.id)&&x.ok).length;const t=$("toast");if(t)t.textContent=`Juntei ${ok} de ${sel.length} grupo(s) de lotes. Use "Desfazer última junção" ou "Desfazer todas" para voltar.`});
 $("jAutoBox").addEventListener("click",e=>{const b=e.target.closest("[data-ja]");if(!b||!JAUTO)return;const J=JUNT.find(j=>j.id===JAUTO.id);const a=b.dataset.ja;
   if(a==="desfTodas"&&JAUTO.multi){JUNT=JUNT.filter(j=>!JAUTO.multi.includes(j.id)||!j.auto);JAUTO=null;saveState();render();jAutoBox();return}
   if(a==="ok"||!J){JAUTO=null;jAutoBox();return}
@@ -3189,4 +3197,5 @@ projIniciar();render();if(store("lot-fx-msg")){try{localStorage.removeItem("lot-
 if(gleba&&modo==="kml"&&!gleba.osm)setTimeout(()=>{try{buscarEntorno()}catch(e){}},600);
 })();
 </script>
+
 </html>
